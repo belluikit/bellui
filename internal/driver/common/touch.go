@@ -5,12 +5,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
 )
 
 // Tap handling constants shared by mobile and embedded drivers.
@@ -155,6 +155,11 @@ type TouchHandler struct {
 	// contacts, pinch and pinchSpent recognise two-finger pinches (pinch.go,
 	// #379): every contact that is down, the pinch in progress, and the
 	// contacts used up by a pinch, whose release must not produce a tap.
+	// focusedAtDown is what had the focus as each contact went down. An entry
+	// takes the focus on the touch down, so its release alone can't tell
+	// whether it had it before.
+	focusedAtDown map[int]event.Focusable
+
 	// caught holds the contacts that went down on moving content and stopped
 	// it (CatchCoast): their release taps nothing (#792).
 	caught map[int]bool
@@ -185,6 +190,11 @@ type TouchHandler struct {
 	// their length from that timer too: a touch released before the timer is
 	// handled is a tap (#2077).
 	AfterQueuedInput func(func())
+	// DoOnEvents, when set by the driver, runs a function on its event
+	// goroutine, called from any other. Without it the handler's timers go to
+	// the current app's driver, which need not be the one whose touches these
+	// are (#2214).
+	DoOnEvents func(func())
 
 	contacts   map[int]geo.Position
 	pinch      *pinchState
@@ -381,6 +391,12 @@ func (h *TouchHandler) tapDownSingle(pos geo.Position, tapID int) {
 		return false
 	})
 
+	if c := h.Finder.CanvasForTouch(); c != nil {
+		if h.focusedAtDown == nil {
+			h.focusedAtDown = make(map[int]event.Focusable)
+		}
+		h.focusedAtDown[tapID] = c.Focused()
+	}
 	if wid, ok := co.(mobile.Touchable); ok {
 		touchEv := &mobile.TouchEvent{}
 		touchEv.Position = objPos
@@ -490,6 +506,10 @@ func (h *TouchHandler) fireLongPressAfter(delay time.Duration, pos geo.Position,
 func (h *TouchHandler) runOnEvents(f func(), afterInput bool) {
 	if afterInput && h.AfterQueuedInput != nil {
 		h.AfterQueuedInput(f)
+		return
+	}
+	if h.DoOnEvents != nil {
+		h.DoOnEvents(f)
 		return
 	}
 	bellui.CurrentApp().Driver().DoFromGoroutine(f, true)
@@ -703,6 +723,14 @@ func (h *TouchHandler) tapMove(pos geo.Position, tapID int,
 	dragCallback(h.Dragging, ev)
 }
 
+// DragUsed reports whether a drag by delta that contact tapID began at origin
+// would drag something there, and changes nothing. A web page asks it before
+// the browser scrolls the page with the finger (#2129).
+func (h *TouchHandler) DragUsed(origin geo.Position, delta geo.Delta, tapID int) bool {
+	co, _ := h.findDraggable(origin, h.dragClaims(tapID, delta))
+	return co != nil
+}
+
 // dragClaims returns the hit test that picks the drag target for contact
 // tapID, whose first move past the slop is delta: a Draggable that is not an
 // event.DragClaimer, or one that claims delta. A drag after a hold-fired
@@ -848,7 +876,7 @@ func (h *TouchHandler) TapUp(pos geo.Position, tapID int,
 		return // it stopped moving content: no tap (#792)
 	}
 	if f, ok := co.(event.Focusable); ok && h.OnTapFocused != nil {
-		if c := h.Finder.CanvasForTouch(); c != nil && c.Focused() == f {
+		if c := h.Finder.CanvasForTouch(); c != nil && c.Focused() == f && h.focusedAtDown[tapID] == f {
 			h.OnTapFocused(f)
 		}
 	}
@@ -931,6 +959,7 @@ func (h *TouchHandler) TapCancel(pos geo.Position, tapID int) {
 // life of the process.
 func (h *TouchHandler) forgetTouch(tapID int) {
 	delete(h.caught, tapID)
+	delete(h.focusedAtDown, tapID)
 	delete(h.unfocusOnTap, tapID)
 	delete(h.undecided, tapID)
 	delete(h.LastTapDown, tapID)

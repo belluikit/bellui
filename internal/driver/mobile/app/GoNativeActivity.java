@@ -2380,6 +2380,7 @@ public class GoNativeActivity extends NativeActivity {
     static final int A11Y_FLAG_SCROLLABLE    = 256;
     static final int A11Y_FLAG_LONGPRESSABLE = 512;
     static final int A11Y_FLAG_TEXT_EDITABLE = 1024;
+    static final int A11Y_FLAG_CURSOR        = 16384;
 
     static final int A11Y_ACTION_ACTIVATE        = 1;
     static final int A11Y_ACTION_INCREMENT       = 2;
@@ -2809,6 +2810,8 @@ public class GoNativeActivity extends NativeActivity {
         }
         java.util.HashSet<Integer> present = new java.util.HashSet<Integer>();
         mA11yChildOrder.clear();
+        A11yProxy cursorMoved = null;
+        boolean cursorRenamed = false;
 
         for (int i = 0; i < data.size(); i++) {
             int[] d = data.get(i);
@@ -2828,6 +2831,15 @@ public class GoNativeActivity extends NativeActivity {
             String oldText = p.text;
             int oldSel16 = p.selStart16, oldEnd16 = p.selEnd16;
             boolean wasFocused = !isNew && (p.flags & A11Y_FLAG_FOCUSED) != 0;
+            // The same node with another label is another day: a calendar
+            // keeps its cells when it turns the page.
+            if ((d[2] & A11Y_FLAG_CURSOR) != 0) {
+                boolean wasCursor = !isNew && (p.flags & A11Y_FLAG_CURSOR) != 0;
+                cursorRenamed = wasCursor && !p.label.equals(s[0]);
+                if (!wasCursor || cursorRenamed) {
+                    cursorMoved = p;
+                }
+            }
             p.role = d[1];
             p.flags = d[2];
             p.label = s[0];
@@ -2922,6 +2934,20 @@ public class GoNativeActivity extends NativeActivity {
                 AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
         ev.setContentChangeTypes(AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE);
         a11ySendEventFor(AccessibilityNodeProvider.HOST_VIEW_ID, ev);
+
+        // The focused widget moved its cursor to this node, such as a calendar
+        // to a day: TalkBack follows input focus (#2113). Sent last, when the
+        // tree it asks for is the new one.
+        if (cursorMoved != null) {
+            if (cursorMoved.nodeId == mA11yFocusedId && cursorRenamed) {
+                // TalkBack is on the node already and would stay silent: take
+                // it off, so that it reads the day the node now stands for.
+                a11yPerformAction(mA11yContainer, cursorMoved.nodeId,
+                        AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS, null);
+            }
+            a11ySendEvent(cursorMoved, AccessibilityEvent.obtain(
+                    AccessibilityEvent.TYPE_VIEW_FOCUSED));
+        }
     }
 
     // The provider parent of a node: the grid it nests under (pre-rebrand tracker #817), or
@@ -3775,6 +3801,10 @@ public class GoNativeActivity extends NativeActivity {
         }
         if (!textDoc && !hint.isEmpty() && Build.VERSION.SDK_INT >= 26) {
             info.setHintText(hint);
+        }
+        if ((flags & A11Y_FLAG_CURSOR) != 0) {
+            info.setFocusable(true);
+            info.setFocused(true);
         }
         if (textDoc) {
             // Editable-text protocol (pre-rebrand tracker #974 option D): declare the

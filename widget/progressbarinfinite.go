@@ -3,15 +3,15 @@ package widget
 import (
 	"time"
 
-	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/cache"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 const (
@@ -98,10 +98,10 @@ func (p *infProgressRenderer) Refresh() {
 	cornerRadius := th.Size(theme.SizeNameInputRadius)
 	primaryColor := th.Color(theme.ColorNamePrimary, v)
 
-	p.background.FillColor = progressBlendColor(primaryColor)
-	p.background.CornerRadius = cornerRadius
-	p.bar.FillColor = primaryColor
-	p.bar.CornerRadius = cornerRadius
+	p.background.SetFillColor(progressBlendColor(primaryColor))
+	p.background.SetCornerRadius(cornerRadius)
+	p.bar.SetFillColor(primaryColor)
+	p.bar.SetCornerRadius(cornerRadius)
 	p.background.Refresh()
 	p.bar.Refresh()
 	canvas.Refresh(p.progress.super())
@@ -136,18 +136,19 @@ func (p *infProgressRenderer) Destroy() {
 type ProgressBarInfinite struct {
 	BaseWidget
 	running bool
+	stopped bool // by Stop or Hide, for the next renderer
 }
 
 // Show this widget, if it was previously hidden
 func (p *ProgressBarInfinite) Show() {
-	p.running = true
+	p.running, p.stopped = true, false
 
 	p.BaseWidget.Show()
 }
 
 // Hide this widget, if it was previously visible
 func (p *ProgressBarInfinite) Hide() {
-	p.running = false
+	p.running, p.stopped = false, true
 
 	p.BaseWidget.Hide()
 	// BaseWidget.Hide refreshes only the canvas; the renderer must hear of it
@@ -159,6 +160,7 @@ func (p *ProgressBarInfinite) Hide() {
 
 // Start the infinite progress bar animation
 func (p *ProgressBarInfinite) Start() {
+	p.stopped = false
 	if p.running {
 		return
 	}
@@ -169,6 +171,7 @@ func (p *ProgressBarInfinite) Start() {
 
 // Stop the infinite progress bar animation
 func (p *ProgressBarInfinite) Stop() {
+	p.stopped = true
 	if !p.running {
 		return
 	}
@@ -188,6 +191,14 @@ func (p *ProgressBarInfinite) MinSize() geo.Size {
 	return p.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (p *ProgressBarInfinite) HeightForWidth(width float32) float32 {
+	p.ExtendBaseWidget(p)
+	return p.BaseWidget.HeightForWidth(width)
+}
+
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
 func (p *ProgressBarInfinite) CreateRenderer() core.WidgetRenderer {
 	p.ExtendBaseWidget(p)
@@ -198,21 +209,19 @@ func (p *ProgressBarInfinite) CreateRenderer() core.WidgetRenderer {
 	cornerRadius := th.Size(theme.SizeNameInputRadius)
 
 	render := &infProgressRenderer{
-		background: canvas.Rectangle{
-			FillColor:    progressBlendColor(primaryColor),
-			CornerRadius: cornerRadius,
-		},
-		bar: canvas.Rectangle{
-			FillColor:    primaryColor,
-			CornerRadius: cornerRadius,
-		},
 		progress: p,
 	}
+	render.background.SetFillColor(progressBlendColor(primaryColor))
+	render.background.SetCornerRadius(cornerRadius)
+	render.bar.SetFillColor(primaryColor)
+	render.bar.SetCornerRadius(cornerRadius)
 
 	render.SetObjects([]core.CanvasObject{&render.background, &render.bar})
 
-	p.running = true
-	render.start() // nothing else refreshes a new renderer to start it (#497)
+	if !p.stopped {
+		p.running = true
+		render.start() // nothing else refreshes a new renderer to start it (#497)
+	}
 	return render
 }
 

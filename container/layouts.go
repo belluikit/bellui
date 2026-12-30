@@ -1,11 +1,11 @@
-package container // import "github.com/belluikit/bellui/container"
+package container // import "github.com/belluikit/bellui/v2/container"
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal"
-	"github.com/belluikit/bellui/layout"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal"
+	"github.com/belluikit/bellui/v2/layout"
 )
 
 // NewAdaptiveGrid creates a new container with the specified objects and using the grid layout.

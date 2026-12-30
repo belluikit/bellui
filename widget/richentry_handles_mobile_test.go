@@ -5,16 +5,18 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Mobile touch text selection for RichEntry (pre-rebrand tracker #888, parity with Entry's pre-rebrand tracker #758
@@ -80,12 +82,14 @@ func TestRichEntry_SelectionHandles_HideOnClearAndUnfocus(t *testing.T) {
 
 	// A plain tap collapses the selection, which hides the handles.
 	e.Tapped(&event.PointEvent{Position: e.selectionHandleCaretRect(1, 2).Pos})
+	tree.CatchUpAll()
 	assert.NotContains(t, c.Overlays().List(), e.selHandles, "handles hidden when the selection clears")
 	assert.False(t, e.touchSelection, "the touch-initiated flag resets with the selection")
 
 	longPressRichEntry(e, 0, 2)
 	require.Contains(t, c.Overlays().List(), e.selHandles)
 	c.Unfocus()
+	tree.CatchUpAll()
 	assert.NotContains(t, c.Overlays().List(), e.selHandles, "handles hidden on focus loss")
 }
 
@@ -232,7 +236,7 @@ func TestRichEntry_Loupe_ShownWhileHandleDragActive(t *testing.T) {
 	assert.False(t, l.text.Visible(), "the plain single-style copy stays hidden")
 
 	text := ""
-	for _, run := range l.styled.Runs {
+	for _, run := range l.styled.Runs() {
 		text += run.Text
 	}
 	assert.Equal(t, "hello world this is a test", text, "loupe magnifies the dragged row's text")
@@ -266,12 +270,12 @@ func TestRichEntry_Loupe_StyledRunsKeepStyleAndZoom(t *testing.T) {
 	require.True(t, l.Visible())
 	require.True(t, l.styled.Visible())
 
-	require.Len(t, l.styled.Runs, 2)
-	assert.Equal(t, "plain ", l.styled.Runs[0].Text)
-	assert.Equal(t, "bold", l.styled.Runs[1].Text)
-	assert.True(t, l.styled.Runs[1].TextStyle.Bold, "the bold run keeps its style in the magnified copy")
+	require.Len(t, l.styled.Runs(), 2)
+	assert.Equal(t, "plain ", l.styled.Runs()[0].Text)
+	assert.Equal(t, "bold", l.styled.Runs()[1].Text)
+	assert.True(t, l.styled.Runs()[1].TextStyle.Bold, "the bold run keeps its style in the magnified copy")
 	oneX := (&TextSegment{Style: RichTextStyleInline}).size()
-	assert.InDelta(t, oneX*loupeZoom, l.styled.Runs[0].TextSize, 0.01,
+	assert.InDelta(t, oneX*loupeZoom, l.styled.Runs()[0].TextSize, 0.01,
 		"run sizes are magnified by the loupe zoom")
 
 	e.selHandles.end.DragEnd()
@@ -284,7 +288,7 @@ func TestSelectableRichText_Loupe_StyledRuns(t *testing.T) {
 		&TextSegment{Style: RichTextStyle{Inline: true, TextStyle: bellui.TextStyle{Bold: true}}, Text: "beta"},
 		&TextSegment{Style: RichTextStyleInline, Text: " gamma"},
 	)
-	rt.Selectable = true
+	rt.selectable = true
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(250, 100))
 
@@ -304,7 +308,7 @@ func TestSelectableRichText_Loupe_StyledRuns(t *testing.T) {
 
 	require.True(t, l.Visible(), "loupe shown for a selectable handle drag")
 	require.True(t, l.styled.Visible())
-	var runs []canvas.TextRun = l.styled.Runs
+	var runs []canvas.TextRun = l.styled.Runs()
 	require.Len(t, runs, 3)
 	assert.Equal(t, "alpha ", runs[0].Text)
 	assert.True(t, runs[1].TextStyle.Bold)
@@ -332,7 +336,7 @@ func TestSelectableLabel_Loupe_ShownWhileHandleDragActive(t *testing.T) {
 
 	require.True(t, lp.Visible(), "loupe shown while the handle drag is active")
 	text := ""
-	for _, run := range lp.styled.Runs {
+	for _, run := range lp.styled.Runs() {
 		text += run.Text
 	}
 	assert.Equal(t, "hello world this is a test", text)

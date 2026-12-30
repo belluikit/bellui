@@ -17,7 +17,7 @@ package gl
 import (
 	"math"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/gl"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/gl"
 )
 
 const (
@@ -345,14 +345,6 @@ func (c *mobileContext) BindTexture(target uint32, texture Texture) {
 	c.glContext.BindTexture(gl.Enum(target), gl.Texture(texture))
 }
 
-func (c *mobileContext) BlendColor(r, g, b, a float32) {
-	c.glContext.BlendColor(r, g, b, a)
-}
-
-func (c *mobileContext) BlendFunc(srcFactor, destFactor uint32) {
-	c.glContext.BlendFunc(gl.Enum(srcFactor), gl.Enum(destFactor))
-}
-
 func (c *mobileContext) BlendFuncSeparate(srcRGB, destRGB, srcAlpha, destAlpha uint32) {
 	c.glContext.BlendFuncSeparate(gl.Enum(srcRGB), gl.Enum(destRGB), gl.Enum(srcAlpha), gl.Enum(destAlpha))
 }
@@ -393,10 +385,6 @@ func (c *mobileContext) CreateShader(typ uint32) Shader {
 
 func (c *mobileContext) CreateTexture() (texture Texture) {
 	return Texture(c.glContext.CreateTexture())
-}
-
-func (c *mobileContext) DeleteBuffer(buffer Buffer) {
-	c.glContext.DeleteBuffer(gl.Buffer(buffer))
 }
 
 func (c *mobileContext) DeleteTexture(texture Texture) {

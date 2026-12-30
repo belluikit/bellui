@@ -4,12 +4,11 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -17,12 +16,10 @@ func TestCustomPaddedLayout(t *testing.T) {
 	size := geo.NewSize(100, 100)
 
 	obj := canvas.NewRectangle(color.Black)
-	container := &bellui.Container{
-		Objects: []core.CanvasObject{obj},
-	}
+	container := bellui.NewContainer(nil, obj)
 	container.Resize(size)
 
-	layout.NewCustomPaddedLayout(2, 3, 4, 5).Layout(container.Objects, size)
+	layout.NewCustomPaddedLayout(2, 3, 4, 5).Layout(container.Objects(), size)
 
 	assert.Equal(t, obj.Size().Width, size.Width-4-5)
 	assert.Equal(t, obj.Size().Height, size.Height-2-3)
@@ -33,7 +30,7 @@ func TestCustomPaddedLayout_MinSize(t *testing.T) {
 	minSize := text.MinSize()
 
 	container := container.NewWithoutLayout(text)
-	layoutMin := layout.NewCustomPaddedLayout(2, 3, 4, 5).MinSize(container.Objects)
+	layoutMin := layout.NewCustomPaddedLayout(2, 3, 4, 5).MinSize(container.Objects())
 
 	assert.Equal(t, minSize.Width+4+5, layoutMin.Width)
 	assert.Equal(t, minSize.Height+2+3, layoutMin.Height)

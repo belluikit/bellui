@@ -17,13 +17,13 @@ import (
 	"image/color"
 	"log"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // sizeLog is a stack layout that logs each size it is given.
@@ -43,6 +43,14 @@ func (sizeLog) MinSize(objects []core.CanvasObject) geo.Size {
 		min = min.Max(o.MinSize())
 	}
 	return min
+}
+
+func (sizeLog) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	h := float32(0)
+	for _, o := range objects {
+		h = max(h, o.HeightForWidth(width))
+	}
+	return h
 }
 
 func main() {

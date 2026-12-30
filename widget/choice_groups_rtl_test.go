@@ -3,12 +3,12 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -16,12 +16,12 @@ import (
 // choiceGroups is a horizontal and a vertical RadioGroup and CheckGroup.
 func choiceGroups() (radioH, radioV *widget.RadioGroup, checkH, checkV *widget.CheckGroup, all core.CanvasObject) {
 	radioH = widget.NewRadioGroup([]string{"Start", "Center", "End"}, nil)
-	radioH.Horizontal = true
+	radioH.SetHorizontal(true)
 	radioH.SetSelected("Center")
 	radioV = widget.NewRadioGroup([]string{"Start", "Center", "End"}, nil)
 	radioV.SetSelected("Center")
 	checkH = widget.NewCheckGroup([]string{"One", "Two"}, nil)
-	checkH.Horizontal = true
+	checkH.SetHorizontal(true)
 	checkH.SetSelected([]string{"One"})
 	checkV = widget.NewCheckGroup([]string{"One", "Two"}, nil)
 	checkV.SetSelected([]string{"Two"})

@@ -1,16 +1,19 @@
 package common
 
 import (
+	"image/color"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // settledCanvas is a canvas over content whose min-size walk has settled, so
@@ -59,4 +62,66 @@ func TestWidgetHiddenLaterGivesUpItsSpace(t *testing.T) {
 	newer.Hide()
 	c.EnsureMinSize()
 	assert.Equal(t, geo.Position{}, older.Position(), "Older did not move into the space Newer left")
+}
+
+// TestOnlyWhatHoldsItIsMeasuredAgain pins that a size set, or an object shown
+// or hidden, has its canvas measure what holds it, and not every object of
+// every canvas as in v1 (#2162).
+func TestOnlyWhatHoldsItIsMeasuredAgain(t *testing.T) {
+	test.NewTempApp(t)
+	dot := canvas.NewRectangle(color.White)
+	dot.SetMinSize(geo.NewSize(10, 10))
+	row := container.NewHBox(dot, widget.NewLabel("x"))
+	list := container.NewVBox(row)
+	for range 100 {
+		list.Add(widget.NewLabel("other"))
+	}
+	c := settledCanvas(t, list)
+	for name, change := range map[string]func(){
+		"SetMinSize": func() { dot.SetMinSize(dot.MinSize().AddWidthHeight(5, 5)) },
+		"Hide":       dot.Hide,
+	} {
+		change()
+		c.EnsureMinSize()
+		// The row grew, so the list lays out its children; none is measured.
+		assert.Less(t, c.MinSizeVisits(), 110, name)
+		assert.Equal(t, row.MinSize().Height, list.Objects()[1].Position().Y-theme.Padding(), name)
+	}
+}
+
+// TestHiddenLastOneIsLaidOutAround pins that what holds a hidden object lays the
+// others out again though it keeps its own size, and though the hidden one was
+// the last, after which no other one moves up.
+func TestHiddenLastOneIsLaidOutAround(t *testing.T) {
+	test.NewTempApp(t)
+	first, last := canvas.NewRectangle(color.White), canvas.NewRectangle(color.White)
+	row := container.New(evenly{}, first, last)
+	c := settledCanvas(t, container.NewVBox(row))
+	require.Equal(t, row.Size().Width/2, first.Size().Width)
+	last.Hide()
+	c.EnsureMinSize()
+	assert.Equal(t, row.Size().Width, first.Size().Width)
+	last.Show()
+	c.EnsureMinSize()
+	assert.Equal(t, row.Size().Width/2, first.Size().Width)
+}
+
+// evenly shares the width among the visible objects, and asks for none.
+type evenly struct{}
+
+func (evenly) MinSize([]core.CanvasObject) geo.Size { return geo.NewSize(10, 10) }
+
+func (evenly) HeightForWidth([]core.CanvasObject, float32) float32 { return 10 }
+
+func (evenly) Layout(objs []core.CanvasObject, size geo.Size) {
+	n := float32(0)
+	for _, o := range objs {
+		if o.Visible() {
+			n++
+		}
+	}
+	for i, o := range objs {
+		o.Resize(geo.NewSize(size.Width/n, size.Height))
+		o.Move(geo.NewPos(float32(i)*size.Width/n, 0))
+	}
 }

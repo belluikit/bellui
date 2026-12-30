@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // The font picker's words follow the app's language (#1750): the popup's
@@ -26,19 +26,19 @@ func TestFontPicker_FollowsLocale(t *testing.T) {
 	ShowFontPickerPopup(FontPickerConfig{Size: 14}, []FontFamily{{Name: "Test"}},
 		func(c FontPickerConfig) { received = c }, w.Canvas())
 	pop := w.Canvas().Overlays().Top().(*PopUp)
-	content := pop.Content.(*bellui.Container)
-	fp := content.Objects[0].(*FontPicker)
-	buttons := content.Objects[1].(*bellui.Container)
-	cancel, ok := buttons.Objects[1].(*Button), buttons.Objects[2].(*Button)
-	assert.Equal(t, "Abbrechen", cancel.Text)
-	assert.Equal(t, "OK", ok.Text)
+	content := pop.content.(*bellui.Container)
+	fp := content.Objects()[0].(*FontPicker)
+	buttons := content.Objects()[1].(*bellui.Container)
+	cancel, ok := buttons.Objects()[1].(*Button), buttons.Objects()[2].(*Button)
+	assert.Equal(t, "Abbrechen", cancel.text)
+	assert.Equal(t, "OK", ok.text)
 
 	assert.Equal(t, []string{
 		"Dünn", "Extraleicht", "Leicht", "Normal", "Mittel",
 		"Halbfett", "Fett", "Extrafett", "Schwarz",
-	}, fp.weightSelect.Options)
-	assert.Equal(t, "Normal", fp.weightSelect.Selected)
-	assert.Equal(t, "Schriftfamilie", fp.familySelect.PlaceHolder)
+	}, fp.weightSelect.options)
+	assert.Equal(t, "Normal", fp.weightSelect.selected)
+	assert.Equal(t, "Schriftfamilie", fp.familySelect.placeHolder)
 	assert.Equal(t, "Schriften werden geladen…", fontPickerLoadingPlaceHolder(),
 		"the placeholder shown while system fonts load")
 	for btn, want := range map[*Button]string{
@@ -48,14 +48,14 @@ func TestFontPicker_FollowsLocale(t *testing.T) {
 		require.True(t, found)
 		assert.Equal(t, want, node.Label)
 	}
-	assert.Equal(t, "B", fp.boldBtn.Text, "the toggle keeps the Latin letter")
+	assert.Equal(t, "B", fp.boldBtn.text, "the toggle keeps the Latin letter")
 
 	// A translated name is read back as its weight.
 	fp.weightSelect.SetSelected("Halbfett")
-	assert.Equal(t, bellui.WeightSemiBold, fp.Config.Weight)
-	assert.True(t, fp.Config.Bold)
+	assert.Equal(t, bellui.WeightSemiBold, fp.config.Weight)
+	assert.True(t, fp.config.Bold)
 	test.Tap(fp.boldBtn) // off: the weight drops to Normal
-	assert.Equal(t, "Normal", fp.weightSelect.Selected)
+	assert.Equal(t, "Normal", fp.weightSelect.selected)
 
 	assert.True(t, strings.HasPrefix(previewText(fp), "Victor jagt"), previewText(fp))
 
@@ -68,8 +68,8 @@ func TestFontPicker_FollowsLocale(t *testing.T) {
 func TestFontPicker_UnnamedWeightShowsNormal(t *testing.T) {
 	test.NewTempApp(t)
 	fp := NewFontPicker(FontPickerConfig{Size: 14, Weight: 350}, nil, nil)
-	assert.Equal(t, "Normal", fp.weightSelect.Selected)
-	assert.Equal(t, bellui.TextWeight(350), fp.Config.Weight)
+	assert.Equal(t, "Normal", fp.weightSelect.selected)
+	assert.Equal(t, bellui.TextWeight(350), fp.config.Weight)
 }
 
 // The select reads a choice back by its text's index, so two weights with
@@ -107,8 +107,8 @@ func TestFontPicker_WeightNamesDistinctInEveryCatalog(t *testing.T) {
 func previewText(fp *FontPicker) string {
 	var parts []string
 	for _, l := range fp.previewLines {
-		if l.Text != "" {
-			parts = append(parts, l.Text)
+		if l.Text() != "" {
+			parts = append(parts, l.Text())
 		}
 	}
 	return strings.Join(parts, " ")

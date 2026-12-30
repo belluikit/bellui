@@ -13,15 +13,15 @@ import (
 // through the same gated, undo-recorded paths interactive edits use.
 
 // LineCount returns the number of logical (newline-delimited) lines in the
-// entry's content; an empty entry has one line. Under [Entry.DeferTextSync]
-// it reflects the live buffer, not the possibly-stale Text field, so a host
+// entry's content; an empty entry has one line. Under [Entry.SetDeferTextSync]
+// it counts the lines as they show, so a host
 // can size its gutter or scroll model against a deferred entry without
 // forcing a materialization. O(1) on the lazy single-segment path (the
 // buffer keeps a line index); O(content) otherwise.
 //
 // Since: 1.0
 func (e *Entry) LineCount() int {
-	p := &e.text
+	p := &e.textView
 	// The identity chain (pre-rebrand tracker #400/#410) keeps Entry.Text and the buffer's
 	// string anchor as the same object while the buffer is current —
 	// including between DeferTextSync sync points, where the anchor is the
@@ -29,10 +29,10 @@ func (e *Entry) LineCount() int {
 	// direct external Text write breaks that identity (the compare fails
 	// fast on the pointer), and the count follows the new field value that
 	// the next refresh will apply.
-	if p.lazy && p.buf != nil && e.Text == p.lazyStr {
+	if p.lazy && p.buf != nil && e.text == p.lazyStr {
 		return p.buf.LineCount()
 	}
-	return strings.Count(e.Text, "\n") + 1
+	return strings.Count(e.text, "\n") + 1
 }
 
 // SelectionRange returns the current selection as a half-open rune range
@@ -70,6 +70,7 @@ func (e *Entry) InsertText(text string) {
 	onMain(func() {
 		e.cancelComposition()
 		e.insertRunesAtCursor([]rune(text))
+		e.reportText(false) // the selection a composition replaced, if the insert was refused
 	})
 }
 
@@ -117,7 +118,8 @@ func (e *Entry) applyEdits(edits []TextEdit) bool {
 		return false
 	}
 	e.cancelComposition()
-	e.hideNativeEditMenu() // an edit closes the platform's edit menu (#2034)
+	defer e.reportText(false) // the selection the composition replaced, if the batch is refused
+	e.hideNativeEditMenu()    // an edit closes the platform's edit menu (#2034)
 
 	provider := e.textProvider()
 	n := provider.len()
@@ -159,7 +161,6 @@ func (e *Entry) applyEdits(edits []TextEdit) bool {
 		}
 	}
 
-	cb := e.OnChanged
 	e.syncSelectable()
 
 	// Apply right-to-left so every splice lands at its offset in the original
@@ -196,24 +197,16 @@ func (e *Entry) applyEdits(edits []TextEdit) bool {
 
 	// Deferred text sync (pre-rebrand tracker #410): the splices stayed in the buffer, so skip the
 	// document materialization and its notifications until the next sync point.
-	deferred := e.editDeferred()
-	var content string
-	if !deferred {
-		content = provider.String()
-		e.updateText(content, false)
+	if !e.editDeferred() {
+		e.updateText(provider.String(), false)
 	}
-	e.CursorRow, e.CursorColumn = e.rowColFromTextPos(caret)
+	e.cursorRow, e.cursorColumn = e.rowColFromTextPos(caret)
 	e.cursorUpstream = true
 	e.syncSelectable()
 	e.sel.selecting = false
-	e.sel.selectRow, e.sel.selectColumn = e.CursorRow, e.CursorColumn
+	e.sel.selectRow, e.sel.selectColumn = e.cursorRow, e.cursorColumn
 
-	if !deferred {
-		e.validate()
-		if cb != nil {
-			cb(content)
-		}
-	}
+	e.reportText(false)
 	e.Refresh()
 	return true
 }

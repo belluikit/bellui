@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
 )
 
 // letterSpacingLine is the MD3 Body Large sample the gallery's Typography page
@@ -135,8 +135,8 @@ func TestDrawTextOnPath_LetterSpacing(t *testing.T) {
 			p.MoveTo(0, 0)
 			p.LineTo(600, 0)
 		})
-		top.TextSize = 40
-		top.TextStyle = spaced(spacing)
+		top.SetTextSize(40)
+		top.SetTextStyle(spaced(spacing))
 		img := DrawTextOnPath(top, 1)
 		require.NotNil(t, img)
 		return inkSpan(t, img)

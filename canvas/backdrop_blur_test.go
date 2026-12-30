@@ -3,8 +3,8 @@ package canvas_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -13,7 +13,7 @@ func TestBackdropBlur_New(t *testing.T) {
 	b := canvas.NewBackdropBlur(10)
 
 	assert.NotNil(t, b)
-	assert.Equal(t, float32(10), b.BlurRadius)
+	assert.Equal(t, float32(10), b.BlurRadius())
 }
 
 func TestBackdropBlur_MinSize(t *testing.T) {
@@ -57,10 +57,10 @@ func TestBackdropBlur_HideShow(t *testing.T) {
 
 func TestBackdropBlur_BlurRadius(t *testing.T) {
 	b := canvas.NewBackdropBlur(15)
-	assert.Equal(t, float32(15), b.BlurRadius)
+	assert.Equal(t, float32(15), b.BlurRadius())
 
-	b.BlurRadius = 30
-	assert.Equal(t, float32(30), b.BlurRadius)
+	b.SetBlurRadius(30)
+	assert.Equal(t, float32(30), b.BlurRadius())
 }
 
 func TestBackdropBlur_MinSize_AlwaysZero(t *testing.T) {

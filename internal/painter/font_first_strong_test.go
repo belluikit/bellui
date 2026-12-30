@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
 )
 
 // firstStrongLines pairs text with the direction its first strong letter
@@ -66,8 +66,11 @@ func TestFirstStrongTextAlign(t *testing.T) {
 	for _, ui := range []bellui.Direction{bellui.DirectionLTR, bellui.DirectionRTL} {
 		bellui.SetLayoutDirection(ui)
 		for _, l := range firstStrongLines {
-			txt := &canvas.Text{Text: l.text, Alignment: bellui.TextAlignLeading}
-			txt.TextStyle.Direction = bellui.TextDirectionFirstStrong
+			txt := canvas.NewText(l.text, nil)
+			txt.SetAlignment(bellui.TextAlignLeading)
+			style := txt.TextStyle()
+			style.Direction = bellui.TextDirectionFirstStrong
+			txt.SetTextStyle(style)
 			want := bellui.TextAlignLeading
 			if l.rtl {
 				want = bellui.TextAlignTrailing
@@ -77,12 +80,14 @@ func TestFirstStrongTextAlign(t *testing.T) {
 			// A styled text's runs are one paragraph: the first run's
 			// letters need not decide it.
 			fs := bellui.TextStyle{Direction: bellui.TextDirectionFirstStrong}
-			st := &canvas.StyledText{Alignment: bellui.TextAlignLeading, Runs: []canvas.TextRun{
+			st := canvas.NewStyledText([]canvas.TextRun{
 				{Text: "12 ", TextStyle: fs}, {Text: l.text, TextStyle: fs},
-			}}
+			}, nil)
+			st.SetAlignment(bellui.TextAlignLeading)
 			assert.Equal(t, want, StyledTextAlign(st), "styled %q, ui %v", l.text, ui)
 		}
-		auto := &canvas.Text{Text: "هذا", Alignment: bellui.TextAlignLeading}
+		auto := canvas.NewText("هذا", nil)
+		auto.SetAlignment(bellui.TextAlignLeading)
 		assert.Equal(t, bellui.TextAlignLeading == TextAlign(auto), ui == bellui.DirectionLTR, "Auto follows the UI")
 	}
 }

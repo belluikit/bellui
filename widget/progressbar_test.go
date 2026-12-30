@@ -6,12 +6,13 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 var globalProgressRenderer core.WidgetRenderer
@@ -46,41 +47,42 @@ func TestNewProgressBarWithData(t *testing.T) {
 
 	label := widget.NewProgressBarWithData(val)
 	waitForBinding()
-	assert.Equal(t, 0.4, label.Value)
+	assert.Equal(t, 0.4, label.Value())
 }
 
 func TestProgressBar_Binding(t *testing.T) {
 	bar := widget.NewProgressBar()
-	assert.Equal(t, 0.0, bar.Value)
+	assert.Equal(t, 0.0, bar.Value())
 
 	val := binding.NewFloat()
 	val.Set(0.1)
 	bar.Bind(val)
 	waitForBinding()
-	assert.Equal(t, 0.1, bar.Value)
+	assert.Equal(t, 0.1, bar.Value())
 
 	val.Set(0.4)
 	waitForBinding()
-	assert.Equal(t, 0.4, bar.Value)
+	assert.Equal(t, 0.4, bar.Value())
 
 	bar.Unbind()
 	waitForBinding()
-	assert.Equal(t, 0.4, bar.Value)
+	assert.Equal(t, 0.4, bar.Value())
 }
 
 func TestProgressBar_SetValue(t *testing.T) {
 	bar := widget.NewProgressBar()
 
-	assert.Equal(t, 0.0, bar.Min)
-	assert.Equal(t, 1.0, bar.Max)
-	assert.Equal(t, 0.0, bar.Value)
+	assert.Equal(t, 0.0, bar.Min())
+	assert.Equal(t, 1.0, bar.Max())
+	assert.Equal(t, 0.0, bar.Value())
 
 	bar.SetValue(.5)
-	assert.Equal(t, .5, bar.Value)
+	assert.Equal(t, .5, bar.Value())
 }
 
 func TestProgressBar_TextFormatter(t *testing.T) {
 	bar := widget.NewProgressBar()
+	w := test.NewTempWindow(t, bar)
 	formatted := false
 
 	bar.SetValue(0.2)
@@ -88,11 +90,12 @@ func TestProgressBar_TextFormatter(t *testing.T) {
 
 	formatter := func() string {
 		formatted = true
-		return fmt.Sprintf("%.2f out of %.2f", bar.Value, bar.Max)
+		return fmt.Sprintf("%.2f out of %.2f", bar.Value(), bar.Max())
 	}
-	bar.TextFormatter = formatter
+	bar.SetTextFormatter(formatter)
 
 	bar.SetValue(0.4)
+	w.Canvas().Capture()
 
 	assert.True(t, formatted)
 }
@@ -126,7 +129,10 @@ func TestProgressRenderer_ApplyTheme(t *testing.T) {
 }
 
 func TestProgressBar_FromStruct(t *testing.T) {
-	bar := &widget.ProgressBar{Max: 10, Value: 5}
+	bar := bellui.With(widget.NewProgressBar(), func(p *widget.ProgressBar) {
+		p.SetMax(10)
+		p.SetValue(5)
+	})
 	w := test.NewTempWindow(t, bar)
 	w.Resize(bar.MinSize().AddWidthHeight(100, 0))
 

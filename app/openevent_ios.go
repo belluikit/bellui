@@ -3,7 +3,7 @@
 package app
 
 import (
-	mobileapp "github.com/belluikit/bellui/internal/driver/mobile/app"
+	mobileapp "github.com/belluikit/bellui/v2/internal/driver/mobile/app"
 )
 
 // platformLaunchOpen wires the iOS "open with" seam (pre-rebrand tracker #622) to the shared

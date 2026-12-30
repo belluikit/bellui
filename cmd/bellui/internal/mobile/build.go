@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/belluikit/bellui/cmd/bellui/internal/mobile/binres"
+	"github.com/belluikit/bellui/cmd/bellui/internal/toolkit"
 	"github.com/belluikit/bellui/cmd/bellui/internal/util"
 
 	"golang.org/x/tools/go/packages"
@@ -185,18 +186,27 @@ func runBuildImpl(cmd *command) (*packages.Package, error) {
 		}
 	}
 
-	if !nmpkgs["github.com/belluikit/bellui/internal/driver/mobile/app"] {
-		return nil, fmt.Errorf(`%s does not import "github.com/belluikit/bellui/internal/driver/mobile/app"`, pkg.PkgPath)
+	if !nmpkgs[mobileAppPkg] {
+		return nil, fmt.Errorf("%s does not import bellui's %s", pkg.PkgPath, mobileAppPkg)
 	}
 
 	return pkg, nil
 }
 
-var nmRE = regexp.MustCompile(`[0-9a-f]{8} t _?(?:.*/vendor/)?(github.com/belluikit/bellui/internal/driver/mobile.*/[^.]*)`)
+// Packages of the mobile driver, as extractPkgs names them.
+const (
+	mobileAppPkg = "internal/driver/mobile/app"
+	openALPkg    = "internal/driver/mobile/exp/audio/al"
+)
 
+var nmRE = regexp.MustCompile(`[0-9a-f]{8} t _?((?:.*/)?github\.com/belluikit/bellui/(?:v[0-9]+/)?internal/driver/mobile.*/[^.]*)`)
+
+// extractPkgs returns the packages of bellui's mobile driver that the library
+// or program at path holds, by their path below bellui's root: an app may be
+// built with any major version of bellui.
 func extractPkgs(nm string, path string) (map[string]bool, error) {
 	if buildN {
-		return map[string]bool{"github.com/belluikit/bellui/internal/driver/mobile/app": true}, nil
+		return map[string]bool{mobileAppPkg: true}, nil
 	}
 	r, w := io.Pipe()
 	cmd := exec.Command(nm, path)
@@ -209,7 +219,7 @@ func extractPkgs(nm string, path string) (map[string]bool, error) {
 		s := bufio.NewScanner(r)
 		for s.Scan() {
 			if res := nmRE.FindStringSubmatch(s.Text()); res != nil {
-				nmpkgs[res[1]] = true
+				nmpkgs[toolkit.InternalPackage(res[1])] = true
 			}
 		}
 		errc <- s.Err()

@@ -2,7 +2,7 @@
 
 package mobile
 
-import driverDefs "github.com/belluikit/bellui/driver"
+import driverDefs "github.com/belluikit/bellui/v2/driver"
 
 /*
 #include <stdbool.h>

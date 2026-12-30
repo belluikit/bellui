@@ -5,9 +5,9 @@ package container_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestAppTabs_OverrideMobile(t *testing.T) {
@@ -29,6 +29,7 @@ func TestAppTabs_OverrideMobile(t *testing.T) {
 
 	override := container.NewThemeOverride(tabs, test.Theme())
 	override.SetDeviceIsMobile(true)
+	w.SetContent(override)
 	w.Resize(min.AddWidthHeight(-4, -0))
 
 	// Own master: desktop builds simulating a mobile device measure text a

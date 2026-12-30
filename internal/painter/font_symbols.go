@@ -5,7 +5,7 @@ import (
 
 	"github.com/belluikit/typesetting/font"
 
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var (

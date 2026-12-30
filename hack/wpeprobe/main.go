@@ -43,13 +43,13 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/driver/software"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/driver/software"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 const (
@@ -115,7 +115,7 @@ func stage1(frame *image.RGBA, serial uint64) {
 	fmt.Printf("  frame %d: %dx%d\n", serial, frame.Bounds().Dx(), frame.Bounds().Dy())
 
 	raster := canvas.NewRaster(nil)
-	raster.Streaming = true
+	raster.SetStreaming(true)
 	raster.SetPixels(frame.Pix, frame.Bounds().Dx(), frame.Bounds().Dy())
 
 	// A bellui overlay sitting on top of the web content. Under the hole punch

@@ -5,15 +5,15 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -50,7 +50,7 @@ func unscopedWidgets(o core.CanvasObject, th bellui.Theme) (missing []string, wi
 				walk(child)
 			}
 		case *bellui.Container:
-			for _, child := range c.Objects {
+			for _, child := range c.Objects() {
 				walk(child)
 			}
 		}
@@ -72,7 +72,7 @@ func wrongColorSeparators(o core.CanvasObject) (wrong, total int) {
 			}
 			total++
 			bar := cache.Renderer(c).Objects()[0].(*canvas.Rectangle)
-			if bar.FillColor != color.Color(overrideColor) {
+			if bar.FillColor() != color.Color(overrideColor) {
 				wrong++
 			}
 		case core.Widget:
@@ -83,7 +83,7 @@ func wrongColorSeparators(o core.CanvasObject) (wrong, total int) {
 				walk(child)
 			}
 		case *bellui.Container:
-			for _, child := range c.Objects {
+			for _, child := range c.Objects() {
 				walk(child)
 			}
 		}
@@ -236,12 +236,12 @@ func TestThemeOverride_TableHeadersSizedByIt(t *testing.T) {
 		func() core.CanvasObject { return widget.NewLabel("x") },
 		func(widget.TableCellID, core.CanvasObject) {},
 	)
-	table.CreateHeader = func() core.CanvasObject {
+	table.SetCreateHeader(func() core.CanvasObject {
 		l := widget.NewLabel("Header")
 		made = append(made, l)
 		return l
-	}
-	table.UpdateHeader = func(widget.TableCellID, core.CanvasObject) {}
+	})
+	table.SetUpdateHeader(func(widget.TableCellID, core.CanvasObject) {})
 	w := test.NewTempWindow(t, container.NewThemeOverride(table, bigTextTheme{test.Theme()}))
 	w.Resize(geo.NewSize(800, 800))
 	table.Refresh()

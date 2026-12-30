@@ -14,10 +14,10 @@ import (
 	portalSettings "github.com/rymdport/portal/settings"
 	"github.com/rymdport/portal/settings/appearance"
 
-	"github.com/belluikit/bellui"
-	internalapp "github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	internalapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 const systemTheme = bellui.ThemeVariant(99)

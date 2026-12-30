@@ -4,12 +4,12 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/internal/barlayout"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/internal/barlayout"
 )
 
 // ScatterSeries configures a scatter chart series.
@@ -156,8 +156,8 @@ func (r *scatterRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			scaledHalf := half * ctx.AnimProgress
 			switch o := obj.(type) {
 			case *canvas.Circle:
-				o.Position1 = geo.NewPos(pos.X-scaledHalf, pos.Y-scaledHalf)
-				o.Position2 = geo.NewPos(pos.X+scaledHalf, pos.Y+scaledHalf)
+				o.SetPosition1(geo.NewPos(pos.X-scaledHalf, pos.Y-scaledHalf))
+				o.SetPosition2(geo.NewPos(pos.X+scaledHalf, pos.Y+scaledHalf))
 			case *canvas.Rectangle:
 				scaledSize := size * ctx.AnimProgress
 				o.Move(geo.NewPos(pos.X-scaledHalf, pos.Y-scaledHalf))

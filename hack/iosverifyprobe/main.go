@@ -19,12 +19,12 @@ import (
 	"image/color"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func makeTestImage() image.Image {
@@ -43,7 +43,7 @@ func main() {
 	w := a.NewWindow("iOS Verify Probe")
 
 	logLbl := widget.NewLabel("")
-	logLbl.Wrapping = bellui.TextWrapWord
+	logLbl.SetWrapping(bellui.TextWrapWord)
 	var lines []string
 	logf := func(format string, args ...any) {
 		msg := time.Now().Format("15:04:05") + "  " + fmt.Sprintf(format, args...)
@@ -59,7 +59,7 @@ func main() {
 	}
 
 	pasted := canvas.NewImageFromImage(makeTestImage())
-	pasted.FillMode = canvas.ImageFillContain
+	pasted.SetFillMode(canvas.ImageFillContain)
 	pasted.SetMinSize(geo.NewSize(72, 72))
 
 	// pre-rebrand tracker #739 — notifications + badge.
@@ -91,7 +91,7 @@ func main() {
 			return
 		}
 		b := img.Bounds()
-		bellui.Do(func() { pasted.Image = img; pasted.Refresh() })
+		bellui.Do(func() { pasted.SetImage(img); pasted.Refresh() })
 		logf("#580 ClipboardImage read back %dx%d — round-trip OK", b.Dx(), b.Dy())
 	}
 

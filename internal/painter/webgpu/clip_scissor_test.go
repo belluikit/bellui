@@ -10,8 +10,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // TestClipScissorsAgreeOnSharedEdges pins #975. A partial repaint clears the

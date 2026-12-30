@@ -4,7 +4,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // CanvasObjectQueue implements a FIFO queue, lock-free for its one reader.

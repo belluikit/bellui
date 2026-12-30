@@ -31,15 +31,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // centred lays out each object centred in the container at its own size,
@@ -60,6 +60,8 @@ func (c *centred) Layout(objs []core.CanvasObject, size geo.Size) {
 }
 
 func (c *centred) MinSize([]core.CanvasObject) geo.Size { return geo.NewSize(300, 300) }
+
+func (c *centred) HeightForWidth([]core.CanvasObject, float32) float32 { return 300 }
 
 func main() {
 	a := app.New()
@@ -92,15 +94,15 @@ func main() {
 		t := time.Since(start).Seconds()
 		updates++
 		if tiny {
-			dot.FillColor = color.NRGBA{0xFF, uint8(t * 50), 0xFF, 0xFF}
+			dot.SetFillColor(color.NRGBA{0xFF, uint8(t * 50), 0xFF, 0xFF})
 			dot.Refresh()
 			return
 		}
 		s := float32(math.Sin(2 * math.Pi * t / 4))
 		lay.sizes[outer] = geo.NewSize(220+30*s, 220+30*s)
 		lay.sizes[inner] = geo.NewSize(200-20*s, 200-20*s)
-		outer.StartColor = color.NRGBA{0xFF, 0xFF, 0xFF, uint8(0x90 + 0x30*s)}
-		cover.Layout.Layout(cover.Objects, cover.Size())
+		outer.SetStartColor(color.NRGBA{0xFF, 0xFF, 0xFF, uint8(0x90 + 0x30*s)})
+		cover.Layout().Layout(cover.Objects(), cover.Size())
 		outer.Refresh()
 		inner.Refresh()
 	}

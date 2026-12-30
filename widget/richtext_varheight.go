@@ -4,9 +4,9 @@ import (
 	"math"
 	"sort"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // virtualBufferPixels is the vertical over-scan (above and below the viewport)
@@ -91,7 +91,8 @@ func (t *RichText) measureVolatileRow(row int) bool {
 	}
 	width := t.virtualContentWidth()
 	var h float32
-	for _, seg := range t.rowBounds[row].segments {
+	segs := t.rowBounds[row].segments
+	for i, seg := range segs {
 		if text, ok := seg.(*TextSegment); ok {
 			ms, _ := bellui.MeasureTextFull(text.Text, text.size(), text.Style.TextStyle, text.Style.FontSource)
 			if ms.Height > h {
@@ -101,12 +102,7 @@ func (t *RichText) measureVolatileRow(row int) bool {
 		}
 		obj := t.cachedSegmentVisual(seg, 0)
 		seg.Update(obj)
-		var m float32
-		if hfw, ok := obj.(interface{ HeightForWidth(float32) float32 }); ok && width > 0 {
-			m = hfw.HeightForWidth(width)
-		} else {
-			m = obj.MinSize().Height
-		}
+		m := rowObjectHeight(obj, i == len(segs)-1, width)
 		if m > h {
 			h = m
 		}
@@ -230,7 +226,7 @@ func (t *RichText) varHeightVirtualWidth() float32 {
 // computed the baseline for the current version (then minVirtual reads the grown
 // cache directly without re-sampling).
 func (t *RichText) widenVirtualWidthForWindow() {
-	if (!t.varHeight && !t.blockLazy) || t.Wrapping != bellui.TextWrapOff {
+	if (!t.varHeight && !t.blockLazy) || t.wrapping != bellui.TextWrapOff {
 		return
 	}
 	if !t.virtWidthOK || t.virtWidthVer != t.rowBoundsVersion {
@@ -329,7 +325,7 @@ func (r *textRenderer) layoutVirtualVar(size geo.Size) {
 	th := t.Theme()
 	innerPadding := th.Size(theme.SizeNameInnerPadding)
 	lineSpacing := th.Size(theme.SizeNameLineSpacing)
-	t.GutterWidth = 0 // line numbers are a single-segment/Entry feature
+	t.gutterWidth = 0 // line numbers are a single-segment/Entry feature
 	xInset := innerPadding - t.inset.Width
 	lineWidth := size.Width - xInset*2
 

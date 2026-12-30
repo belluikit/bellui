@@ -17,11 +17,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 const steps = 200
@@ -67,7 +67,7 @@ func main() {
 		for i := 1; i <= steps; i++ {
 			want := palette[i%len(palette)]
 			bellui.DoAndWait(func() {
-				bg.FillColor = want
+				bg.SetFillColor(want)
 				bg.Refresh()
 			})
 			img := w.Canvas().Capture()

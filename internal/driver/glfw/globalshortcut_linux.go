@@ -6,10 +6,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/internal/gsportal"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/internal/gsportal"
 )
 
 var _ desktop.GlobalShortcutApp = (*gLDriver)(nil)

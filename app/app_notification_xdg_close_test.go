@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // A notification that closes before it is tracked is cleaned up when it is:

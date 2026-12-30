@@ -3,9 +3,9 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -19,7 +19,7 @@ func TestNewIcon(t *testing.T) {
 	if !ok {
 		t.Fail()
 	}
-	assert.Equal(t, theme.ConfirmIcon(), img.Resource)
+	assert.Equal(t, theme.ConfirmIcon(), img.Resource())
 }
 
 func TestIcon_Nil(t *testing.T) {
@@ -27,7 +27,7 @@ func TestIcon_Nil(t *testing.T) {
 	render := test.TempWidgetRenderer(t, icon)
 
 	assert.Len(t, render.Objects(), 1)
-	assert.Nil(t, render.Objects()[0].(*canvas.Image).Resource)
+	assert.Nil(t, render.Objects()[0].(*canvas.Image).Resource())
 }
 
 func TestIcon_MinSize(t *testing.T) {

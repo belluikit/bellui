@@ -4,14 +4,14 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -29,7 +29,7 @@ func TestDisabledContainer_DropsTaps(t *testing.T) {
 	t.Run("Hyperlink in AppTabs", func(t *testing.T) {
 		taps := 0
 		link := widget.NewHyperlink("link", nil)
-		link.OnTapped = func() { taps++ }
+		link.SetOnTapped(func() { taps++ })
 		tabs := container.NewAppTabs(container.NewTabItem("a", container.NewVBox(link)))
 		w := test.NewTempWindow(t, tabs)
 		w.Resize(geo.NewSize(300, 200))
@@ -48,7 +48,7 @@ func TestDisabledContainer_DropsTaps(t *testing.T) {
 	t.Run("Hyperlink in InnerWindow", func(t *testing.T) {
 		taps := 0
 		link := widget.NewHyperlink("link", nil)
-		link.OnTapped = func() { taps++ }
+		link.SetOnTapped(func() { taps++ })
 		win := container.NewInnerWindow("w", container.NewVBox(link))
 		w := test.NewTempWindow(t, container.NewMultipleWindows(win))
 		w.Resize(geo.NewSize(400, 300))
@@ -66,7 +66,7 @@ func TestDisabledContainer_DropsTaps(t *testing.T) {
 		tbl := widget.NewTable(func() (int, int) { return 3, 2 },
 			func() core.CanvasObject { return widget.NewLabel("cell") },
 			func(widget.TableCellID, core.CanvasObject) {})
-		tbl.OnSelected = func(widget.TableCellID) { selected++ }
+		tbl.SetOnSelected(func(widget.TableCellID) { selected++ })
 		tabs := container.NewAppTabs(container.NewTabItem("a", tbl))
 		w := test.NewTempWindow(t, tabs)
 		w.Resize(geo.NewSize(300, 300))
@@ -110,10 +110,11 @@ type hoverCounter struct {
 func (h *hoverCounter) CreateRenderer() core.WidgetRenderer {
 	return widget.NewSimpleRenderer(canvas.NewRectangle(color.Transparent))
 }
-func (h *hoverCounter) MinSize() geo.Size            { return geo.NewSize(50, 50) }
-func (h *hoverCounter) HoverIn(*event.HoverEvent)    { h.in++ }
-func (h *hoverCounter) HoverMoved(*event.HoverEvent) {}
-func (h *hoverCounter) HoverOut()                    {}
+func (h *hoverCounter) MinSize() geo.Size              { return geo.NewSize(50, 50) }
+func (h *hoverCounter) HeightForWidth(float32) float32 { return h.MinSize().Height }
+func (h *hoverCounter) HoverIn(*event.HoverEvent)      { h.in++ }
+func (h *hoverCounter) HoverMoved(*event.HoverEvent)   {}
+func (h *hoverCounter) HoverOut()                      {}
 
 // A disabled Entry keeps its text selectable (#1251), inside a disabled
 // container too: the drag that selects reaches it.

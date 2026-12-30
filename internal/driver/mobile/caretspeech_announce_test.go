@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/textedit"
-	"github.com/belluikit/bellui/internal/textinput"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/textedit"
+	"github.com/belluikit/bellui/v2/internal/textinput"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Only a move an arrow key made is announced (#1940): VoiceOver speaks its own
@@ -26,7 +26,7 @@ func TestHandleTextEdit_AnnouncesArrowMoves(t *testing.T) {
 	d := &driver{textInput: textinput.NewSession(keyboardStateBackend{})}
 	entry := widget.NewEntry()
 	entry.SetText("abc")
-	entry.ReadOnly = true
+	entry.SetReadOnly(true)
 	d.textInput.Bind(entry)
 
 	d.handleTextEdit(nil, textedit.Event{Start: 3, End: 3, Selection: true})

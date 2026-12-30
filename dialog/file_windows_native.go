@@ -12,10 +12,10 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // This is the Windows native file-dialog backend for pre-rebrand tracker #514: it drives the modern

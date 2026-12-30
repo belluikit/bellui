@@ -4,19 +4,15 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func createInformationDialog(title, message string, icon bellui.Resource, parent bellui.Window) Dialog {
 	d := newTextDialog(title, message, icon, parent)
-	d.dismiss = &widget.Button{
-		Text:     lang.L("OK"),
-		OnTapped: d.Hide,
-	}
-	d.dismiss.ExtendBaseWidget(d.dismiss)
+	d.dismiss = widget.NewButton(lang.L("OK"), d.Hide)
 	d.create(newButtonRow(d.dismiss))
 	return d
 }

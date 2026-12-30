@@ -3,13 +3,13 @@ package container_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -41,7 +41,7 @@ func TestRepaintBoundary_Refresh(t *testing.T) {
 
 	// Changing content and refreshing should not panic.
 	newRect := canvas.NewRectangle(nil)
-	rb.Content = newRect
+	rb.SetContent(newRect)
 	rb.Refresh()
 
 	r := cache.Renderer(rb)

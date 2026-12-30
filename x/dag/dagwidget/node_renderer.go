@@ -3,11 +3,11 @@ package dagwidget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 type nodeRenderer struct {
@@ -24,18 +24,18 @@ type nodeRenderer struct {
 }
 
 func newNodeRenderer(n *NodeWidget) *nodeRenderer {
-	bg := &canvas.Rectangle{
-		FillColor:    color.Transparent,
-		StrokeWidth:  1,
-		CornerRadius: 8,
-	}
-	titleText := &canvas.Text{
-		Text:     n.Label,
-		TextSize: 14,
-	}
-	icon := &canvas.Image{FillMode: canvas.ImageFillContain}
+	bg := bellui.With(canvas.NewRectangle(color.Transparent), func(r *canvas.Rectangle) {
+		r.SetStrokeWidth(1)
+		r.SetCornerRadius(8)
+	})
+	titleText := bellui.With(canvas.NewText(n.label, nil), func(t *canvas.Text) {
+		t.SetTextSize(14)
+	})
+	icon := bellui.With(&canvas.Image{}, func(i *canvas.Image) { i.SetFillMode(canvas.ImageFillContain) })
 	icon.Hide()
-	subtitle := &canvas.Text{TextSize: 10}
+	subtitle := bellui.With(canvas.NewText("", nil), func(t *canvas.Text) {
+		t.SetTextSize(10)
+	})
 	subtitle.Hide()
 	accent := &canvas.Rectangle{}
 	accent.Hide()
@@ -51,7 +51,18 @@ func newNodeRenderer(n *NodeWidget) *nodeRenderer {
 	// first paint (pre-rebrand tracker #36); the framework's initial Layout places the parts.
 	r.syncStyle()
 	r.applyTheme()
+	r.syncHandles()
 	return r
+}
+
+// syncHandles shows the handles that go with the node's state.
+func (r *nodeRenderer) syncHandles() {
+	if r.node.dagCanvas == nil || r.node.dagCanvas.caps().LinkEdges {
+		r.node.connector.Show()
+	} else {
+		r.node.connector.Hide()
+	}
+	setHandlesVisible(r.node.handles, r.node.handlesVisible())
 }
 
 func (r *nodeRenderer) Layout(size geo.Size) {
@@ -59,14 +70,14 @@ func (r *nodeRenderer) Layout(size geo.Size) {
 
 	r.bg.Move(geo.NewPos(0, 0))
 	r.bg.Resize(size)
-	r.bg.CornerRadius = 8 * z
+	r.bg.SetCornerRadius(8 * z)
 
 	// Scaled dimensions
 	pad := nodePadding * z
 	ps := portSize * z
 	th := titleHeight * z
 
-	r.titleText.TextSize = 14 * z
+	r.titleText.SetTextSize(14 * z)
 	titleX := ps + pad
 	if r.style.Icon != nil {
 		is := nodeIconSize * z
@@ -83,23 +94,23 @@ func (r *nodeRenderer) Layout(size geo.Size) {
 	r.titleText.Resize(geo.NewSize(size.Width-titleX-ps-pad-ch, th))
 
 	if r.style.Subtitle != "" {
-		r.subtitle.TextSize = nodeSubtitleSize * z
+		r.subtitle.SetTextSize(nodeSubtitleSize * z)
 		r.subtitle.Move(geo.NewPos(ps+pad, pad+th))
 		r.subtitle.Resize(geo.NewSize(size.Width-2*(ps+pad), nodeSubtitleSize*1.4*z))
 	}
 	if r.style.Accent != nil {
 		bar := nodeAccentWidth * z
-		r.accent.CornerRadius = bar / 2
+		r.accent.SetCornerRadius(bar / 2)
 		r.accent.Move(geo.NewPos(0, pad))
 		r.accent.Resize(geo.NewSize(bar, size.Height-2*pad))
 	}
 
 	// Input ports along left edge
 	n := r.node
-	if len(n.Inputs) > 0 {
+	if len(n.inputs) > 0 {
 		startY := th + pad*2
-		spacing := (size.Height - startY - pad) / float32(len(n.Inputs))
-		for i, pw := range n.Inputs {
+		spacing := (size.Height - startY - pad) / float32(len(n.inputs))
+		for i, pw := range n.inputs {
 			y := startY + spacing*float32(i) + (spacing-ps)/2
 			pw.Move(geo.NewPos(-ps/2, y))
 			pw.Resize(geo.NewSquareSize(ps))
@@ -107,10 +118,10 @@ func (r *nodeRenderer) Layout(size geo.Size) {
 	}
 
 	// Output ports along right edge
-	if len(n.Outputs) > 0 {
+	if len(n.outputs) > 0 {
 		startY := th + pad*2
-		spacing := (size.Height - startY - pad) / float32(len(n.Outputs))
-		for i, pw := range n.Outputs {
+		spacing := (size.Height - startY - pad) / float32(len(n.outputs))
+		for i, pw := range n.outputs {
 			y := startY + spacing*float32(i) + (spacing-ps)/2
 			pw.Move(geo.NewPos(size.Width-ps/2, y))
 			pw.Resize(geo.NewSquareSize(ps))
@@ -139,9 +150,9 @@ func (r *nodeRenderer) MinSize() geo.Size {
 func (r *nodeRenderer) syncStyle() {
 	n := r.node
 	r.style = NodeStyle{}
-	if n.dagCanvas != nil && n.dagCanvas.NodeStyler != nil {
-		if node := n.dagCanvas.Graph.Nodes[n.NodeID]; node != nil {
-			r.style = n.dagCanvas.NodeStyler(node)
+	if n.dagCanvas != nil && n.dagCanvas.nodeStyler != nil {
+		if node := n.dagCanvas.graph.Nodes[n.nodeID]; node != nil {
+			r.style = n.dagCanvas.nodeStyler(node)
 		}
 	}
 
@@ -149,26 +160,28 @@ func (r *nodeRenderer) syncStyle() {
 	// look, as widget.Button does an app-given icon.
 	inert := n.dagCanvas.inert()
 	if r.style.Icon != nil {
-		r.icon.Resource = r.style.Icon
+		icon := r.style.Icon
 		if inert {
-			r.icon.Resource = theme.NewDisabledResource(r.style.Icon)
+			icon = theme.NewDisabledResource(icon)
 		}
+		r.icon.SetResource(icon)
 		r.icon.Show()
 	} else {
-		r.icon.Resource = nil
+		r.icon.SetResource(nil)
 		r.icon.Hide()
 	}
 	if r.style.Subtitle != "" {
-		r.subtitle.Text = r.style.Subtitle
+		r.subtitle.SetText(r.style.Subtitle)
 		r.subtitle.Show()
 	} else {
 		r.subtitle.Hide()
 	}
 	if r.style.Accent != nil {
-		r.accent.FillColor = r.style.Accent
+		accent := r.style.Accent
 		if inert {
-			r.accent.FillColor = theme.Color(theme.ColorNameDisabled)
+			accent = theme.Color(theme.ColorNameDisabled)
 		}
+		r.accent.SetFillColor(accent)
 		r.accent.Show()
 	} else {
 		r.accent.Hide()
@@ -187,24 +200,19 @@ func (r *nodeRenderer) refreshStyle() {
 }
 
 func (r *nodeRenderer) Refresh() {
-	r.titleText.Text = r.node.Label
+	r.titleText.SetText(r.node.label)
 	r.refreshStyle()
 	r.applyTheme()
 	r.titleText.Refresh()
 	r.bg.Refresh()
-	for _, pw := range r.node.Inputs {
+	for _, pw := range r.node.inputs {
 		pw.Refresh()
 	}
-	for _, pw := range r.node.Outputs {
+	for _, pw := range r.node.outputs {
 		pw.Refresh()
 	}
-	if r.node.dagCanvas == nil || r.node.dagCanvas.caps().LinkEdges {
-		r.node.connector.Show()
-	} else {
-		r.node.connector.Hide()
-	}
+	r.syncHandles()
 	r.node.connector.Refresh()
-	setHandlesVisible(r.node.handles, r.node.handlesVisible())
 	for _, hw := range r.node.handles {
 		hw.Refresh()
 	}
@@ -212,14 +220,14 @@ func (r *nodeRenderer) Refresh() {
 
 func (r *nodeRenderer) Objects() []core.CanvasObject {
 	objs := []core.CanvasObject{r.bg, r.accent, r.icon, r.subtitle, r.titleText}
-	for _, pw := range r.node.Inputs {
+	for _, pw := range r.node.inputs {
 		objs = append(objs, pw)
 	}
-	for _, pw := range r.node.Outputs {
+	for _, pw := range r.node.outputs {
 		objs = append(objs, pw)
 	}
-	if r.node.Content != nil {
-		objs = append(objs, r.node.Content)
+	if r.node.content != nil {
+		objs = append(objs, r.node.content)
 	}
 	objs = append(objs, r.node.connector)
 	// Handles last so they sit on top of the border and ports.
@@ -237,21 +245,21 @@ func (r *nodeRenderer) applyTheme() {
 
 	z := r.node.zoom()
 	switch {
-	case r.node.DropHighlight:
-		r.bg.FillColor = th.Color(theme.ColorNameButton, v)
-		r.bg.StrokeColor = th.Color(theme.ColorNamePrimary, v)
-		r.bg.StrokeWidth = 2.5 * z
-	case r.node.Selected:
-		r.bg.FillColor = th.Color(theme.ColorNameSelection, v)
-		r.bg.StrokeColor = th.Color(theme.ColorNamePrimary, v)
-		r.bg.StrokeWidth = 2 * z
+	case r.node.dropHighlight:
+		r.bg.SetFillColor(th.Color(theme.ColorNameButton, v))
+		r.bg.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+		r.bg.SetStrokeWidth(2.5 * z)
+	case r.node.selected:
+		r.bg.SetFillColor(th.Color(theme.ColorNameSelection, v))
+		r.bg.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+		r.bg.SetStrokeWidth(2 * z)
 	default:
-		r.bg.FillColor = th.Color(theme.ColorNameButton, v)
-		r.bg.StrokeColor = th.Color(theme.ColorNameSeparator, v)
-		r.bg.StrokeWidth = 1 * z
+		r.bg.SetFillColor(th.Color(theme.ColorNameButton, v))
+		r.bg.SetStrokeColor(th.Color(theme.ColorNameSeparator, v))
+		r.bg.SetStrokeWidth(1 * z)
 	}
-	r.titleText.Color = th.Color(theme.ColorNameForeground, v)
-	r.subtitle.Color = withAlpha(th.Color(theme.ColorNameForeground, v), 170)
+	r.titleText.SetColor(th.Color(theme.ColorNameForeground, v))
+	r.subtitle.SetColor(withAlpha(th.Color(theme.ColorNameForeground, v), 170))
 }
 
 // --- connector handle renderer ---
@@ -284,9 +292,9 @@ func (r *nodeConnectorRenderer) Refresh() {
 	th := partTheme(h.nw.Theme(), h.nw.dagCanvas)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	z := h.nw.zoom()
-	r.circle.FillColor = withAlpha(th.Color(theme.ColorNamePrimary, v), 60)
-	r.circle.StrokeColor = th.Color(theme.ColorNamePrimary, v)
-	r.circle.StrokeWidth = 1.5 * z
+	r.circle.SetFillColor(withAlpha(th.Color(theme.ColorNamePrimary, v), 60))
+	r.circle.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+	r.circle.SetStrokeWidth(1.5 * z)
 	r.circle.Refresh()
 }
 

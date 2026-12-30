@@ -1,4 +1,4 @@
-//go:build (linux || darwin || freebsd || openbsd || netbsd) && !android && !ios && !wasm
+//go:build (linux || darwin || freebsd || openbsd || netbsd) && !android && !ios && !wasm && !tinygo && !noos && !tamago
 
 package app
 

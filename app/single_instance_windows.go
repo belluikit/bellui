@@ -1,4 +1,4 @@
-//go:build windows
+//go:build windows && !tinygo && !noos && !tamago
 
 package app
 
@@ -12,7 +12,7 @@ import (
 	"github.com/Microsoft/go-winio"
 	"golang.org/x/sys/windows"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // singleInstanceBind implements the Windows transport with the classic

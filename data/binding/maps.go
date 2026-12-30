@@ -4,7 +4,7 @@ import (
 	"errors"
 	"reflect"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // DataMap is the base interface for all bindable data maps.

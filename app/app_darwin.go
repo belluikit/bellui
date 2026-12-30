@@ -1,4 +1,4 @@
-//go:build !ci && !wasm && !mobile && !tinygo
+//go:build !ci && !wasm && !mobile && !tinygo && !noos && !tamago
 
 // app_darwin.go is the shared macOS + iOS notification implementation, built on
 // UNUserNotificationCenter (available on both). AppKit-only concerns (the dock
@@ -25,7 +25,7 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 func (a *belluiApp) SendNotification(n *bellui.Notification) {

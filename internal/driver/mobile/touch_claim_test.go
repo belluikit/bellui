@@ -15,19 +15,28 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	belluicanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	belluicanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A touch drag goes to the innermost Draggable at its start that claims it
 // (event.DragClaimer, #662): a widget that only moves one way, or a scroll
 // that cannot move that way, leaves the drag to the scroll around it.
+
+// leaveText takes the focus off c, and with it the caret or selection handles
+// the last touch left over the text: a swipe that starts on one moves it.
+func leaveText(c *canvas) {
+	c.Unfocus()
+	for _, o := range c.Overlays().List() {
+		c.Overlays().Remove(o)
+	}
+}
 
 func claimDrag(wid event.Draggable, ev *event.DragEvent) { wid.Dragged(ev) }
 
@@ -72,13 +81,13 @@ func Test_canvas_SwipeOnCarouselInAPage(t *testing.T) {
 	require.True(t, on.Y < carousel.Size().Height, "the swipe starts on the carousel")
 
 	swipe(c, 1, on, geo.NewPos(100, 10))
-	assert.Greater(t, page.Offset.Y, float32(20), "the page followed the upward swipe")
+	assert.Greater(t, page.Offset().Y, float32(20), "the page followed the upward swipe")
 
-	scrolled := page.Offset
+	scrolled := page.Offset()
 	at := on.SubtractXY(0, scrolled.Y-1) // still on the carousel, which moved up with the page
 	swipe(c, 2, at, at.SubtractXY(90, 0))
-	assert.Equal(t, 1, carousel.CurrentItem, "the sideways swipe paged the carousel")
-	assert.Equal(t, scrolled, page.Offset, "and not the page")
+	assert.Equal(t, 1, carousel.CurrentItem(), "the sideways swipe paged the carousel")
+	assert.Equal(t, scrolled, page.Offset(), "and not the page")
 }
 
 // A scroll nested in a page (the gallery's tab content, #662): a swipe
@@ -90,19 +99,19 @@ func Test_canvas_SwipeOnNestedScroll(t *testing.T) {
 	c := claimCanvas(page, geo.NewSize(200, 300))
 
 	swipe(c, 1, geo.NewPos(50, 150), geo.NewPos(50, 50))
-	assert.Equal(t, float32(100), inner.Offset.Y, "the inner scroll took the swipe")
-	assert.Zero(t, page.Offset.Y, "the page did not")
+	assert.Equal(t, float32(100), inner.Offset().Y, "the inner scroll took the swipe")
+	assert.Zero(t, page.Offset().Y, "the page did not")
 
 	// Pushed to its end, the inner scroll hands the next swipe to the page.
 	inner.ScrollToBottom()
 	swipe(c, 2, geo.NewPos(50, 150), geo.NewPos(50, 50))
-	assert.Equal(t, float32(100), page.Offset.Y, "the page took the swipe the inner scroll could not follow")
+	assert.Equal(t, float32(100), page.Offset().Y, "the page took the swipe the inner scroll could not follow")
 
 	// Downward, the inner scroll can move again and takes it back.
-	end := inner.Offset.Y
+	end := inner.Offset().Y
 	swipe(c, 3, geo.NewPos(50, 100), geo.NewPos(50, 150))
-	assert.Equal(t, end-50, inner.Offset.Y)
-	assert.Equal(t, float32(100), page.Offset.Y)
+	assert.Equal(t, end-50, inner.Offset().Y)
+	assert.Equal(t, float32(100), page.Offset().Y)
 }
 
 // The gallery's original layout (#662): a two-axis page Scroll whose content
@@ -118,8 +127,8 @@ func Test_canvas_SwipeInATabInsideAFittingPage(t *testing.T) {
 	c := claimCanvas(page, geo.NewSize(200, 300))
 
 	swipe(c, 1, geo.NewPos(50, 200), geo.NewPos(50, 120))
-	assert.Equal(t, float32(80), inner.Offset.Y)
-	assert.Equal(t, geo.Position{}, page.Offset)
+	assert.Equal(t, float32(80), inner.Offset().Y)
+	assert.Equal(t, geo.Position{}, page.Offset())
 }
 
 // A horizontal Slider in a page: an upward swipe that starts on it scrolls the
@@ -131,13 +140,13 @@ func Test_canvas_SwipeOnSliderInAPage(t *testing.T) {
 	on := geo.NewPos(100, slider.Size().Height/2)
 
 	swipe(c, 1, on, on.SubtractXY(0, 100))
-	assert.Equal(t, float32(100), page.Offset.Y)
-	assert.Zero(t, slider.Value, "the slider ignored the swipe across it")
+	assert.Equal(t, float32(100), page.Offset().Y)
+	assert.Zero(t, slider.Value(), "the slider ignored the swipe across it")
 
 	page.ScrollToTop()
 	swipe(c, 2, on, on.AddXY(60, 0))
-	assert.Greater(t, slider.Value, float64(0))
-	assert.Zero(t, page.Offset.Y)
+	assert.Greater(t, slider.Value(), float64(0))
+	assert.Zero(t, page.Offset().Y)
 }
 
 // A multi-line Entry in a page (#801): a plain drag over its text scrolls the
@@ -153,26 +162,28 @@ func Test_canvas_DragOverEntryTextScrolls(t *testing.T) {
 	textScroll := entryScroll(t, entry)
 
 	swipe(c, 1, on, on.SubtractXY(0, 30))
-	assert.Equal(t, float32(30), textScroll.Offset.Y, "the entry's text scrolled")
+	assert.Equal(t, float32(30), textScroll.Offset().Y, "the entry's text scrolled")
 	assert.Empty(t, entry.SelectedText(), "a plain drag selects nothing")
-	assert.Zero(t, page.Offset.Y)
+	assert.Zero(t, page.Offset().Y)
 
 	textScroll.ScrollToTop()
 	swipe(c, 2, on, on.AddXY(0, 30))
-	assert.Zero(t, textScroll.Offset.Y)
-	assert.Zero(t, page.Offset.Y, "nothing above the page's top either")
+	assert.Zero(t, textScroll.Offset().Y)
+	assert.Zero(t, page.Offset().Y, "nothing above the page's top either")
 
 	swipe(c, 3, on.AddXY(0, 30), on)
 	textScroll.ScrollToBottom()
-	bottom := textScroll.Offset.Y
+	bottom := textScroll.Offset().Y
+	leaveText(c)
 	swipe(c, 4, on, on.SubtractXY(0, 30))
-	assert.Equal(t, bottom, textScroll.Offset.Y)
-	assert.Equal(t, float32(30), page.Offset.Y, "the page took the drag the text could not follow")
+	assert.Equal(t, bottom, textScroll.Offset().Y)
+	assert.Equal(t, float32(30), page.Offset().Y, "the page took the drag the text could not follow")
 
 	// A long-press selects the word under the finger, and a drag that follows
 	// it extends the selection instead of scrolling.
 	page.ScrollToTop()
 	textScroll.ScrollToTop()
+	leaveText(c)
 	press := geo.NewPos(20, 20)
 	c.TapDown(press, 5)
 	waitAndCheck(400, func() {
@@ -180,7 +191,7 @@ func Test_canvas_DragOverEntryTextScrolls(t *testing.T) {
 	})
 	c.TapMove(press.AddXY(60, 0), 5, claimDrag)
 	assert.Greater(t, len(entry.SelectedText()), len("word"), "the drag extended the selection")
-	assert.Zero(t, textScroll.Offset.Y)
+	assert.Zero(t, textScroll.Offset().Y)
 	lprTapUp(c, press.AddXY(60, 0))
 }
 
@@ -190,9 +201,9 @@ func Test_canvas_DragOverEntryTextScrolls(t *testing.T) {
 // #999 asking the selectable whether it claimed the drag recursed forever.
 func Test_canvas_DragOverSelectableTextScrolls(t *testing.T) {
 	label := widget.NewLabel("word word word word")
-	label.Selectable = true
+	label.SetSelectable(true)
 	rich := widget.NewRichTextWithText("word word word word")
-	rich.Selectable = true
+	rich.SetSelectable(true)
 	page := container.NewVScroll(container.NewVBox(label, rich, filler(100, 600)))
 	c := claimCanvas(page, geo.NewSize(200, 300))
 
@@ -208,7 +219,7 @@ func Test_canvas_DragOverSelectableTextScrolls(t *testing.T) {
 		on := tc.at
 		page.ScrollToTop()
 		swipe(c, id, on, on.SubtractXY(0, 30))
-		assert.Equal(t, float32(30), page.Offset.Y, "%s: the page took the drag", tc.name)
+		assert.Equal(t, float32(30), page.Offset().Y, "%s: the page took the drag", tc.name)
 		assert.Empty(t, tc.selected(), "%s: a plain drag selects nothing", tc.name)
 		swipe(c, id+1, on, on.AddXY(80, 0))
 		assert.Empty(t, tc.selected(), "%s: a sideways drag selects nothing either", tc.name)
@@ -221,8 +232,9 @@ func Test_canvas_DragOverSelectableTextScrolls(t *testing.T) {
 		})
 		c.TapMove(on.AddXY(60, 0), 0, claimDrag)
 		assert.Greater(t, len(tc.selected()), len("word"), "%s: the drag extended the selection", tc.name)
-		assert.Zero(t, page.Offset.Y, tc.name)
+		assert.Zero(t, page.Offset().Y, tc.name)
 		lprTapUp(c, on.AddXY(60, 0))
+		leaveText(c)
 	}
 }
 
@@ -241,7 +253,7 @@ func entryScroll(t *testing.T, e *widget.Entry) *container.Scroll {
 				walk(child)
 			}
 		} else if box, ok := o.(*bellui.Container); ok {
-			for _, child := range box.Objects {
+			for _, child := range box.Objects() {
 				walk(child)
 			}
 		}
@@ -267,13 +279,13 @@ func Test_canvas_SwipeOnTreeViewRows(t *testing.T) {
 
 	swipe(c, 1, on, on.SubtractXY(0, 60))
 	assert.Equal(t, float32(60), tree.GetScrollOffset(), "the tree scrolled under a swipe that started on a row")
-	assert.Zero(t, page.Offset.Y)
+	assert.Zero(t, page.Offset().Y)
 
 	tree.ScrollToOffset(1e6)
 	bottom := tree.GetScrollOffset()
 	swipe(c, 2, on, on.SubtractXY(0, 60))
 	assert.Equal(t, bottom, tree.GetScrollOffset())
-	assert.Equal(t, float32(60), page.Offset.Y, "the page took the swipe the tree could not follow")
+	assert.Equal(t, float32(60), page.Offset().Y, "the page took the swipe the tree could not follow")
 }
 
 // A Table in a page (#1266): the table resizes a header only once a pointer
@@ -295,20 +307,20 @@ func Test_canvas_SwipeOnTableAtItsEnd(t *testing.T) {
 	table.ScrollToBottom()
 	table.SetRowHeight(0, 30)
 	swipe(c, 1, on, on.SubtractXY(0, 60))
-	assert.Equal(t, float32(60), page.Offset.Y, "the page took the swipe the table could not follow")
+	assert.Equal(t, float32(60), page.Offset().Y, "the page took the swipe the table could not follow")
 
 	// A downward swipe the page cannot follow either: nothing moves, and no
 	// row is resized by it.
 	page.ScrollToTop()
 	table.ScrollToTop()
-	table.UpdateCell = func(id widget.TableCellID, o core.CanvasObject) {
+	table.SetUpdateCell(func(id widget.TableCellID, o core.CanvasObject) {
 		if id.Row == 0 {
 			lastRowHeight = o.Size().Height
 		}
-	}
+	})
 	swipe(c, 2, on, on.AddXY(0, 60))
 	table.RefreshItem(widget.TableCellID{Row: 0, Col: 0})
-	assert.Zero(t, page.Offset.Y)
+	assert.Zero(t, page.Offset().Y)
 	assert.Equal(t, float32(30), lastRowHeight, "the swipe resized row 0")
 }
 
@@ -321,13 +333,13 @@ func Test_canvas_SwipeOnInteractiveInAPage(t *testing.T) {
 	on := geo.NewPos(100, 50)
 
 	swipe(c, 1, on, on.SubtractXY(0, 40))
-	assert.Equal(t, float32(40), page.Offset.Y, "an Interactive with no drag callback left the swipe to the page")
+	assert.Equal(t, float32(40), page.Offset().Y, "an Interactive with no drag callback left the swipe to the page")
 
 	page.ScrollToTop()
 	drags := 0
-	target.OnDragged = func(*event.DragEvent) { drags++ }
+	target.SetOnDragged(func(*event.DragEvent) { drags++ })
 	swipe(c, 2, on, on.SubtractXY(0, 40))
-	assert.Zero(t, page.Offset.Y)
+	assert.Zero(t, page.Offset().Y)
 	assert.Positive(t, drags, "the Interactive took the swipe")
 }
 
@@ -340,11 +352,11 @@ func Test_canvas_SwipeOnTimePickerInAPage(t *testing.T) {
 	on := geo.NewPos(picker.Size().Width/2, picker.Size().Height-60)
 
 	swipe(c, 1, on, on.SubtractXY(0, 40))
-	assert.Zero(t, page.Offset.Y, "the dial kept the swipe")
+	assert.Zero(t, page.Offset().Y, "the dial kept the swipe")
 
 	picker.Disable()
 	swipe(c, 2, on, on.SubtractXY(0, 40))
-	assert.Equal(t, float32(40), page.Offset.Y, "a disabled picker left the swipe to the page")
+	assert.Equal(t, float32(40), page.Offset().Y, "a disabled picker left the swipe to the page")
 }
 
 // A reorderable TreeView in a page (#1296): a plain swipe that starts on a row
@@ -355,7 +367,7 @@ func Test_canvas_LongPressThenDragMovesTreeViewRow(t *testing.T) {
 	for i := range 40 {
 		require.NoError(t, tree.AddNode("", widget.TreeViewNode{ID: widget.TreeViewNodeID(strconv.Itoa(i)), Text: "row " + strconv.Itoa(i)}))
 	}
-	tree.AllowReorder = true
+	tree.SetAllowReorder(true)
 	box := container.NewGridWrap(geo.NewSize(200, 200), tree)
 	page := container.NewVScroll(container.NewVBox(box, filler(100, 600)))
 	c := claimCanvas(page, geo.NewSize(200, 300))
@@ -365,7 +377,7 @@ func Test_canvas_LongPressThenDragMovesTreeViewRow(t *testing.T) {
 	swipe(c, 1, on, on.SubtractXY(0, 60))
 	assert.Equal(t, float32(60), tree.GetScrollOffset(), "the tree scrolled under a plain swipe that started on a row")
 	assert.Equal(t, order, tree.ChildIDs(""), "a plain swipe moved no row")
-	assert.Zero(t, page.Offset.Y)
+	assert.Zero(t, page.Offset().Y)
 
 	// Contact 0, the one lprTapUp lifts. The press is on the first row on
 	// screen once the tree is back at its top.
@@ -380,7 +392,7 @@ func Test_canvas_LongPressThenDragMovesTreeViewRow(t *testing.T) {
 	}
 	lprTapUp(c, press.AddXY(0, 100))
 	assert.Zero(t, tree.GetScrollOffset(), "the drag after the long-press did not scroll the tree")
-	assert.Zero(t, page.Offset.Y)
+	assert.Zero(t, page.Offset().Y)
 	assert.NotEqual(t, widget.TreeViewNodeID("0"), tree.ChildIDs("")[0], "the long-press then drag moved the first row")
 	assert.Contains(t, tree.ChildIDs("")[1:4], widget.TreeViewNodeID("0"), "to where the finger let go")
 }
@@ -400,7 +412,7 @@ func Test_canvas_LongPressThenDragResizesTableColumn(t *testing.T) {
 			}
 		},
 	)
-	table.ShowHeaderRow = true
+	table.SetShowHeaderRow(true)
 	box := container.NewGridWrap(geo.NewSize(300, 200), table)
 	page := container.NewVScroll(container.NewVBox(box, filler(100, 600)))
 	c := claimCanvas(page, geo.NewSize(300, 300))
@@ -430,13 +442,13 @@ func Test_canvas_LongPressThenDragResizesTableColumn(t *testing.T) {
 
 	longPressDrag(press, 40)
 	assert.InDelta(t, start+40, readWidth(), 0.5, "the long-press then drag widened column 0 by the drag")
-	assert.Zero(t, page.Offset.Y)
+	assert.Zero(t, page.Offset().Y)
 
 	// The resize ended with the finger: a later swipe resizes nothing more,
 	// and an upward swipe over the header still scrolls the page (#1266).
 	swipe(c, 2, press, press.AddXY(40, 0))
 	assert.InDelta(t, start+40, readWidth(), 0.5)
 	swipe(c, 3, press, press.SubtractXY(0, 60))
-	assert.Equal(t, float32(60), page.Offset.Y, "a plain upward swipe over the header scrolled the page")
+	assert.Equal(t, float32(60), page.Offset().Y, "a plain upward swipe over the header scrolled the page")
 	assert.InDelta(t, start+40, readWidth(), 0.5)
 }

@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 var pressContent = color.NRGBA{R: 0x21, G: 0x96, B: 0xf3, A: 0xff}
@@ -24,11 +24,11 @@ func TestPressFeedback(t *testing.T) {
 	f.Press(geo.NewPos(10, 20), size, 20, pressContent)
 	assert.True(t, f.Pressed())
 	assert.True(t, f.Ripple.Visible(), "no pressed state while the pointer is down")
-	assert.Equal(t, color.NRGBA64{R: 0x2121, G: 0x9696, B: 0xf3f3, A: 0xffff}, f.Ripple.Color)
-	assert.InDelta(t, 0.12, f.Ripple.Opacity, 0.005)
-	assert.InDelta(t, coverRadius(geo.NewPos(10, 20), size), f.Ripple.Radius, 0.01, "the press did not spread to cover the shape")
-	assert.Equal(t, geo.NewPos(10, 20), f.Ripple.Center)
-	assert.Equal(t, float32(20), f.Ripple.CornerRadius)
+	assert.Equal(t, color.NRGBA64{R: 0x2121, G: 0x9696, B: 0xf3f3, A: 0xffff}, f.Ripple.Color())
+	assert.InDelta(t, 0.12, f.Ripple.Opacity(), 0.005)
+	assert.InDelta(t, coverRadius(geo.NewPos(10, 20), size), f.Ripple.Radius(), 0.01, "the press did not spread to cover the shape")
+	assert.Equal(t, geo.NewPos(10, 20), f.Ripple.Center())
+	assert.Equal(t, float32(20), f.Ripple.CornerRadius())
 	assert.Equal(t, size, f.Ripple.Size())
 
 	f.Release()
@@ -54,12 +54,12 @@ func TestPressFeedbackTap(t *testing.T) {
 	f.Tap(geo.NewPos(50, 20), size, 20, pressContent)
 	assert.False(t, f.Pressed())
 	assert.False(t, f.Ripple.Visible())
-	assert.InDelta(t, coverRadius(geo.NewPos(50, 20), size), f.Ripple.Radius, 0.01, "the tap showed no press")
+	assert.InDelta(t, coverRadius(geo.NewPos(50, 20), size), f.Ripple.Radius(), 0.01, "the tap showed no press")
 
 	f.Press(geo.NewPos(10, 20), size, 20, pressContent)
 	f.Tap(geo.NewPos(90, 20), size, 20, pressContent)
 	assert.True(t, f.Pressed(), "a tap during a press ended it")
-	assert.Equal(t, geo.NewPos(10, 20), f.Ripple.Center)
+	assert.Equal(t, geo.NewPos(10, 20), f.Ripple.Center())
 }
 
 // TestPressFeedbackWithoutAnimations: with animations off, the state layer
@@ -72,7 +72,7 @@ func TestPressFeedbackWithoutAnimations(t *testing.T) {
 	f.Press(geo.NewPos(10, 20), size, 20, pressContent)
 	assert.True(t, f.Ripple.Visible())
 	assert.Nil(t, f.anim, "a press animated with animations off")
-	assert.InDelta(t, coverRadius(geo.NewPos(10, 20), size), f.Ripple.Radius, 0.01)
+	assert.InDelta(t, coverRadius(geo.NewPos(10, 20), size), f.Ripple.Radius(), 0.01)
 
 	f.Release()
 	assert.Nil(t, f.anim, "a release animated with animations off")
@@ -101,17 +101,17 @@ func TestPressFeedbackReleaseFades(t *testing.T) {
 
 	f.Press(geo.NewPos(10, 20), size, 20, pressContent)
 	f.anim.Tick(0.1) // lifted early
-	from, opacity := f.Ripple.Radius, f.Ripple.Opacity
+	from, opacity := f.Ripple.Radius(), f.Ripple.Opacity()
 	f.Release()
 
 	f.anim.Tick(0.25)
-	assert.Greater(t, f.Ripple.Radius, from, "the release did not spread the ripple")
-	assert.Equal(t, opacity, f.Ripple.Opacity, "the release faded before it covered the shape")
+	assert.Greater(t, f.Ripple.Radius(), from, "the release did not spread the ripple")
+	assert.Equal(t, opacity, f.Ripple.Opacity(), "the release faded before it covered the shape")
 	f.anim.Tick(0.5)
-	assert.InDelta(t, full, f.Ripple.Radius, 0.01)
-	assert.Equal(t, opacity, f.Ripple.Opacity)
+	assert.InDelta(t, full, f.Ripple.Radius(), 0.01)
+	assert.Equal(t, opacity, f.Ripple.Opacity())
 	f.anim.Tick(0.75)
-	assert.InDelta(t, opacity/2, f.Ripple.Opacity, 0.001)
+	assert.InDelta(t, opacity/2, f.Ripple.Opacity(), 0.001)
 	assert.True(t, f.Ripple.Visible())
 	f.anim.Tick(1)
 	assert.False(t, f.Ripple.Visible())

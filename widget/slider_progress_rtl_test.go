@@ -3,12 +3,12 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -61,10 +61,10 @@ func TestSlider_RTLInput(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			test.NewTempApp(t)
 			slider := widget.NewSlider(0, 100)
-			slider.Step = 10
+			slider.SetStep(10)
 			slider.SetValue(50)
 			ranged := widget.NewRangeSlider(0, 100)
-			ranged.Step = 10
+			ranged.SetStep(10)
 			ranged.SetValues(20, 60)
 			content := container.NewVBox(slider, ranged)
 			if scoped {
@@ -76,24 +76,24 @@ func TestSlider_RTLInput(t *testing.T) {
 			}
 
 			slider.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-			assert.Equal(t, 60.0, slider.Value, "Left moves the thumb left, which is up")
+			assert.Equal(t, 60.0, slider.Value(), "Left moves the thumb left, which is up")
 			slider.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 			slider.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-			assert.Equal(t, 40.0, slider.Value, "Right moves the thumb right, which is down")
+			assert.Equal(t, 40.0, slider.Value(), "Right moves the thumb right, which is down")
 
 			size := slider.Size()
 			slider.Tapped(&event.PointEvent{Position: geo.NewPos(size.Width-1, size.Height/2)})
-			assert.Equal(t, 0.0, slider.Value, "the right end is the minimum")
+			assert.Equal(t, 0.0, slider.Value(), "the right end is the minimum")
 			slider.Tapped(&event.PointEvent{Position: geo.NewPos(1, size.Height/2)})
-			assert.Equal(t, 100.0, slider.Value, "the left end is the maximum")
+			assert.Equal(t, 100.0, slider.Value(), "the left end is the maximum")
 
 			// The high thumb has the keys after the tap near the left end.
 			rs := ranged.Size()
 			ranged.Tapped(&event.PointEvent{Position: geo.NewPos(rs.Width*0.2, rs.Height/2)})
-			assert.InDelta(t, 80.0, ranged.HighValue, 10, "a fifth from the left is four fifths up")
-			high := ranged.HighValue
+			assert.InDelta(t, 80.0, ranged.HighValue(), 10, "a fifth from the left is four fifths up")
+			high := ranged.HighValue()
 			ranged.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-			assert.Equal(t, high+10, ranged.HighValue, "Left raises the thumb with the keys")
+			assert.Equal(t, high+10, ranged.HighValue(), "Left raises the thumb with the keys")
 		})
 	}
 }

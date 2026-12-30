@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -25,21 +25,21 @@ func TestNewFileTree(t *testing.T) {
 	test.NewTempApp(t)
 	tree, root := newTestFileTree(t)
 
-	ids := tree.ChildUIDs(root.String())
+	ids := tree.childUIDs(root.String())
 	branchA, _ := storage.Child(root, "A")
 	branchB, _ := storage.Child(root, "B")
 	assert.ElementsMatch(t, []TreeNodeID{branchA.String(), branchB.String()}, ids,
 		"hidden file excluded by default")
 
-	assert.True(t, tree.IsBranch(root.String()))
-	assert.True(t, tree.IsBranch(branchB.String()))
+	assert.True(t, tree.isBranch(root.String()))
+	assert.True(t, tree.isBranch(branchB.String()))
 
-	leaves := tree.ChildUIDs(branchB.String())
+	leaves := tree.childUIDs(branchB.String())
 	leafC, _ := storage.Child(branchB, "C.txt")
 	leafD, _ := storage.Child(branchB, "D.txt")
 	assert.ElementsMatch(t, []TreeNodeID{leafC.String(), leafD.String()}, leaves)
-	assert.False(t, tree.IsBranch(leafC.String()))
-	assert.Empty(t, tree.ChildUIDs(leafC.String()), "leaves have no children")
+	assert.False(t, tree.isBranch(leafC.String()))
+	assert.Empty(t, tree.childUIDs(leafC.String()), "leaves have no children")
 }
 
 // TestFileTree_AsyncPlaceholder exercises the production (asynchronous)
@@ -53,10 +53,10 @@ func TestFileTree_AsyncPlaceholder(t *testing.T) {
 	done := make(chan TreeNodeID, 16)
 	tree.listDone = func(id TreeNodeID) { done <- id }
 
-	ids := tree.ChildUIDs(root.String())
+	ids := tree.childUIDs(root.String())
 	require.Len(t, ids, 1)
 	assert.True(t, isFileTreeLoadingID(ids[0]), "placeholder shown while listing is in flight")
-	assert.False(t, tree.IsBranch(ids[0]), "placeholder is a leaf")
+	assert.False(t, tree.isBranch(ids[0]), "placeholder is a leaf")
 
 	select {
 	case id := <-done:
@@ -65,7 +65,7 @@ func TestFileTree_AsyncPlaceholder(t *testing.T) {
 		t.Fatal("timed out waiting for async listing")
 	}
 
-	ids = tree.ChildUIDs(root.String())
+	ids = tree.childUIDs(root.String())
 	assert.Len(t, ids, 2, "children served from cache once the listing landed")
 }
 
@@ -104,12 +104,12 @@ func TestFileTree_ShowHidden(t *testing.T) {
 	test.NewTempApp(t)
 	tree, root := newTestFileTree(t)
 
-	ids := tree.ChildUIDs(root.String())
+	ids := tree.childUIDs(root.String())
 	assert.Len(t, ids, 2, "hidden file excluded by default")
 
-	tree.ShowHidden = true
+	tree.showHidden = true
 	tree.Refresh() // marks known listings stale; next query re-lists
-	ids = tree.ChildUIDs(root.String())
+	ids = tree.childUIDs(root.String())
 	hidden, _ := storage.Child(root, ".hidden.txt")
 	assert.Contains(t, ids, hidden.String())
 	assert.Len(t, ids, 3)
@@ -118,11 +118,11 @@ func TestFileTree_ShowHidden(t *testing.T) {
 func TestFileTree_Sorter(t *testing.T) {
 	test.NewTempApp(t)
 	tree, root := newTestFileTree(t)
-	tree.Sorter = func(u1, u2 bellui.URI) bool {
+	tree.sorter = func(u1, u2 bellui.URI) bool {
 		return u2.String() < u1.String() // Reverse alphabetical
 	}
 
-	ids := tree.ChildUIDs(root.String())
+	ids := tree.childUIDs(root.String())
 	branchA, _ := storage.Child(root, "A")
 	branchB, _ := storage.Child(root, "B")
 	assert.Equal(t, []TreeNodeID{branchB.String(), branchA.String()}, ids)
@@ -131,7 +131,7 @@ func TestFileTree_Sorter(t *testing.T) {
 func TestFileTree_WatchLifecycle(t *testing.T) {
 	test.NewTempApp(t)
 	tree, root := newTestFileTree(t)
-	tree.Watch = true
+	tree.watch = true
 	// The test asserts the watch bookkeeping only: swallow notifications (the
 	// TempDir removal at cleanup fires events) and release the watches before
 	// the test ends so nothing outlives it.
@@ -146,7 +146,7 @@ func TestFileTree_WatchLifecycle(t *testing.T) {
 
 	// Opening a branch adds a watch; closing removes it.
 	branchB, _ := storage.Child(root, "B")
-	tree.ChildUIDs(root.String()) // ensure children known
+	tree.childUIDs(root.String()) // ensure children known
 	tree.OpenBranch(branchB.String())
 	assert.Contains(t, tree.watchCancels, branchB.String())
 	tree.CloseBranch(branchB.String())
@@ -167,14 +167,89 @@ func TestFileTree_NoteChangedReListsBranch(t *testing.T) {
 	tree, root := newTestFileTree(t)
 
 	id := root.String()
-	assert.Len(t, tree.ChildUIDs(id), 2)
+	assert.Len(t, tree.childUIDs(id), 2)
 
 	// An external change arrives (relayed to the main goroutine): the cached
 	// listing is marked stale and the next query re-lists.
 	require.NoError(t, os.WriteFile(path.Join(root.Path(), "E.txt"), []byte("e"), os.ModePerm))
 	tree.noteChanged(id)
-	assert.Len(t, tree.ChildUIDs(id), 3, "changed branch re-lists")
+	assert.Len(t, tree.childUIDs(id), 3, "changed branch re-lists")
 
 	// A change for a never-listed branch is harmless.
 	assert.NotPanics(t, func() { tree.noteChanged("file:///nonexistent") })
+}
+
+func TestFileTree_SetWatch(t *testing.T) {
+	test.NewTempApp(t)
+	tree, root := newTestFileTree(t)
+	tree.watchNotify = func(TreeNodeID) {}
+	t.Cleanup(tree.stopWatching)
+
+	tree.SetWatch(true)
+	assert.True(t, tree.Watch())
+	assert.Nil(t, tree.watchCancels, "it watches while it is shown only")
+	tree.SetWatch(false)
+
+	w := test.NewTempWindow(t, tree)
+	test.Frame(w.Canvas())
+	require.Nil(t, tree.watchCancels)
+	tree.SetWatch(true)
+	assert.Contains(t, tree.watchCancels, root.String())
+	tree.SetWatch(false)
+	assert.Nil(t, tree.watchCancels)
+}
+
+// The handlers are the app's: setting one must not end the watching.
+func TestFileTree_BranchHandlersKeepTheWatches(t *testing.T) {
+	test.NewTempApp(t)
+	tree, root := newTestFileTree(t)
+	tree.watchNotify = func(TreeNodeID) {}
+	t.Cleanup(tree.stopWatching)
+	tree.SetWatch(true)
+	w := test.NewTempWindow(t, tree)
+	test.Frame(w.Canvas())
+
+	var heard []string
+	tree.SetOnBranchOpened(func(TreeNodeID) { heard = append(heard, "opened") })
+	tree.SetOnBranchClosed(func(TreeNodeID) { heard = append(heard, "closed") })
+	branchB, err := storage.Child(root, "B")
+	require.NoError(t, err)
+	tree.OpenBranch(branchB.String())
+	assert.Contains(t, tree.watchCancels, branchB.String())
+	tree.CloseBranch(branchB.String())
+	assert.NotContains(t, tree.watchCancels, branchB.String())
+	assert.Equal(t, []string{"opened", "closed"}, heard)
+}
+
+func TestFileTree_SetShowHidden(t *testing.T) {
+	test.NewTempApp(t)
+	tree, root, names := shownFileTree(t)
+	tree.OpenBranch(root.String())
+	require.Equal(t, []string{"A", "B"}, names())
+	tree.SetShowHidden(true)
+	assert.True(t, tree.ShowHidden())
+	assert.ElementsMatch(t, []string{".hidden.txt", "A", "B"}, names())
+	tree.SetShowHidden(false)
+	assert.Equal(t, []string{"A", "B"}, names())
+}
+
+func TestFileTree_SettersListAgain(t *testing.T) {
+	test.NewTempApp(t)
+	tree, root, names := shownFileTree(t)
+	branchB, err := storage.Child(root, "B")
+	require.NoError(t, err)
+	tree.OpenBranch(root.String())
+	tree.OpenBranch(branchB.String())
+	require.Equal(t, []string{"A", "B", "C.txt", "D.txt"}, names())
+
+	png := storage.NewExtensionFileFilter([]string{".png"})
+	tree.SetFilter(png)
+	assert.Equal(t, png, tree.Filter())
+	assert.Equal(t, []string{"A", "B"}, names())
+	tree.SetFilter(nil)
+	assert.Equal(t, []string{"A", "B", "C.txt", "D.txt"}, names())
+
+	tree.SetSorter(func(a, b bellui.URI) bool { return a.Name() > b.Name() })
+	assert.NotNil(t, tree.Sorter())
+	assert.Equal(t, []string{"B", "D.txt", "C.txt", "A"}, names())
 }

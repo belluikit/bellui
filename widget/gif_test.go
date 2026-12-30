@@ -8,11 +8,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // tickFrame makes the current frame due right now and runs one driver tick,
@@ -30,7 +30,7 @@ func TestNewAnimatedGif(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, g.src)
 	assert.Equal(t, 44, len(g.src.Image))
-	assert.NotNil(t, g.dst.Image, "first frame shown before Start")
+	assert.NotNil(t, g.dst.Image(), "first frame shown before Start")
 
 	w := test.NewWindow(g)
 	defer w.Close()
@@ -144,7 +144,7 @@ func TestAnimatedGif_LoadStopsPlayback(t *testing.T) {
 	assert.False(t, g.playing)
 	assert.Nil(t, g.ticker)
 	assert.Nil(t, g.src)
-	assert.Nil(t, g.dst.Image)
+	assert.Nil(t, g.dst.Image())
 
 	// Start with nothing loaded is a safe no-op.
 	g.Start()

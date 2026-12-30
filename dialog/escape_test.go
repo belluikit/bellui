@@ -6,11 +6,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/dialog"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/dialog"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Escape is how a user cancels a dialog, and cancelling has to reach the

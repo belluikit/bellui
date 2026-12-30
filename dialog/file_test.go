@@ -16,18 +16,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	intWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestEffectiveStartingDir(t *testing.T) {
@@ -130,16 +130,16 @@ func TestFileDialogResize(t *testing.T) {
 	size := geo.NewSize(200, 180) // normal size to fit (600,400)
 	file.Resize(size)
 	expectedWidth := float32(200)
-	assert.Equal(t, expectedWidth, file.dialog.win.Content.Size().Width+theme.Padding()*2)
+	assert.Equal(t, expectedWidth, file.dialog.win.Content().Size().Width+theme.Padding()*2)
 	expectedHeight := float32(180)
-	assert.Equal(t, expectedHeight, file.dialog.win.Content.Size().Height+theme.Padding()*2)
+	assert.Equal(t, expectedHeight, file.dialog.win.Content().Size().Height+theme.Padding()*2)
 	// Test resize - normal size scenario again
 	size = geo.NewSize(300, 280) // normal size to fit (600,400)
 	file.Resize(size)
 	expectedWidth = 300
-	assert.Equal(t, expectedWidth, file.dialog.win.Content.Size().Width+theme.Padding()*2)
+	assert.Equal(t, expectedWidth, file.dialog.win.Content().Size().Width+theme.Padding()*2)
 	expectedHeight = 280
-	assert.Equal(t, expectedHeight, file.dialog.win.Content.Size().Height+theme.Padding()*2)
+	assert.Equal(t, expectedHeight, file.dialog.win.Content().Size().Height+theme.Padding()*2)
 
 	// Test resize - greater than max size scenario
 	size = geo.NewSize(800, 600)
@@ -149,18 +149,18 @@ func TestFileDialogResize(t *testing.T) {
 	// The content stays inside the canvas's interactive area, which the test
 	// canvas reports a few pixels smaller than the canvas (#654).
 	_, area := win.Canvas().InteractiveArea()
-	assert.Equal(t, area.Width, file.dialog.win.Content.Size().Width+theme.Padding()*2)
+	assert.Equal(t, area.Width, file.dialog.win.Content().Size().Width+theme.Padding()*2)
 	expectedHeight = 400                                           // since win height only 400
 	assert.Equal(t, expectedHeight, file.dialog.win.Size().Height) // max, also work
-	assert.Equal(t, area.Height, file.dialog.win.Content.Size().Height+theme.Padding()*2)
+	assert.Equal(t, area.Height, file.dialog.win.Content().Size().Height+theme.Padding()*2)
 
 	// Test again - extreme small size
 	size = geo.NewSize(1, 1)
 	file.Resize(size)
-	expectedWidth = file.dialog.win.Content.MinSize().Width
-	assert.Equal(t, expectedWidth, file.dialog.win.Content.Size().Width)
-	expectedHeight = file.dialog.win.Content.MinSize().Height
-	assert.Equal(t, expectedHeight, file.dialog.win.Content.Size().Height)
+	expectedWidth = file.dialog.win.Content().MinSize().Width
+	assert.Equal(t, expectedWidth, file.dialog.win.Content().Size().Width)
+	expectedHeight = file.dialog.win.Content().MinSize().Height
+	assert.Equal(t, expectedHeight, file.dialog.win.Content().Size().Height)
 }
 
 func TestShowFileOpen(t *testing.T) {
@@ -185,15 +185,15 @@ func TestShowFileOpen(t *testing.T) {
 
 	// Use dialog fields directly instead of navigating the widget tree
 	fd := d.dialog
-	assert.Equal(t, lang.L("Open")+" "+lang.L("File"), fd.title.Text)
-	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon.Name())
+	assert.Equal(t, lang.L("Open")+" "+lang.L("File"), fd.title.Text())
+	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon().Name())
 
 	nameLabel := fd.fileName.(*widget.Label)
 	open := fd.open
 	breadcrumb := fd.breadcrumb
 
 	// Check breadcrumb chips
-	assert.NotEmpty(t, breadcrumb.Objects)
+	assert.NotEmpty(t, breadcrumb.Objects())
 	assert.NoError(t, err)
 	components := strings.Split(testData.Path(), "/")
 	if components[0] == "" {
@@ -201,9 +201,9 @@ func TestShowFileOpen(t *testing.T) {
 	}
 	// Extract chip texts (skip chevron separators)
 	var chipTexts []string
-	for _, object := range breadcrumb.Objects {
+	for _, object := range breadcrumb.Objects() {
 		if chip, ok := object.(*widget.Chip); ok {
-			chipTexts = append(chipTexts, chip.Text)
+			chipTexts = append(chipTexts, chip.Text())
 		}
 	}
 	if assert.Equal(t, len(components), len(chipTexts)) {
@@ -213,7 +213,7 @@ func TestShowFileOpen(t *testing.T) {
 	}
 
 	files := fd.files.(*widget.GridWrap)
-	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects
+	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()
 	assert.NotEmpty(t, objects)
 
 	fileName := test.TempWidgetRenderer(t, objects[0].(core.Widget)).Objects()[2].(*fileDialogItem).name
@@ -232,7 +232,7 @@ func TestShowFileOpen(t *testing.T) {
 	}
 	assert.NotNil(t, target, "Failed to find file in testdata")
 	fd.files.(*widget.GridWrap).Select(id)
-	assert.Equal(t, target.location.Name(), nameLabel.Text)
+	assert.Equal(t, target.location.Name(), nameLabel.Text())
 	assert.False(t, open.Disabled())
 
 	test.Tap(open)
@@ -267,7 +267,7 @@ func TestHiddenFiles(t *testing.T) {
 
 	fd := d.dialog
 	files := fd.files.(*widget.GridWrap)
-	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects
+	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()
 	assert.NotEmpty(t, objects)
 
 	var target *fileDialogItem
@@ -281,6 +281,7 @@ func TestHiddenFiles(t *testing.T) {
 
 	fd.showHidden = true
 	fd.refreshDir(fd.dir)
+	test.Frame(win.Canvas())
 
 	for _, icon := range objects {
 		item := test.TempWidgetRenderer(t, icon.(core.Widget)).Objects()[2].(*fileDialogItem)
@@ -316,7 +317,7 @@ func TestSetShowHidden(t *testing.T) {
 
 		fd := d.dialog
 		files := fd.files.(*widget.GridWrap)
-		objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects
+		objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()
 
 		var target *fileDialogItem
 		for _, icon := range objects {
@@ -340,7 +341,7 @@ func TestSetShowHidden(t *testing.T) {
 
 		fd := d.dialog
 		files := fd.files.(*widget.GridWrap)
-		objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects
+		objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()
 
 		// hidden files should not be visible initially
 		var target *fileDialogItem
@@ -354,6 +355,7 @@ func TestSetShowHidden(t *testing.T) {
 
 		// call SetShowHidden on already-shown dialog
 		d.SetShowHidden(true)
+		test.Frame(win.Canvas())
 
 		target = nil
 		for _, icon := range objects {
@@ -381,13 +383,13 @@ func TestShowFileSave(t *testing.T) {
 	assert.NotNil(t, popup)
 
 	fd := saver.dialog
-	assert.Equal(t, "Save File", fd.title.Text)
+	assert.Equal(t, "Save File", fd.title.Text())
 
 	nameEntry := fd.fileName.(*widget.Entry)
 	save := fd.open
 
 	files := fd.files.(*widget.GridWrap)
-	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects
+	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()
 	assert.NotEmpty(t, objects)
 
 	item := test.TempWidgetRenderer(t, objects[0].(core.Widget)).Objects()[2].(*fileDialogItem)
@@ -415,7 +417,7 @@ func TestShowFileSave(t *testing.T) {
 	}
 
 	fd.files.(*widget.GridWrap).Select(id)
-	assert.Equal(t, target.location.Name(), nameEntry.Text)
+	assert.Equal(t, target.location.Name(), nameEntry.Text())
 	assert.False(t, save.Disabled())
 
 	// we are about to overwrite, a warning will show
@@ -425,7 +427,7 @@ func TestShowFileSave(t *testing.T) {
 	confirmUI.Hide()
 
 	// give the file a unique name and it will callback fine
-	nameEntry.SetText("v2_" + nameEntry.Text)
+	nameEntry.SetText("v2_" + nameEntry.Text())
 	test.Tap(save)
 	assert.Nil(t, win.Canvas().Overlays().Top())
 	assert.NoError(t, saveErr)
@@ -522,7 +524,7 @@ func TestFileSort(t *testing.T) {
 
 	fd := d.dialog
 	files := fd.files.(*widget.GridWrap)
-	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects
+	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()
 	assert.NotEmpty(t, objects)
 
 	binPos := -1
@@ -564,7 +566,7 @@ func TestView(t *testing.T) {
 	// view should be a grid
 	_, isGrid := fd.files.(*widget.GridWrap)
 	assert.True(t, isGrid)
-	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon.Name())
+	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon().Name())
 
 	// toggle view
 	test.Tap(fd.toggleViewButton)
@@ -572,7 +574,7 @@ func TestView(t *testing.T) {
 	// view should be a list
 	_, isList := fd.files.(*widget.List)
 	assert.True(t, isList)
-	assert.Equal(t, theme.GridIcon().Name(), fd.toggleViewButton.Icon.Name())
+	assert.Equal(t, theme.GridIcon().Name(), fd.toggleViewButton.Icon().Name())
 
 	// toggle view
 	test.Tap(fd.toggleViewButton)
@@ -580,11 +582,11 @@ func TestView(t *testing.T) {
 	// view should be a grid again
 	_, isGrid = fd.files.(*widget.GridWrap)
 	assert.True(t, isGrid)
-	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon.Name())
+	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon().Name())
 
-	assert.Equal(t, "File Selection", fd.title.Text)
-	assert.Equal(t, "Yes", fd.open.Text)
-	assert.Equal(t, "Dismiss", fd.dismiss.Text)
+	assert.Equal(t, "File Selection", fd.title.Text())
+	assert.Equal(t, "Yes", fd.open.Text())
+	assert.Equal(t, "Dismiss", fd.dismiss.Text())
 }
 
 func TestSetView(t *testing.T) {
@@ -615,11 +617,11 @@ func TestSetView(t *testing.T) {
 	// view should be a list
 	_, isList := fd.files.(*widget.List)
 	assert.True(t, isList)
-	assert.Equal(t, theme.GridIcon(), fd.toggleViewButton.Icon)
+	assert.Equal(t, theme.GridIcon(), fd.toggleViewButton.Icon())
 
-	assert.Equal(t, "File Selection", fd.title.Text)
-	assert.Equal(t, "Yes", fd.open.Text)
-	assert.Equal(t, "Dismiss", fd.dismiss.Text)
+	assert.Equal(t, "File Selection", fd.title.Text())
+	assert.Equal(t, "Yes", fd.open.Text())
+	assert.Equal(t, "Dismiss", fd.dismiss.Text())
 
 	// set view to grid on already opened dialog - should be updated automatically
 	dlg.SetView(GridView)
@@ -627,7 +629,7 @@ func TestSetView(t *testing.T) {
 	// view should be a grid again
 	_, isGrid := fd.files.(*widget.GridWrap)
 	assert.True(t, isGrid)
-	assert.Equal(t, theme.ListIcon(), fd.toggleViewButton.Icon)
+	assert.Equal(t, theme.ListIcon(), fd.toggleViewButton.Icon())
 }
 
 func TestSetViewPreferences(t *testing.T) {
@@ -657,7 +659,7 @@ func TestSetViewPreferences(t *testing.T) {
 	// check that preference setting overrules configured default view
 	_, isGrid := fd.files.(*widget.GridWrap)
 	assert.True(t, isGrid)
-	assert.Equal(t, theme.ListIcon(), fd.toggleViewButton.Icon)
+	assert.Equal(t, theme.ListIcon(), fd.toggleViewButton.Icon())
 }
 
 func TestViewPreferences(t *testing.T) {
@@ -723,9 +725,9 @@ func TestFileFavorites(t *testing.T) {
 	assert.Len(t, fd.favorites, len(favoriteLocations)+len(places))
 
 	favoritesList := fd.favoritesList
-	assert.Len(t, fd.favorites, favoritesList.Length())
+	assert.Len(t, fd.favorites, favoritesList.Length()())
 
-	for i := 0; i < favoritesList.Length(); i++ {
+	for i := 0; i < favoritesList.Length()(); i++ {
 		favoritesList.Select(i)
 
 		f := fd.favorites[i]
@@ -752,14 +754,14 @@ func TestSetFileNameBeforeShow(t *testing.T) {
 	dSave.SetFileName("testfile.zip")
 	dSave.Show()
 
-	assert.Equal(t, "testfile.zip", dSave.dialog.fileName.(*widget.Entry).Text)
+	assert.Equal(t, "testfile.zip", dSave.dialog.fileName.(*widget.Entry).Text())
 
 	// Should have no effect on FileOpen dialog
 	dOpen := NewFileOpen(func(f bellui.URIReadCloser, e error) {}, win)
 	dOpen.SetFileName("testfile.zip")
 	dOpen.Show()
 
-	assert.NotEqual(t, "testfile.zip", dOpen.dialog.fileName.(*widget.Label).Text)
+	assert.NotEqual(t, "testfile.zip", dOpen.dialog.fileName.(*widget.Label).Text())
 }
 
 func TestSetFileNameAfterShow(t *testing.T) {
@@ -768,14 +770,14 @@ func TestSetFileNameAfterShow(t *testing.T) {
 	dSave.Show()
 	dSave.SetFileName("testfile.zip")
 
-	assert.Equal(t, "testfile.zip", dSave.dialog.fileName.(*widget.Entry).Text)
+	assert.Equal(t, "testfile.zip", dSave.dialog.fileName.(*widget.Entry).Text())
 
 	// Should have no effect on FileOpen dialog
 	dOpen := NewFileOpen(func(f bellui.URIReadCloser, e error) {}, win)
 	dOpen.Show()
 	dOpen.SetFileName("testfile.zip")
 
-	assert.NotEqual(t, "testfile.zip", dOpen.dialog.fileName.(*widget.Label).Text)
+	assert.NotEqual(t, "testfile.zip", dOpen.dialog.fileName.(*widget.Label).Text())
 }
 
 func TestTapParent_GoesUpOne(t *testing.T) {
@@ -790,7 +792,7 @@ func TestTapParent_GoesUpOne(t *testing.T) {
 	d.Show()
 
 	items := test.WidgetRenderer(d.dialog.files)
-	item := items.Objects()[0].(*intWidget.Scroll).Content.(*bellui.Container).Objects[0]
+	item := items.Objects()[0].(*intWidget.Scroll).Content().(*bellui.Container).Objects()[0]
 	parent := test.TempWidgetRenderer(t, item.(core.Widget)).Objects()[2].(*fileDialogItem)
 	test.Tap(parent)
 
@@ -824,12 +826,12 @@ func TestCreateNewFolderInDir(t *testing.T) {
 	// Top section is VBox(header, breadcrumbBar, search).
 	// Header is headerBarLayout([bg, divider, title, actions]).
 	// Actions is HBox([search, toggle, newFolder, options]).
-	outerBorder := folderDialogUI.Objects[1].(*bellui.Container)
-	topSection := outerBorder.Objects[1].(*bellui.Container) // VBox
-	headerBar := topSection.Objects[0].(*bellui.Container)   // headerBarLayout
-	actionsHBox := headerBar.Objects[3].(*bellui.Container)  // HBox
-	createNewFolderButton := actionsHBox.Objects[2].(*widget.IconButton)
-	assert.Equal(t, theme.FolderNewIcon().Name(), createNewFolderButton.Icon.Name())
+	outerBorder := folderDialogUI.Objects()[1].(*bellui.Container)
+	topSection := outerBorder.Objects()[1].(*bellui.Container) // VBox
+	headerBar := topSection.Objects()[0].(*bellui.Container)   // headerBarLayout
+	actionsHBox := headerBar.Objects()[3].(*bellui.Container)  // HBox
+	createNewFolderButton := actionsHBox.Objects()[2].(*widget.IconButton)
+	assert.Equal(t, theme.FolderNewIcon().Name(), createNewFolderButton.Icon().Name())
 
 	// open folder name input dialog
 	test.Tap(createNewFolderButton)
@@ -840,21 +842,21 @@ func TestCreateNewFolderInDir(t *testing.T) {
 
 	folderNameInputUI := popUpBody(inputPopup)
 
-	folderNameInputTitle := folderNameInputUI.Objects[4].(*widget.Label)
-	assert.Equal(t, "New Folder", folderNameInputTitle.Text)
+	folderNameInputTitle := folderNameInputUI.Objects()[4].(*widget.Label)
+	assert.Equal(t, "New Folder", folderNameInputTitle.Text())
 
-	folderNameInputLabel := folderNameInputUI.Objects[2].(*widget.Form).Items[0].Text
+	folderNameInputLabel := folderNameInputUI.Objects()[2].(*widget.Form).Items()[0].Text
 	assert.Equal(t, "Name", folderNameInputLabel)
 
-	folderNameInputEntry := folderNameInputUI.Objects[2].(*widget.Form).Items[0].Widget.(*widget.Entry)
-	assert.Equal(t, "", folderNameInputEntry.Text)
+	folderNameInputEntry := folderNameInputUI.Objects()[2].(*widget.Form).Items()[0].Widget.(*widget.Entry)
+	assert.Equal(t, "", folderNameInputEntry.Text())
 
-	folderNameInputCancel := folderNameInputUI.Objects[3].(*bellui.Container).Objects[0].(*widget.Button)
-	assert.Equal(t, "Cancel", folderNameInputCancel.Text)
-	assert.Equal(t, theme.CancelIcon(), folderNameInputCancel.Icon)
+	folderNameInputCancel := folderNameInputUI.Objects()[3].(*bellui.Container).Objects()[0].(*widget.Button)
+	assert.Equal(t, "Cancel", folderNameInputCancel.Text())
+	assert.Equal(t, theme.CancelIcon(), folderNameInputCancel.Icon())
 
-	folderNameInputCreate := folderNameInputUI.Objects[3].(*bellui.Container).Objects[1].(*widget.Button)
-	assert.Equal(t, theme.ConfirmIcon(), folderNameInputCreate.Icon)
+	folderNameInputCreate := folderNameInputUI.Objects()[3].(*bellui.Container).Objects()[1].(*widget.Button)
+	assert.Equal(t, theme.ConfirmIcon(), folderNameInputCreate.Icon())
 }
 
 func TestSetOnClosedBeforeShow(t *testing.T) {

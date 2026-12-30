@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Shift with the shortcut modifier and Z redoes, as Cmd+Y or Ctrl+Y does: the
@@ -34,9 +34,9 @@ func TestWindow_ShiftShortcutZRedoes(t *testing.T) {
 			e.TypedRune('b')
 
 			assert.True(t, w.triggersShortcut(event.KeyZ, event.KeyZ, mod))
-			assert.Empty(t, e.Text, "undone")
+			assert.Empty(t, e.Text(), "undone")
 			assert.True(t, w.triggersShortcut(redo.key, redo.key, redo.mod))
-			assert.Equal(t, "ab", e.Text, "redone")
+			assert.Equal(t, "ab", e.Text(), "redone")
 		})
 	}
 

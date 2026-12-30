@@ -3,9 +3,9 @@ package scale
 import (
 	"math"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // ToScreenCoordinate converts a bellui coordinate in the given canvas to a screen coordinate

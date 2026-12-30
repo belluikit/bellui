@@ -10,21 +10,21 @@ import (
 	"math"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/builder"
-	"github.com/belluikit/bellui/x/charts/chart"
-	"github.com/belluikit/bellui/x/charts/component"
-	"github.com/belluikit/bellui/x/charts/dataset"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/builder"
+	"github.com/belluikit/bellui/x/charts/v2/chart"
+	"github.com/belluikit/bellui/x/charts/v2/component"
+	"github.com/belluikit/bellui/x/charts/v2/dataset"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 func main() {
@@ -75,9 +75,9 @@ func main() {
 		},
 		Animation: true,
 	})
-	lineChart.OnClick = func(hit interact.HitResult) {
+	lineChart.SetOnClick(func(hit interact.HitResult) {
 		fmt.Printf("Clicked %s point %d: %.1f\n", hit.SeriesName, hit.DataIndex, hit.Value.Y)
-	}
+	})
 
 	// ── 2. Bar chart with drilldown ──
 	// Features: click a bar to drill into monthly data, breadcrumb navigation back
@@ -158,7 +158,7 @@ func main() {
 			},
 		},
 	})
-	scatterChart.Events.On(interact.EventBrushSelect, func(evt interface{}) {
+	scatterChart.Events().On(interact.EventBrushSelect, func(evt interface{}) {
 		e := evt.(interact.BrushSelectEvent)
 		fmt.Printf("EventBus: brush selected %d points\n", len(e.Selected))
 	})
@@ -625,16 +625,16 @@ func main() {
 					for i := 0; i < 3; i++ {
 						r := float32(30 + i*25)
 						c := canvas.NewCircle(color.Transparent)
-						c.StrokeColor = colors[i]
-						c.StrokeWidth = 3
-						c.Position1 = geo.NewPos(cx-r, cy-r)
-						c.Position2 = geo.NewPos(cx+r, cy+r)
+						c.SetStrokeColor(colors[i])
+						c.SetStrokeWidth(3)
+						c.SetPosition1(geo.NewPos(cx-r, cy-r))
+						c.SetPosition2(geo.NewPos(cx+r, cy+r))
 						objs = append(objs, c)
 					}
 					label := canvas.NewText("Custom!", colors[0])
-					label.TextSize = 14
-					label.TextStyle = bellui.TextStyle{Bold: true}
-					label.Alignment = bellui.TextAlignCenter
+					label.SetTextSize(14)
+					label.SetTextStyle(bellui.TextStyle{Bold: true})
+					label.SetAlignment(bellui.TextAlignCenter)
 					label.Move(geo.NewPos(cx-30, cy-8))
 					label.Resize(geo.NewSize(60, 16))
 					objs = append(objs, label)
@@ -726,7 +726,7 @@ func main() {
 	})
 
 	// Update tile URL when API key changes
-	apiKeyEntry.OnChanged = func(key string) {
+	apiKeyEntry.SetOnChanged(func(key string) {
 		tileURL := buildTileURL(key)
 		opt := worldMap.Option()
 		for _, s := range opt.Series {
@@ -743,7 +743,7 @@ func main() {
 			}
 		}
 		choroplethMap.SetOption(opt2)
-	}
+	})
 
 	// ── Trading Features Demo ──
 	// Showcases: dashed lines, multi-pane sync, incremental append, follow-latest, keyboard
@@ -905,22 +905,22 @@ func main() {
 		return fmt.Sprintf("Tool: %s — %s", tool, toolHints[tool])
 	}
 	drawStatusLabel := canvas.NewText(toolStatus(interact.DrawingToolNone), color.NRGBA{R: 180, G: 180, B: 180, A: 220})
-	drawStatusLabel.TextSize = 12
-	drawChart.Events.On(interact.EventDrawingCreated, func(evt interface{}) {
+	drawStatusLabel.SetTextSize(12)
+	drawChart.Events().On(interact.EventDrawingCreated, func(evt interface{}) {
 		e := evt.(interact.DrawingEvent)
-		drawStatusLabel.Text = fmt.Sprintf("Created: %s", e.DrawingID)
+		drawStatusLabel.SetText(fmt.Sprintf("Created: %s", e.DrawingID))
 		drawStatusLabel.Refresh()
 	})
-	drawChart.Events.On(interact.EventDrawingDeleted, func(evt interface{}) {
+	drawChart.Events().On(interact.EventDrawingDeleted, func(evt interface{}) {
 		e := evt.(interact.DrawingEvent)
-		drawStatusLabel.Text = fmt.Sprintf("Deleted: %s", e.DrawingID)
+		drawStatusLabel.SetText(fmt.Sprintf("Deleted: %s", e.DrawingID))
 		drawStatusLabel.Refresh()
 	})
 
 	// The default drawing tools. The status line follows the active tool
 	// through the chart's event, so it also tracks changes the toolbar makes.
-	drawChart.Events.On(interact.EventDrawingToolChanged, func(evt interface{}) {
-		drawStatusLabel.Text = toolStatus(evt.(interact.DrawingToolEvent).Tool)
+	drawChart.Events().On(interact.EventDrawingToolChanged, func(evt interface{}) {
+		drawStatusLabel.SetText(toolStatus(evt.(interact.DrawingToolEvent).Tool))
 		drawStatusLabel.Refresh()
 	})
 	toolButtons := chart.NewDrawingToolbar(drawChart)

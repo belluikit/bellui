@@ -7,20 +7,22 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // The tests in this file pin #1215: a disabled List, Tree (and so FileTree),
@@ -35,10 +37,7 @@ import (
 func disabledTestWindow(t *testing.T, w core.CanvasObject, size geo.Size) (bellui.Window, *Entry) {
 	t.Helper()
 	other := NewEntry()
-	win := test.NewTempWindow(t, &bellui.Container{
-		Layout:  layout.NewBorderLayout(other, nil, nil, nil),
-		Objects: []core.CanvasObject{other, w},
-	})
+	win := test.NewTempWindow(t, bellui.NewContainer(layout.NewBorderLayout(other, nil, nil, nil), other, w))
 	win.SetPadded(false)
 	win.Resize(size)
 	return win, other
@@ -67,7 +66,7 @@ func themeColor(w interface{ Theme() bellui.Theme }, name bellui.ThemeColorName)
 
 func listRow(t *testing.T, l *List, id ListItemID) *listItem {
 	t.Helper()
-	lo := l.scroller.Content.(*bellui.Container).Layout.(*listLayout)
+	lo := l.scroller.Content().(*bellui.Container).Layout().(*listLayout)
 	row, ok := lo.searchVisible(lo.visible, id)
 	require.True(t, ok, "row %d is not shown", id)
 	return row
@@ -81,7 +80,7 @@ func TestList_Disable(t *testing.T) {
 		func() core.CanvasObject { return NewLabel("row") },
 		func(id ListItemID, o core.CanvasObject) { o.(*Label).SetText(fmt.Sprint(id)) },
 	)
-	l.OnSelected = func(ListItemID) { selected++ }
+	l.onSelected = func(ListItemID) { selected++ }
 
 	l.Disable() // before the first draw: no renderer, no window
 	assert.True(t, l.Disabled())
@@ -116,25 +115,27 @@ func TestList_Disable(t *testing.T) {
 
 	assert.Zero(t, selected, "OnSelected fired")
 	assert.Empty(t, l.selected)
-	assert.Zero(t, l.scroller.Offset.Y, "the list scrolled")
+	assert.Zero(t, l.scroller.Offset().Y, "the list scrolled")
 	assert.Zero(t, l.currentFocus, "a key moved the list's focus row")
 	assertTabSkips(t, c, other)
 
 	// The look: a row selected from code shows in the disabled colours.
 	l.Select(1)
+	tree.CatchUpAll()
 	selected = 0
 	row = listRow(t, l, 1)
-	assert.Equal(t, themeColor(l, theme.ColorNameDisabledButton), row.background.FillColor)
+	assert.Equal(t, themeColor(l, theme.ColorNameDisabledButton), row.background.FillColor())
 
 	l.Enable()
+	tree.CatchUpAll()
 	assert.False(t, l.Disabled())
-	assert.Equal(t, themeColor(l, theme.ColorNameSelection), listRow(t, l, 1).background.FillColor)
+	assert.Equal(t, themeColor(l, theme.ColorNameSelection), listRow(t, l, 1).background.FillColor())
 
 	// Enabled, the same input works.
 	test.Tap(listRow(t, l, 2))
 	assert.Equal(t, 1, selected, "an enabled list's row did not select on a tap")
 	test.Scroll(c, pos, 0, -50)
-	assert.NotZero(t, l.scroller.Offset.Y, "an enabled list did not scroll")
+	assert.NotZero(t, l.scroller.Offset().Y, "an enabled list did not scroll")
 
 	// Disabled after the first draw, with the focus on the list.
 	c.Focus(l)
@@ -143,7 +144,7 @@ func TestList_Disable(t *testing.T) {
 	focusRow := l.currentFocus
 	l.Disable()
 	assert.Nil(t, c.Focused(), "a disabled list kept the focus")
-	assert.Equal(t, themeColor(l, theme.ColorNameDisabledButton), listRow(t, l, 2).background.FillColor)
+	assert.Equal(t, themeColor(l, theme.ColorNameDisabledButton), listRow(t, l, 2).background.FillColor())
 	l.TypedKey(&event.KeyEvent{Name: event.KeyDown})
 	assert.Equal(t, focusRow, l.currentFocus, "a key moved the disabled list's focus row")
 	assertTabSkips(t, c, other)
@@ -152,7 +153,7 @@ func TestList_Disable(t *testing.T) {
 // treeNodes returns the tree's shown rows by node.
 func treeNodes(t *testing.T, tr *Tree) (map[string]*branch, map[string]*leaf) {
 	t.Helper()
-	r, ok := cache.Renderer(tr.scroller.Content.(*treeContent)).(*treeContentRenderer)
+	r, ok := cache.Renderer(tr.scroller.Content().(*treeContent)).(*treeContentRenderer)
 	require.True(t, ok)
 	return r.branches, r.leaves
 }
@@ -164,9 +165,9 @@ func treeNodes(t *testing.T, tr *Tree) (map[string]*branch, map[string]*leaf) {
 func checkTreeDisable(t *testing.T, d core.Disableable, tr *Tree, a, b string) {
 	t.Helper()
 	selected, opened := 0, 0
-	tr.OnSelected = func(TreeNodeID) { selected++ }
-	wasOpened := tr.OnBranchOpened // a FileTree watches through it
-	tr.OnBranchOpened = func(id TreeNodeID) {
+	tr.onSelected = func(TreeNodeID) { selected++ }
+	wasOpened := tr.onBranchOpened // a FileTree watches through it
+	tr.onBranchOpened = func(id TreeNodeID) {
 		if id == a {
 			opened++
 		}
@@ -206,20 +207,22 @@ func checkTreeDisable(t *testing.T, d core.Disableable, tr *Tree, a, b string) {
 	assert.Zero(t, opened, "OnBranchOpened fired")
 	assert.False(t, tr.IsBranchOpen(a))
 	assert.Empty(t, tr.selected)
-	assert.Zero(t, tr.scroller.Offset.Y, "the tree scrolled")
+	assert.Zero(t, tr.scroller.Offset().Y, "the tree scrolled")
 	assertTabSkips(t, c, other)
 
 	// The look: the expand icon and a row selected from code.
-	assert.IsType(t, &theme.DisabledResource{}, icon.Resource)
+	assert.IsType(t, &theme.DisabledResource{}, icon.resource)
 	tr.Select(b)
+	tree.CatchUpAll()
 	selected = 0
 	bg := cache.Renderer(leaves[b]).(*treeNodeRenderer).background
-	assert.Equal(t, themeColor(tr, theme.ColorNameDisabledButton), bg.FillColor)
+	assert.Equal(t, themeColor(tr, theme.ColorNameDisabledButton), bg.FillColor())
 
 	d.Enable()
+	tree.CatchUpAll()
 	assert.False(t, d.Disabled())
-	assert.NotEqual(t, "*theme.DisabledResource", fmt.Sprintf("%T", icon.Resource))
-	assert.Equal(t, themeColor(tr, theme.ColorNameSelection), bg.FillColor)
+	assert.NotEqual(t, "*theme.DisabledResource", fmt.Sprintf("%T", icon.resource))
+	assert.Equal(t, themeColor(tr, theme.ColorNameSelection), bg.FillColor())
 
 	// Enabled, the same input works.
 	test.Tap(icon)
@@ -228,7 +231,7 @@ func checkTreeDisable(t *testing.T, d core.Disableable, tr *Tree, a, b string) {
 	test.Tap(branches[a])
 	assert.Equal(t, 1, selected, "an enabled tree's row did not select on a tap")
 	test.Scroll(c, pos, 0, -50)
-	assert.NotZero(t, tr.scroller.Offset.Y, "an enabled tree did not scroll")
+	assert.NotZero(t, tr.scroller.Offset().Y, "an enabled tree did not scroll")
 
 	// Disabled after the first draw, with the focus on the tree.
 	c.Focus(d.(event.Focusable))
@@ -283,12 +286,12 @@ func TestTreeView_Disable(t *testing.T) {
 	for i := range 30 { // rows enough to scroll
 		require.NoError(t, tv.AddNode("", TreeViewNode{ID: fmt.Sprintf("n%d", i), Text: "More"}))
 	}
-	tv.AllowReorder, tv.AllowRename, tv.AllowDelete = true, true, true
+	tv.allowReorder, tv.allowRename, tv.allowDelete = true, true, true
 	selected, opened, moved, deleted := 0, 0, 0, 0
-	tv.OnSelected = func(TreeViewNodeID) { selected++ }
-	tv.OnBranchOpened = func(TreeViewNodeID) { opened++ }
-	tv.OnMoved = func(TreeViewNodeID, TreeViewNodeID, int) { moved++ }
-	tv.OnDeleted = func(TreeViewNodeID) { deleted++ }
+	tv.onSelected = func(TreeViewNodeID) { selected++ }
+	tv.onBranchOpened = func(TreeViewNodeID) { opened++ }
+	tv.onMoved = func(TreeViewNodeID, TreeViewNodeID, int) { moved++ }
+	tv.onDeleted = func(TreeViewNodeID) { deleted++ }
 
 	tv.Disable() // before the first draw
 	assert.True(t, tv.Disabled())
@@ -340,25 +343,27 @@ func TestTreeView_Disable(t *testing.T) {
 		item, _ := treeViewRow(t, tv, id)
 		assert.False(t, item.renaming, "a disabled tree opened a rename editor on %s", id)
 	}
-	assert.Zero(t, tv.scroller.Offset.Y, "the tree scrolled")
+	assert.Zero(t, tv.scroller.Offset().Y, "the tree scrolled")
 	assertTabSkips(t, c, other)
 
 	// The look: buttons, node icon, default label, and a row selected from code.
 	assert.True(t, ra.chevron.Disabled(), "the expand button is not disabled")
 	assert.True(t, ra.renameBtn.Disabled() && ra.deleteBtn.Disabled(), "the row buttons are not disabled")
-	assert.IsType(t, &theme.DisabledResource{}, ra.icon.Resource)
-	assert.Equal(t, LowImportance, ra.content.(*Label).Importance)
+	assert.IsType(t, &theme.DisabledResource{}, ra.icon.Resource())
+	assert.Equal(t, LowImportance, ra.content.(*Label).importance)
 	tv.Select("a")
+	tree.CatchUpAll()
 	selected = 0
-	assert.Equal(t, themeColor(tv, theme.ColorNameDisabledButton), ra.bg.FillColor)
+	assert.Equal(t, themeColor(tv, theme.ColorNameDisabledButton), ra.bg.FillColor())
 
 	tv.Enable()
+	tree.CatchUpAll()
 	assert.False(t, tv.Disabled())
 	_, ra = treeViewRow(t, tv, "a")
 	assert.False(t, ra.chevron.Disabled())
-	assert.Equal(t, theme.FolderIcon(), ra.icon.Resource)
-	assert.Equal(t, MediumImportance, ra.content.(*Label).Importance)
-	assert.Equal(t, themeColor(tv, theme.ColorNameSecondaryContainer), ra.bg.FillColor)
+	assert.Equal(t, theme.FolderIcon(), ra.icon.Resource())
+	assert.Equal(t, MediumImportance, ra.content.(*Label).importance)
+	assert.Equal(t, themeColor(tv, theme.ColorNameSecondaryContainer), ra.bg.FillColor())
 
 	// Enabled, the same input works.
 	test.Tap(ra.chevron)
@@ -370,7 +375,7 @@ func TestTreeView_Disable(t *testing.T) {
 	dragC()
 	assert.Equal(t, 1, moved, "an enabled tree's row did not move on a drag")
 	test.Scroll(c, pos, 0, -50)
-	assert.NotZero(t, tv.scroller.Offset.Y, "an enabled tree did not scroll")
+	assert.NotZero(t, tv.scroller.Offset().Y, "an enabled tree did not scroll")
 
 	// Disabled after the first draw, mid-rename and with the focus in the
 	// editor: the editor closes and the focus goes.
@@ -388,8 +393,8 @@ func TestCarousel_Disable(t *testing.T) {
 	test.NewTempApp(t)
 	changed := 0
 	car := NewCarousel(NewLabel("1"), NewLabel("2"), NewLabel("3"))
-	car.OnChanged = func(int) { changed++ }
-	car.CurrentItem = 1 // both buttons shown
+	car.onChanged = func(int) { changed++ }
+	car.currentItem = 1 // both buttons shown
 
 	car.Disable() // before the first draw
 	assert.True(t, car.Disabled())
@@ -408,25 +413,26 @@ func TestCarousel_Disable(t *testing.T) {
 	// assertTabSkips below still checks.
 
 	assert.Zero(t, changed, "OnChanged fired")
-	assert.Equal(t, 1, car.CurrentItem)
+	assert.Equal(t, 1, car.currentItem)
 	assert.Zero(t, car.offset, "the content moved")
 	assertTabSkips(t, c, other)
 
 	// The look: the buttons and the dots.
 	assert.True(t, r.prevBtn.Disabled() && r.nextBtn.Disabled(), "the buttons are not disabled")
-	assert.Equal(t, themeColor(car, theme.ColorNameDisabled), r.dots[1].FillColor)
-	assert.Equal(t, themeColor(car, theme.ColorNameDisabledButton), r.dots[0].FillColor)
+	assert.Equal(t, themeColor(car, theme.ColorNameDisabled), r.dots[1].FillColor())
+	assert.Equal(t, themeColor(car, theme.ColorNameDisabledButton), r.dots[0].FillColor())
 
 	car.Enable()
+	tree.CatchUpAll()
 	assert.False(t, car.Disabled())
 	assert.False(t, r.prevBtn.Disabled() || r.nextBtn.Disabled())
-	assert.Equal(t, themeColor(car, theme.ColorNamePrimary), r.dots[1].FillColor)
+	assert.Equal(t, themeColor(car, theme.ColorNamePrimary), r.dots[1].FillColor())
 
 	// Enabled, the same input works.
 	test.Drag(c, mid, -150, 0)
-	assert.Equal(t, 2, car.CurrentItem, "an enabled carousel did not page on a swipe")
+	assert.Equal(t, 2, car.currentItem, "an enabled carousel did not page on a swipe")
 	test.Tap(r.prevBtn)
-	assert.Equal(t, 1, car.CurrentItem)
+	assert.Equal(t, 1, car.currentItem)
 	assert.Equal(t, 2, changed)
 
 	// Disabled after the first draw, mid-swipe: the swipe ends on the
@@ -436,7 +442,7 @@ func TestCarousel_Disable(t *testing.T) {
 	car.Disable()
 	car.DragEnd()
 	assert.Zero(t, car.offset, "the swipe did not settle back") // animations are off in the test app
-	assert.Equal(t, 1, car.CurrentItem)
+	assert.Equal(t, 1, car.currentItem)
 	assert.Equal(t, 2, changed)
 	assertTabSkips(t, c, other)
 }
@@ -448,8 +454,8 @@ func TestSwipeArea_Disable(t *testing.T) {
 			swiped, progress, taps := 0, 0, 0
 			content := NewButton("x", func() { taps++ })
 			area := NewSwipeArea(content, func(SwipeDirection) { swiped++ })
-			area.Follow = follow
-			area.OnSwipeProgress = func(SwipeDirection, float32) { progress++ }
+			area.follow = follow
+			area.onSwipeProgress = func(SwipeDirection, float32) { progress++ }
 
 			area.Disable() // before the first draw
 			assert.True(t, area.Disabled())
@@ -526,10 +532,11 @@ func TestList_DisabledSwallowsScrolls(t *testing.T) {
 		func(id ListItemID, o core.CanvasObject) { o.(*Label).SetText(fmt.Sprint(id)) },
 	)
 	filler := NewLabel("below")
-	page := &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{
-		&bellui.Container{Layout: layout.NewGridWrapLayout(geo.NewSize(200, 200)), Objects: []core.CanvasObject{l}},
-		&bellui.Container{Layout: layout.NewGridWrapLayout(geo.NewSize(200, 600)), Objects: []core.CanvasObject{filler}},
-	}}
+	page := bellui.NewContainer(
+		layout.NewVBoxLayout(),
+		bellui.NewContainer(layout.NewGridWrapLayout(geo.NewSize(200, 200)), l),
+		bellui.NewContainer(layout.NewGridWrapLayout(geo.NewSize(200, 600)), filler),
+	)
 	outer := internalWidget.NewVScroll(page)
 	w := test.NewTempWindow(t, outer)
 	w.SetPadded(false)
@@ -538,16 +545,16 @@ func TestList_DisabledSwallowsScrolls(t *testing.T) {
 
 	l.Disable()
 	scrollChain(t, w.Canvas().Content(), over, -60)
-	assert.Zero(t, l.scroller.Offset.Y, "the disabled list scrolled")
-	assert.Zero(t, outer.Offset.Y, "the scroll around the disabled list scrolled")
+	assert.Zero(t, l.scroller.Offset().Y, "the disabled list scrolled")
+	assert.Zero(t, outer.Offset().Y, "the scroll around the disabled list scrolled")
 
 	l.Enable()
 	scrollChain(t, w.Canvas().Content(), over, -60)
-	assert.Equal(t, float32(60), l.scroller.Offset.Y, "an enabled list did not take the scroll")
-	assert.Zero(t, outer.Offset.Y)
+	assert.Equal(t, float32(60), l.scroller.Offset().Y, "an enabled list did not take the scroll")
+	assert.Zero(t, outer.Offset().Y)
 
 	// Scrolled to its end, an enabled list hands the rest outward, as before.
 	l.scroller.ScrollToOffset(geo.NewPos(0, 1e6))
 	scrollChain(t, w.Canvas().Content(), over, -60)
-	assert.Equal(t, float32(60), outer.Offset.Y, "an enabled list at its end kept the scroll from the page")
+	assert.Equal(t, float32(60), outer.Offset().Y, "an enabled list at its end kept the scroll from the page")
 }

@@ -10,10 +10,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // The truncation tooltip is driven by labelHoverOverlay, which is only part
@@ -25,8 +25,8 @@ func TestLabel_TruncationTooltip_HoverStartsTimer(t *testing.T) {
 	test.NewTempApp(t)
 
 	l := NewLabel("some quite long text that will certainly not fit")
-	l.Truncation = bellui.TextTruncateEllipsis
-	l.ShowTooltipWhenTruncated = true
+	l.truncation = bellui.TextTruncateEllipsis
+	l.showTooltipWhenTruncated = true
 	w := test.NewTempWindow(t, l)
 	w.Resize(geo.NewSize(60, 40))
 
@@ -52,8 +52,8 @@ func TestLabel_TruncationTooltip_DestroyCancelsTimer(t *testing.T) {
 	test.NewTempApp(t)
 
 	l := NewLabel("some quite long text that will certainly not fit")
-	l.Truncation = bellui.TextTruncateEllipsis
-	l.ShowTooltipWhenTruncated = true
+	l.truncation = bellui.TextTruncateEllipsis
+	l.showTooltipWhenTruncated = true
 	w := test.NewTempWindow(t, l)
 	w.Resize(geo.NewSize(60, 40))
 
@@ -71,4 +71,33 @@ func TestLabel_TruncationTooltip_DestroyCancelsTimer(t *testing.T) {
 	timerSet = l.tooltipTimer != nil
 	l.tooltipMu.Unlock()
 	assert.False(t, timerSet, "Destroy must cancel the pending tooltip timer")
+}
+
+// The overlay used to be made only with the renderer, so switching the tooltip
+// on or off later did nothing (#2126).
+func TestLabel_TruncationTooltip_SwitchedAfterDrawing(t *testing.T) {
+	test.NewTempApp(t)
+
+	l := NewLabel("some quite long text that will certainly not fit")
+	l.SetTruncation(bellui.TextTruncateEllipsis)
+	w := test.NewTempWindow(t, l)
+	w.Resize(geo.NewSize(60, 40))
+	test.Frame(w.Canvas())
+	pending := func() bool {
+		l.tooltipMu.Lock()
+		defer l.tooltipMu.Unlock()
+		return l.tooltipTimer != nil
+	}
+
+	l.SetShowTooltipWhenTruncated(true)
+	test.Frame(w.Canvas())
+	test.MoveMouse(w.Canvas(), geo.NewPos(30, 20))
+	assert.True(t, pending(), "switched on")
+
+	l.SetShowTooltipWhenTruncated(false)
+	test.Frame(w.Canvas())
+	assert.False(t, pending(), "switched off with a tooltip on its way")
+	test.MoveMouse(w.Canvas(), geo.NewPos(-10, -10))
+	test.MoveMouse(w.Canvas(), geo.NewPos(30, 20))
+	assert.False(t, pending(), "switched off")
 }

@@ -3,12 +3,12 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -26,7 +26,7 @@ func TestGridWrap_Focus(t *testing.T) {
 	assert.NotNil(t, canvas.Focused())
 	assert.Equal(t, 0, canvas.Focused().(*GridWrap).currentFocus)
 
-	children := list.scroller.Content.(*bellui.Container).Objects
+	children := list.scroller.Content().(*bellui.Container).Objects()
 	assert.True(t, children[0].(*gridWrapItem).hovered)
 	assert.False(t, children[1].(*gridWrapItem).hovered)
 	assert.False(t, children[6].(*gridWrapItem).hovered)
@@ -64,7 +64,7 @@ func TestGridWrap_New(t *testing.T) {
 	g := createGridWrap(1000)
 	template := NewIcon(theme.AccountIcon())
 
-	assert.Equal(t, 1000, g.Length())
+	assert.Equal(t, 1000, g.length())
 	assert.GreaterOrEqual(t, g.MinSize().Width, template.MinSize().Width)
 	assert.Equal(t, float32(0), g.offsetY)
 }
@@ -83,9 +83,9 @@ func TestGridWrap_ScrollTo(t *testing.T) {
 	g := createGridWrap(1000)
 
 	// override update item to keep track of greatest item rendered
-	oldUpdateFunc := g.UpdateItem
+	oldUpdateFunc := g.updateItem
 	var greatest GridWrapItemID = -1
-	g.UpdateItem = func(id GridWrapItemID, item core.CanvasObject) {
+	g.updateItem = func(id GridWrapItemID, item core.CanvasObject) {
 		if id > greatest {
 			greatest = id
 		}
@@ -177,8 +177,8 @@ func TestGridWrap_IndexIsInt(t *testing.T) {
 
 	// Both of these should be allowed to match List behaviour.
 	// It allows the same update item function to be shared between both widgets if necessary.
-	gw.UpdateItem = func(id GridWrapItemID, item core.CanvasObject) {}
-	gw.UpdateItem = func(id int, item core.CanvasObject) {}
+	gw.updateItem = func(id GridWrapItemID, item core.CanvasObject) {}
+	gw.updateItem = func(id int, item core.CanvasObject) {}
 }
 
 func TestGridWrap_RefreshItem(t *testing.T) {
@@ -204,9 +204,9 @@ func TestGridWrap_RefreshItem(t *testing.T) {
 	data[2] = "Replace"
 	list.RefreshItem(2)
 
-	children := list.scroller.Content.(*bellui.Container).Objects
-	assert.Equal(t, "Text", children[1].(*gridWrapItem).child.(*Label).Text)
-	assert.Equal(t, "Replace", children[2].(*gridWrapItem).child.(*Label).Text)
+	children := list.scroller.Content().(*bellui.Container).Objects()
+	assert.Equal(t, "Text", children[1].(*gridWrapItem).child.(*Label).text)
+	assert.Equal(t, "Replace", children[2].(*gridWrapItem).child.(*Label).text)
 }
 
 func TestGridWrap_Selection(t *testing.T) {
@@ -215,12 +215,12 @@ func TestGridWrap_Selection(t *testing.T) {
 
 	selected := -1
 	unselected := -1
-	g.OnSelected = func(id GridWrapItemID) {
+	g.onSelected = func(id GridWrapItemID) {
 		selected = id
 		unselected = -1
 	}
 
-	g.OnUnselected = func(id GridWrapItemID) {
+	g.onUnselected = func(id GridWrapItemID) {
 		selected = -1
 		unselected = id
 	}

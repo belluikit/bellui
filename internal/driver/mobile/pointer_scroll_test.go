@@ -9,14 +9,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	belluicanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/scroll"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	belluicanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/scroll"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // scrollRecorder is a ScrollEnder that records what it is given.
@@ -37,6 +37,7 @@ func (r *scrollRecorder) CreateRenderer() core.WidgetRenderer {
 }
 
 func (r *scrollRecorder) MinSize() geo.Size              { return geo.NewSize(100, 100) }
+func (r *scrollRecorder) HeightForWidth(float32) float32 { return r.MinSize().Height }
 func (r *scrollRecorder) Scrolled(ev *event.ScrollEvent) { r.scrolls = append(r.scrolls, *ev) }
 func (r *scrollRecorder) ScrollEnded()                   { r.ended++ }
 
@@ -59,12 +60,12 @@ func Test_canvas_PointerWheelScrollsTheScrollUnderIt(t *testing.T) {
 	c := newCanvas(bellui.CurrentDevice()).(*canvas)
 	c.SetContent(page)
 	c.Resize(geo.NewSize(100, 200))
-	require.Zero(t, page.Offset.Y)
+	require.Zero(t, page.Offset().Y)
 
 	c.PointerScrolled(geo.NewPos(50, 50), geo.NewDelta(0, -64), false, scroll.PhaseNone)
-	assert.Equal(t, float32(64), page.Offset.Y, "a notch toward the user scrolls down")
+	assert.Equal(t, float32(64), page.Offset().Y, "a notch toward the user scrolls down")
 	c.PointerScrolled(geo.NewPos(50, 50), geo.NewDelta(0, 32), false, scroll.PhaseNone)
-	assert.Equal(t, float32(32), page.Offset.Y)
+	assert.Equal(t, float32(32), page.Offset().Y)
 }
 
 // A wheel step is a mouse wheel scroll with no phase, delivered where the

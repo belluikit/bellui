@@ -5,10 +5,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // TestRichText_IntrinsicSize_WordWrap verifies IntrinsicSize reports the natural
@@ -21,12 +21,12 @@ func TestRichText_IntrinsicSize_WordWrap(t *testing.T) {
 
 	// Reference: an unwrapped widget reports its natural size via MinSize.
 	ref := NewRichTextWithText(content)
-	ref.Wrapping = bellui.TextWrapOff
+	ref.wrapping = bellui.TextWrapOff
 	want := ref.MinSize()
 
 	// A word-wrapping widget, realized and resized narrow so it actually wraps.
 	rt := NewRichTextWithText(content)
-	rt.Wrapping = bellui.TextWrapWord
+	rt.wrapping = bellui.TextWrapWord
 	test.TempWidgetRenderer(t, rt) // build the renderer (live, rendered state)
 	rt.Resize(geo.NewSize(40, 200))
 
@@ -41,7 +41,7 @@ func TestRichText_IntrinsicSize_WordWrap(t *testing.T) {
 
 	// The call must not change the widget: wrapping is restored and the wrapped
 	// min width is still collapsed.
-	assert.Equal(t, bellui.TextWrapWord, rt.Wrapping, "Wrapping must be restored")
+	assert.Equal(t, bellui.TextWrapWord, rt.wrapping, "Wrapping must be restored")
 	assert.Less(t, rt.MinSize().Width, want.Width, "wrapped MinSize must be unchanged after IntrinsicSize")
 }
 
@@ -50,7 +50,7 @@ func TestRichText_IntrinsicSize_WordWrap(t *testing.T) {
 func TestRichText_IntrinsicSize_WrapOffMatchesMinSize(t *testing.T) {
 	test.NewTempApp(t)
 	rt := NewRichTextWithText("hello world\nsecond line")
-	rt.Wrapping = bellui.TextWrapOff
+	rt.wrapping = bellui.TextWrapOff
 	assert.Equal(t, rt.MinSize(), rt.IntrinsicSize())
 }
 
@@ -78,8 +78,8 @@ func TestRichText_NaturalSize_MatchesRefresh(t *testing.T) {
 		for _, wrap := range wraps {
 			for _, style := range styles {
 				rt := NewRichTextWithText(txt)
-				rt.Wrapping = wrap
-				rt.Segments[0].(*TextSegment).Style.TextStyle = style
+				rt.wrapping = wrap
+				rt.segments[0].(*TextSegment).Style.TextStyle = style
 				test.TempWidgetRenderer(t, rt)
 				rt.Resize(geo.NewSize(30, 200)) // force actual wrapping
 
@@ -100,7 +100,7 @@ func TestRichText_NaturalSize_FallsBack(t *testing.T) {
 	test.NewTempApp(t)
 
 	multi := NewRichText(&TextSegment{Text: "a", Style: RichTextStyleInline}, &TextSegment{Text: "b", Style: RichTextStyleInline})
-	multi.Wrapping = bellui.TextWrapWord
+	multi.wrapping = bellui.TextWrapWord
 	if _, ok := multi.naturalSize(); ok {
 		t.Error("naturalSize should decline multi-segment content")
 	}
@@ -108,7 +108,7 @@ func TestRichText_NaturalSize_FallsBack(t *testing.T) {
 	// Active folds hide lines, changing the extent, so naturalSize declines and the
 	// fold-aware refresh path measures it instead.
 	folded := NewRichTextWithText("line0\nline1\nline2\nline3")
-	folded.Wrapping = bellui.TextWrapWord
+	folded.wrapping = bellui.TextWrapWord
 	folded.setHiddenRanges([]LineRange{{Start: 1, End: 2}})
 	if _, ok := folded.naturalSize(); ok {
 		t.Error("naturalSize should decline folded content")
@@ -123,11 +123,11 @@ func TestLabel_IntrinsicSize(t *testing.T) {
 	const content = "the quick brown fox jumps over the lazy dog"
 
 	ref := NewLabel(content)
-	ref.Wrapping = bellui.TextWrapOff
+	ref.wrapping = bellui.TextWrapOff
 	want := ref.MinSize()
 
 	l := NewLabel(content)
-	l.Wrapping = bellui.TextWrapWord
+	l.wrapping = bellui.TextWrapWord
 	test.TempWidgetRenderer(t, l)
 	l.Resize(geo.NewSize(40, 200)) // force wrapping
 
@@ -135,7 +135,7 @@ func TestLabel_IntrinsicSize(t *testing.T) {
 
 	got := l.IntrinsicSize()
 	assert.Equal(t, want, got, "Label.IntrinsicSize should equal the unwrapped natural size")
-	assert.Equal(t, bellui.TextWrapWord, l.Wrapping, "Wrapping must be unchanged")
+	assert.Equal(t, bellui.TextWrapWord, l.wrapping, "Wrapping must be unchanged")
 	assert.Less(t, l.MinSize().Width, want.Width, "wrapped MinSize must be unchanged after IntrinsicSize")
 }
 
@@ -144,10 +144,10 @@ func TestLabel_IntrinsicSize(t *testing.T) {
 func TestLabel_IntrinsicSize_BeforeRender(t *testing.T) {
 	test.NewTempApp(t)
 	l := NewLabel("never rendered")
-	l.Wrapping = bellui.TextWrapWord
+	l.wrapping = bellui.TextWrapWord
 
 	ref := NewLabel("never rendered")
-	ref.Wrapping = bellui.TextWrapOff
+	ref.wrapping = bellui.TextWrapOff
 	assert.Equal(t, ref.MinSize(), l.IntrinsicSize())
 }
 
@@ -158,7 +158,7 @@ func TestEntry_IntrinsicSize(t *testing.T) {
 	const content = "short\na considerably longer second line of text\nmid"
 
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	e.SetText(content)
 	test.TempWidgetRenderer(t, e)
 	e.Resize(geo.NewSize(40, 200)) // force wrapping (and the entry's own scroller)
@@ -186,7 +186,7 @@ func TestRichText_IntrinsicSize_EllipsisRoundTrip(t *testing.T) {
 	const content = "Ready"
 
 	rt := NewRichTextWithText(content)
-	rt.Truncation = bellui.TextTruncateEllipsis
+	rt.truncation = bellui.TextTruncateEllipsis
 	test.TempWidgetRenderer(t, rt)
 
 	intrinsic := rt.IntrinsicSize()
@@ -194,7 +194,7 @@ func TestRichText_IntrinsicSize_EllipsisRoundTrip(t *testing.T) {
 
 	texts := richTextRenderTexts(rt)
 	assert.Len(t, texts, 1)
-	assert.Equal(t, content, texts[0].Text,
+	assert.Equal(t, content, texts[0].Text(),
 		"text sized to its own intrinsic width must not be truncated")
 }
 
@@ -206,7 +206,7 @@ func TestLabel_IntrinsicSize_EllipsisRoundTrip(t *testing.T) {
 	const content = "Ready"
 
 	l := NewLabel(content)
-	l.Truncation = bellui.TextTruncateEllipsis
+	l.truncation = bellui.TextTruncateEllipsis
 	test.TempWidgetRenderer(t, l)
 
 	intrinsic := l.IntrinsicSize()
@@ -216,6 +216,6 @@ func TestLabel_IntrinsicSize_EllipsisRoundTrip(t *testing.T) {
 
 	texts := richTextRenderTexts(l.provider)
 	assert.Len(t, texts, 1)
-	assert.Equal(t, content, texts[0].Text,
+	assert.Equal(t, content, texts[0].Text(),
 		"label text sized to its own intrinsic width must not show an ellipsis")
 }

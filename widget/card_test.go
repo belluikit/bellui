@@ -4,12 +4,12 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -98,12 +98,8 @@ func TestCard_Layout(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			card := &widget.Card{
-				Title:    tt.title,
-				Subtitle: tt.subtitle,
-				Image:    tt.icon,
-				Content:  tt.content,
-			}
+			card := widget.NewCard(tt.title, tt.subtitle, tt.content)
+			card.SetImage(tt.icon)
 
 			window := test.NewTempWindow(t, card)
 			size := card.MinSize().Max(geo.NewSize(80, 0)) // give a little width for image only tests
@@ -118,7 +114,7 @@ func TestCard_Layout(t *testing.T) {
 
 func TestCard_MinSize(t *testing.T) {
 	content := widget.NewLabel("simple")
-	card := &widget.Card{Content: content}
+	card := widget.NewCard("", "", content)
 
 	// shadow + content pad; across, the content is inset to the title's edge (#494)
 	inner := card.MinSize().Subtract(geo.NewSize(theme.InnerPadding()*2+theme.Padding(), theme.InnerPadding()+theme.Padding()))
@@ -131,15 +127,15 @@ func TestCard_Refresh(t *testing.T) {
 	w := test.NewTempWindow(t, card)
 	test.AssertRendersToMarkup(t, "card/content_label.xml", w.Canvas())
 
-	text.Text = "Changed"
+	text.SetText("Changed")
 	card.Refresh()
 	test.AssertRendersToMarkup(t, "card/content_label_changed.xml", w.Canvas())
 }
 
 func newContentRect() *canvas.Rectangle {
 	rect := canvas.NewRectangle(color.Gray{0x66})
-	rect.StrokeColor = color.Black
-	rect.StrokeWidth = 2
+	rect.SetStrokeColor(color.Black)
+	rect.SetStrokeWidth(2)
 	rect.SetMinSize(geo.NewSize(10, 10))
 
 	return rect

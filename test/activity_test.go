@@ -5,11 +5,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Each helper that simulates the user's input moves LastUserActivity forward,
@@ -28,6 +28,7 @@ func TestInputHelpers_StampUserActivity(t *testing.T) {
 		"LongPress":      func(_ test.WindowlessCanvas, o *inputTarget) { test.LongPress(o) },
 		"LongPressAt":    func(_ test.WindowlessCanvas, o *inputTarget) { test.LongPressAt(o, geo.NewPos(5, 5)) },
 		"Type":           func(_ test.WindowlessCanvas, o *inputTarget) { test.Type(o, "a") },
+		"PressKey":       func(c test.WindowlessCanvas, _ *inputTarget) { test.PressKey(c, event.KeyA, 0) },
 		"TypeOnCanvas":   func(c test.WindowlessCanvas, _ *inputTarget) { test.TypeOnCanvas(c, "a") },
 		"Compose":        func(c test.WindowlessCanvas, _ *inputTarget) { test.Compose(c, "ka", 2) },
 		"ComposeCommit":  func(c test.WindowlessCanvas, _ *inputTarget) { test.ComposeCommit(c, "か") },

@@ -6,12 +6,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TestReleaseKeepsWhatASwapPutInARoundedClip is #1146's second done-when, in
@@ -24,7 +25,7 @@ func TestReleaseKeepsWhatASwapPutInARoundedClip(t *testing.T) {
 	before := widget.NewLabel("loading")
 	inner := container.NewStack(before)
 	clip := container.New(layout.NewStackLayout(), inner)
-	clip.ClipCornerRadius = 12
+	clip.SetClipCornerRadius(12)
 	c := walkedCanvas(container.NewVBox(widget.NewLabel("title"), clip))
 	c.SetPainter(&stubPainter{})
 	idleFrame(c)
@@ -32,7 +33,7 @@ func TestReleaseKeepsWhatASwapPutInARoundedClip(t *testing.T) {
 	require.True(t, rendered, "precondition: the first child has a renderer")
 
 	video := widget.NewButton("video", nil) // stands for the video widget
-	inner.Objects = []core.CanvasObject{video}
+	kids.Set(inner, []core.CanvasObject{video})
 	inner.Refresh()
 	c.Refresh(inner)
 	c.ReleaseDropped()

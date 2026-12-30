@@ -21,7 +21,8 @@ const (
 const KeysKeyboard KeyboardType = 4
 
 // ReadOnlyKeyboard is no soft keyboard at all, for a focused text input the
-// user cannot change (#1922). The field still holds the native input focus and
+// user cannot change (#1922) or a widget that takes keys but never text, such
+// as a calendar (#2121). The field still holds the native input focus and
 // its text is still mirrored, so a hardware keyboard and VoiceOver reach it as
 // they reach an editable one. Like KeysKeyboard it has no mobile.KeyboardType
 // counterpart.

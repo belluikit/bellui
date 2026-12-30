@@ -4,10 +4,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // Option can be read while other goroutines append, as AppendData's "safe from

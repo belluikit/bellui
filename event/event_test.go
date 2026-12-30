@@ -3,8 +3,8 @@ package event_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Verify that event package types can be constructed and assigned.

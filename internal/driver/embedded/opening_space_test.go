@@ -6,12 +6,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/driver/embedded"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intNoos "github.com/belluikit/bellui/internal/driver/embedded"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/driver/embedded"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	intNoos "github.com/belluikit/bellui/v2/internal/driver/embedded"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A Space that opens a field is not typed into it (#1924), whether or not the
@@ -44,7 +44,7 @@ func TestNoOSDriver_SpaceThatMovesTheFocus(t *testing.T) {
 			close(queue)
 			d.Run()
 			assert.Equal(t, event.Focusable(entry), w.Canvas().Focused())
-			assert.Equal(t, tt.want, entry.Text)
+			assert.Equal(t, tt.want, entry.Text())
 		})
 	}
 }

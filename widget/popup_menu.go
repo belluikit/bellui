@@ -1,11 +1,12 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
 )
 
 var (
@@ -40,9 +41,7 @@ func NewPopUpMenu(menu *bellui.Menu, c core.Canvas) *PopUpMenu {
 	o := widget.NewOverlayContainer(p, c, p.Dismiss)
 	o.Resize(o.MinSize())
 	p.overlay = o
-	p.OnDismiss = func() {
-		p.Hide()
-	}
+	p.dismissHook = p.Hide
 	return p
 }
 
@@ -94,6 +93,8 @@ func (p *PopUpMenu) Resize(size geo.Size) {
 func (p *PopUpMenu) Show() {
 	p.Menu.alignment = p.alignment
 	p.overlay.Show()
+	// It was sized on no canvas, and has to end inside this one.
+	cache.Renderer(p).Layout(p.Size())
 	// Refreshed once on its canvas, so the items take its direction (#769).
 	p.Menu.Refresh()
 	p.Menu.Show()

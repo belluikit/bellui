@@ -9,16 +9,16 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/uidir"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/uidir"
 
 	"github.com/belluikit/webgpu/wgpu"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 const batchDim = 96
@@ -169,15 +169,15 @@ func (b *batchPainter) drawShapes() {
 	b.drawRectangle(rect, geo.NewPos(4, 4), batchFrame())
 
 	stroked := canvas.NewRectangle(color.NRGBA{G: 180, A: 255})
-	stroked.StrokeColor = color.NRGBA{R: 255, G: 255, A: 255}
-	stroked.StrokeWidth = 3
+	stroked.SetStrokeColor(color.NRGBA{R: 255, G: 255, A: 255})
+	stroked.SetStrokeWidth(3)
 	stroked.Resize(geo.NewSize(30, 20))
 	b.drawRectangle(stroked, geo.NewPos(44, 4), batchFrame())
 
 	rounded := canvas.NewRectangle(color.NRGBA{B: 220, A: 255})
-	rounded.CornerRadius = 8
-	rounded.StrokeColor = color.NRGBA{R: 220, B: 220, A: 255}
-	rounded.StrokeWidth = 2
+	rounded.SetCornerRadius(8)
+	rounded.SetStrokeColor(color.NRGBA{R: 220, B: 220, A: 255})
+	rounded.SetStrokeWidth(2)
 	rounded.Resize(geo.NewSize(40, 30))
 	b.drawRectangle(rounded, geo.NewPos(4, 40), batchFrame())
 
@@ -239,7 +239,7 @@ func TestBatchedTextDraws(t *testing.T) {
 	b := newBatchPainter(t)
 	draw := func() {
 		text := canvas.NewText("Batched 0123", color.White)
-		text.TextSize = 16
+		text.SetTextSize(16)
 		text.Resize(text.MinSize())
 		b.drawText(text, geo.NewPos(4, 30), batchFrame())
 	}
@@ -266,7 +266,7 @@ func TestGlyphAtlasIsOneByteAPixel(t *testing.T) {
 func TestFullAtlasFallsBackAndResets(t *testing.T) {
 	b := newBatchPainter(t)
 	text := canvas.NewText("Full", color.White)
-	text.TextSize = 16
+	text.SetTextSize(16)
 	text.Resize(text.MinSize())
 	draw := func() {
 		require.True(t, b.ensureAtlas())
@@ -292,7 +292,7 @@ func TestBatchedTextLayoutKeysTheDrawnDirection(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 	b := newBatchPainter(t)
 	text := canvas.NewText("مرحبا!", color.White)
-	text.TextSize = 16
+	text.SetTextSize(16)
 	text.Resize(text.MinSize())
 
 	plain := b.layoutText(text)

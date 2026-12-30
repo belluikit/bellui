@@ -11,8 +11,8 @@ import (
 
 	"github.com/belluikit/glfw"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // GLFW's sources and phases map onto bellui's; a platform that cannot tell

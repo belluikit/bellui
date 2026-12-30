@@ -8,14 +8,15 @@ package dialog
 // disabled, the parsed content is app-supplied but treated as untrusted).
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // NewAbout creates an about dialog for the given app: its metadata icon,
@@ -73,24 +74,24 @@ func aboutContent(content string, links []*widget.Hyperlink, meta bellui.AppMeta
 	header := container.NewVBox()
 	if meta.Icon != nil && len(meta.Icon.Content()) > 0 {
 		logo := canvas.NewImageFromResource(meta.Icon)
-		logo.FillMode = canvas.ImageFillContain
+		logo.SetFillMode(canvas.ImageFillContain)
 		logo.SetMinSize(geo.NewSquareSize(96))
 		header.Add(logo)
 	}
 	if meta.Name != "" {
 		name := widget.NewLabelWithStyle(meta.Name, bellui.TextAlignCenter, theme.TypographyHeadlineSmall)
-		name.SizeName = theme.SizeNameHeadlineSmall
+		name.SetSizeName(theme.SizeNameHeadlineSmall)
 		header.Add(name)
 	}
 	if meta.Version != "" {
 		version := widget.NewLabelWithStyle(lang.L("Version")+" "+meta.Version,
 			bellui.TextAlignCenter, theme.TypographyBodyMedium)
-		version.SizeName = theme.SizeNameBodyMedium
+		version.SetSizeName(theme.SizeNameBodyMedium)
 		header.Add(version)
 	}
 
 	rich := widget.NewRichTextFromMarkdown(content)
-	rich.Wrapping = bellui.TextWrapWord
+	rich.SetWrapping(bellui.TextWrapWord)
 	scroll := container.NewScroll(rich)
 
 	var footer core.CanvasObject
@@ -127,18 +128,18 @@ func aboutUnderlay(meta bellui.AppMetadata, scroll *container.Scroll) core.Canva
 	}
 
 	img := canvas.NewImageFromResource(meta.Icon)
-	img.FillMode = canvas.ImageFillContain
-	img.Translucency = 0.94
+	img.SetFillMode(canvas.ImageFillContain)
+	img.SetTranslucency(0.94)
 	slide := &parallaxLayout{}
-	layer := &bellui.Container{Layout: slide, Objects: []core.CanvasObject{img}}
+	layer := bellui.NewContainer(slide, img)
 
-	scroll.AddScrollListener(func(offset geo.Position) {
+	scroll.AddScrolledListener(func(offset geo.Position) {
 		slide.offset = -offset.Y / aboutParallaxFactor
-		slide.Layout(layer.Objects, layer.Size())
+		slide.Layout(kids.Of(layer), layer.Size())
 	})
 
 	clip := container.NewScroll(layer)
-	clip.Direction = container.ScrollNone
+	clip.SetDirection(container.ScrollNone)
 	return clip
 }
 
@@ -161,3 +162,5 @@ func (p *parallaxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 func (p *parallaxLayout) MinSize([]core.CanvasObject) geo.Size {
 	return geo.Size{}
 }
+
+func (p *parallaxLayout) HeightForWidth([]core.CanvasObject, float32) float32 { return 0 }

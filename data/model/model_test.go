@@ -4,8 +4,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 )

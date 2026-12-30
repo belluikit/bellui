@@ -40,11 +40,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/auth"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/auth"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const (
@@ -58,7 +58,7 @@ func main() {
 	a := app.New()
 	w := a.NewWindow("signinprobe")
 	status := widget.NewLabel("Tap a provider to sign in.")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 
 	signIn := func(provider, clientID string) {
 		nonce := newNonce()

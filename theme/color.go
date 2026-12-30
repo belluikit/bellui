@@ -3,9 +3,9 @@ package theme
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	internaltheme "github.com/belluikit/bellui/internal/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
 )
 
 // Keep in mind to add new constants to the tests at test/theme.go.

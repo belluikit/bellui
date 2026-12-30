@@ -8,10 +8,10 @@ import (
 	"github.com/belluikit/glfw-js"
 	"github.com/belluikit/webgpu/wgpu"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/gpu"
-	"github.com/belluikit/bellui/internal/painter/webgpu"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/painter/webgpu"
 )
 
 // WebGPU rendering backend on wasm — the default wasm build. The browser
@@ -33,6 +33,14 @@ func applyBackendWindowHints() {
 // surface descriptor before Init brings the (browser) device up.
 func newCanvasPainter(c core.Canvas, w *window) gpu.Painter {
 	p := webgpu.NewPainter(c, w)
+	if w.inPage() {
+		on := p.(interface {
+			ShareGPU()
+			SeeThrough()
+		})
+		on.ShareGPU()
+		on.SeeThrough()
+	}
 	if setter, ok := p.(interface {
 		SetSurfaceDescriptor(*wgpu.SurfaceDescriptor)
 	}); ok {

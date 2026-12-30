@@ -7,13 +7,13 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Without a transform, mapping a point is AbsolutePositionForObject plus the
@@ -26,10 +26,10 @@ func TestPositionMapping_MatchesLayoutWithoutTransforms(t *testing.T) {
 	label := widget.NewLabel("text")
 	label.Move(geo.NewPos(7, 9))
 	label.Resize(geo.NewSize(60, 30))
-	inner := &bellui.Container{Objects: []core.CanvasObject{leaf, label}}
+	inner := bellui.NewContainer(nil, leaf, label)
 	inner.Move(geo.NewPos(11, 13))
 	inner.Resize(geo.NewSize(100, 100))
-	root := &bellui.Container{Objects: []core.CanvasObject{inner}}
+	root := bellui.NewContainer(nil, inner)
 	root.Move(geo.NewPos(5, 6))
 	root.Resize(geo.NewSize(200, 200))
 	trees := []core.CanvasObject{root}

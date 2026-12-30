@@ -1,6 +1,6 @@
 package core
 
-import "github.com/belluikit/bellui/geo"
+import "github.com/belluikit/bellui/v2/geo"
 
 // AccessibleRole identifies the semantic purpose of a widget for
 // assistive technologies. Values are inspired by WAI-ARIA roles.

@@ -23,13 +23,13 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -38,18 +38,18 @@ func main() {
 
 	entry := widget.NewEntry()
 	entry.SetPlaceHolder("Entry: tap, then type")
-	entry.OnChanged = func(s string) { log.Printf("keyprobe target=entry text=%q", s) }
+	entry.SetOnChanged(func(s string) { log.Printf("keyprobe target=entry text=%q", s) })
 
 	sink := newKeySink()
 	// A password and a number field: the keyboard app leaves their keys to
 	// the app, digits included (#1974).
 	pw := widget.NewPasswordEntry()
 	pw.SetPlaceHolder("Password")
-	pw.OnChanged = func(s string) { log.Printf("keyprobe target=password text=%q", s) }
+	pw.SetOnChanged(func(s string) { log.Printf("keyprobe target=password text=%q", s) })
 	num := &numberEntry{}
 	num.ExtendBaseWidget(num)
 	num.SetPlaceHolder("Number")
-	num.OnChanged = func(s string) { log.Printf("keyprobe target=number text=%q", s) }
+	num.SetOnChanged(func(s string) { log.Printf("keyprobe target=number text=%q", s) })
 	w.SetContent(container.NewVBox(
 		widget.NewLabel("keyprobe (#793): read logcat, tag Bellui"),
 		entry,

@@ -9,10 +9,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TestReleaseDroppedPage pins the driver's bellui.Release with a real window (#1083): a
@@ -32,7 +33,7 @@ func TestReleaseDroppedPage(t *testing.T) {
 	repaintWindow(w)
 
 	runOnMain(func() {
-		slot.Objects = []core.CanvasObject{widget.NewLabel("next")}
+		kids.Set(slot, []core.CanvasObject{widget.NewLabel("next")})
 		slot.Refresh()
 		d.Release(page) // the glfw tests' app is not this driver
 		assert.True(t, w.canvas.CheckDirtyAndClear(), "the release asks for no frame")

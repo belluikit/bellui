@@ -1,12 +1,13 @@
 package container
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 var (
@@ -80,7 +81,7 @@ type tabDrag struct {
 // layoutDragSurface lays the drag surface over the tab buttons, leaving the
 // overflow button out.
 func (r *appTabsRenderer) layoutDragSurface() {
-	buttons := r.bar.Objects[0]
+	buttons := kids.Of(r.bar)[0]
 	r.dragSurface.Move(r.bar.Position().Add(buttons.Position()))
 	r.dragSurface.Resize(buttons.Size())
 }
@@ -88,7 +89,7 @@ func (r *appTabsRenderer) layoutDragSurface() {
 // tabSpan returns where tab button i lies along the bar's axis, measured from
 // the start of the buttons.
 func (r *appTabsRenderer) tabSpan(i int) (start, length float32) {
-	b := r.bar.Objects[0].(*bellui.Container).Objects[i]
+	b := kids.Of(kids.Of(r.bar)[0].(*bellui.Container))[i]
 	if r.verticalBar() {
 		return b.Position().Y, b.Size().Height
 	}
@@ -99,7 +100,7 @@ func (r *appTabsRenderer) tabSpan(i int) (start, length float32) {
 // the renderer's coordinates. An overflow button before them (the trailing
 // one, mirrored in a right-to-left layout) moves them along.
 func (r *appTabsRenderer) buttonsOffset() float32 {
-	off := r.bar.Position().Add(r.bar.Objects[0].Position())
+	off := r.bar.Position().Add(kids.Of(r.bar)[0].Position())
 	if r.verticalBar() {
 		return off.Y
 	}
@@ -107,10 +108,10 @@ func (r *appTabsRenderer) buttonsOffset() float32 {
 }
 
 // dragCenter returns the pointer along the bar, held between the centres of
-// the first and last tab buttons, or -1 when there are no buttons. The
+// the first and last tab buttons shown, or -1 when there are no buttons. The
 // indicator is centred on it.
 func (r *appTabsRenderer) dragCenter() float32 {
-	n := len(r.bar.Objects[0].(*bellui.Container).Objects)
+	n := r.barState.shown
 	if n == 0 {
 		return -1
 	}
@@ -134,7 +135,7 @@ func (r *appTabsRenderer) placeDragIndicator() {
 	if center < 0 {
 		return
 	}
-	n := len(r.bar.Objects[0].(*bellui.Container).Objects)
+	n := r.barState.shown
 	length := r.tabLengthAt(center, n)
 	pos, size := r.indicatorRect(r.buttonsOffset()+center-length/2, length)
 	r.indicator.Show()
@@ -158,12 +159,12 @@ func (r *appTabsRenderer) tabLengthAt(center float32, n int) float32 {
 	return length
 }
 
-// nearestEnabledTab returns the enabled tab button whose centre is closest to
+// nearestEnabledTab returns the enabled tab button in the bar whose centre is closest to
 // center, or -1 when none is enabled.
 func (r *appTabsRenderer) nearestEnabledTab(center float32) int {
 	best, bestDist := -1, float32(0)
-	for i := range r.bar.Objects[0].(*bellui.Container).Objects {
-		if r.appTabs.Items[i].Disabled() {
+	for i := range r.barState.shown {
+		if r.appTabs.items[i].Disabled() {
 			continue
 		}
 		if d := abs32(r.tabCenter(i) - center); best < 0 || d < bestDist {
@@ -189,7 +190,7 @@ func (r *baseTabsRenderer) placeIndicator(pos geo.Position, size geo.Size) {
 	r.indicator.Refresh()
 	r.lastIndicatorPos = pos
 	r.lastIndicatorSize = size
-	r.lastIndicatorHidden = r.indicator.Hidden
+	r.lastIndicatorHidden = !r.indicator.Visible()
 }
 
 func abs32(f float32) float32 {

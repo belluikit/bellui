@@ -1,14 +1,14 @@
 name: Static Analysis
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
   pull_request:
   workflow_dispatch:
 
 concurrency:
   # cancel superseded runs on PR/feature branches, but never on main
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/v2' }}
 
 permissions:
   contents: read

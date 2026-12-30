@@ -8,8 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // richTextRefreshes counts the RichText refreshes fn causes, from the
@@ -48,7 +48,7 @@ func TestLabelRendererRefreshAloneSyncs(t *testing.T) {
 	l := NewLabel("before")
 	r := cache.Renderer(l)
 
-	l.Text = "direct"
+	l.text = "direct"
 	assert.Equal(t, 1, richTextRefreshes(t, r.Refresh))
 	assert.Equal(t, "direct", l.provider.String())
 }
@@ -62,5 +62,5 @@ func TestEntrySetTextRefreshesTextOnce(t *testing.T) {
 	cache.Renderer(e)
 
 	assert.Equal(t, 2, richTextRefreshes(t, func() { e.SetText("after") }), "one text and one placeholder refresh")
-	assert.Equal(t, "after", e.text.String())
+	assert.Equal(t, "after", e.textView.String())
 }

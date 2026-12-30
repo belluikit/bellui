@@ -48,12 +48,12 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/paint"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/scroll"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/size"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/lifecycle"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/paint"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/scroll"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/size"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/touch"
 )
 
 var initThreadID uint64

@@ -8,13 +8,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	belluicanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	belluicanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 type shortcutRecorder struct {
@@ -113,10 +113,10 @@ func Test_mobileDriver_CustomShortcut(t *testing.T) {
 	d.typeDownCanvas(c, 0, key.CodeK, key.ModControl)
 	assert.Equal(t, 1, entryFired, "the focused Entry's own shortcut fires")
 	assert.Equal(t, 2, fired, "and the canvas's does not, as on the desktop")
-	assert.Empty(t, entry.Text)
+	assert.Empty(t, entry.Text())
 
 	// Alt may type a character (AltGr+e is é): the shortcut is made, and the
 	// character is still typed, as the desktop's character callback types it.
 	d.typeDownCanvas(c, 'é', key.CodeE, key.ModAlt)
-	assert.Equal(t, "é", entry.Text)
+	assert.Equal(t, "é", entry.Text())
 }

@@ -1,6 +1,6 @@
 package metadata
 
-import "github.com/belluikit/bellui/internal/metadata/belluiapppb"
+import "github.com/belluikit/bellui/v2/internal/metadata/belluiapppb"
 
 // toProto converts a BelluiApp into its generated protobuf message so it can be
 // marshaled to the manifest.pxf textual PXF format.

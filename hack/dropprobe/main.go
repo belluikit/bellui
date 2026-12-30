@@ -15,14 +15,14 @@ import (
 	"image/color"
 	"log"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // dropZone is a bellui.DropHoverable drop target that highlights while a drag
@@ -39,8 +39,8 @@ func newDropZone() *dropZone {
 		bg:    canvas.NewRectangle(theme.Color(theme.ColorNameInputBackground)),
 		label: widget.NewLabel("Drag files here"),
 	}
-	z.bg.CornerRadius = theme.Padding()
-	z.label.Alignment = bellui.TextAlignCenter
+	z.bg.SetCornerRadius(theme.Padding())
+	z.label.SetAlignment(bellui.TextAlignCenter)
 	z.ExtendBaseWidget(z)
 	return z
 }
@@ -51,12 +51,12 @@ func (z *dropZone) CreateRenderer() core.WidgetRenderer {
 
 func (z *dropZone) refresh() {
 	if z.hover {
-		z.bg.FillColor = theme.Color(theme.ColorNamePrimary)
-		z.bg.StrokeColor = theme.Color(theme.ColorNameFocus)
-		z.bg.StrokeWidth = 3
+		z.bg.SetFillColor(theme.Color(theme.ColorNamePrimary))
+		z.bg.SetStrokeColor(theme.Color(theme.ColorNameFocus))
+		z.bg.SetStrokeWidth(3)
 	} else {
-		z.bg.FillColor = theme.Color(theme.ColorNameInputBackground)
-		z.bg.StrokeWidth = 0
+		z.bg.SetFillColor(theme.Color(theme.ColorNameInputBackground))
+		z.bg.SetStrokeWidth(0)
 	}
 	z.bg.Refresh()
 }
@@ -94,7 +94,7 @@ func main() {
 
 	zone := newDropZone()
 	hint := canvas.NewText("Hover a dragged file over the zone — it highlights BEFORE the drop (X11/macOS).", color.Gray{Y: 0x88})
-	hint.TextSize = 11
+	hint.SetTextSize(11)
 	w.SetContent(container.NewBorder(nil, hint, nil, nil, zone))
 	w.Resize(geo.NewSize(420, 300))
 	bellui.ShowAndRun(w)

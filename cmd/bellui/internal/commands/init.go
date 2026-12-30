@@ -127,7 +127,7 @@ func initAction(ctx *cli.Context) error {
 			return err
 		}
 		defer f.Close()
-		return templates.HelloWorld.Execute(f, &data)
+		return templates.HelloWorld.Execute(f, templates.HelloWorldData{BelluiApp: data, Toolkit: belluiIn(".")})
 	}); err != nil {
 		return err
 	}

@@ -9,8 +9,8 @@ import (
 	"syscall/js"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
 
 	"github.com/hack-pad/go-indexeddb/idb"
 )

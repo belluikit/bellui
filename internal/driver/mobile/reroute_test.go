@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
-	"github.com/belluikit/bellui/internal/textinput"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/internal/textinput"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // The one-writer IME reroute (pre-rebrand tracker #1061) ignores the redundant native-queue echo of

@@ -1,0 +1,520 @@
+# Moving an app from Bellui v1 to v2
+
+This page grows with each change on the `v2` branch that breaks something
+([#2164](https://github.com/belluikit/bellui/issues/2164)). It covers what is
+merged so far. A widget that isn't listed under "Fields are methods now" still
+has its fields.
+
+## Import paths
+
+The module is `github.com/belluikit/bellui/v2`. A v1 widget can't go in a v2
+window, so every `x/` module an app uses has to move with it.
+
+## Fields are methods now
+
+A field is read with a method of its name, and changed with `Set` before it.
+
+| v1 | v2 |
+|---|---|
+| `label.Text` | `label.Text()` |
+| `label.Text = "Done"` then `label.Refresh()` | `label.SetText("Done")` |
+| `button.OnTapped = save` | `button.SetOnTapped(save)` |
+| `button.OnTapped()` | `button.OnTapped()()`, or `test.Tap(button)` in a test |
+| `label.Hidden` | `!label.Visible()` |
+| `label.Hidden = true` | `label.Hide()` |
+| `label.TextStyle.Bold = true` | `label.SetTextStyle(bellui.TextStyle{Bold: true})` |
+| `slider.Value = 3` then `slider.Refresh()` | `slider.SetValueSilently(3)`, or `SetValue(3)` to have it reported |
+| `check.OnChanged = save` | `check.SetOnChanged(save)` |
+
+Done so far: `Button`, `Label`, `Container`, the containers listed under
+[Tabs, splits and the other containers](#tabs-splits-and-the-other-containers), and `Hidden` on every widget and
+canvas shape. In a renderer, `r.mark.Hidden = !on` becomes `r.mark.Show()` or
+`r.mark.Hide()`, which do nothing when nothing changes. A widget's constructor
+can call `Hide()` before `ExtendBaseWidget`.
+
+Also done, the widgets that hold a value: `Check`, `CheckGroup`, `Chip`,
+`ChipGroup`, `ProgressBar`, `RadioGroup`, `RangeSlider`, `SearchSelect`,
+`SegmentedButton`, `Select`, `Slider`, `SpinBox`, `Switch` and `WheelPicker`. See
+"A widget that holds a value" below.
+
+And the lists, tables, trees and pickers: `List`, `GridWrap`, `Table`, `Tree`,
+`TreeView`, `FileTree`, `ListEditor`, `TableEditor`, `DatePicker`, `TimePicker`,
+`DateTimePicker`, `FontPicker` and `ThemeSelector`. See
+[Lists, tables and trees](#lists-tables-and-trees) and [Pickers](#pickers).
+
+Also done, rich text: `RichText`, `RichEntry`, `Hyperlink` and `TextGrid`. See "Rich
+text, links and text grids" below.
+
+And the bars, cards and small widgets: `Accordion`, `AuthButton`, `Badge`,
+`BottomAppBar`, `ButtonGroup`, `Card`, `Carousel`, `FAB`, `FileIcon`, `Form`,
+`Icon`, `IconButton`, `Interactive`, `LoadingIndicator`, `NavigationBar`,
+`NavigationRail`, `ScrollIndicator`, `SplitButton`, `StatusBar`, `StatusBarLabel`,
+`SwipeArea`, `Toolbar` and `TopAppBar`. See
+[Bars, cards, forms and small widgets](#bars-cards-forms-and-small-widgets).
+
+And what is shown over a canvas: `BottomSheet`, `SideSheet`, `NavigationDrawer`,
+`Snackbar` and `FABMenu`. See
+[Sheets, drawers, snackbars and FAB menus](#sheets-drawers-snackbars-and-fab-menus).
+The toolbar's `ToolbarAction` and `TwoStateToolbarAction` too.
+
+And text entry: `Entry`, `NumericEntry`, `DateEntry`, `DateTimeEntry`, `SearchField`,
+`SelectEntry` and `CompletionPopup`. See [Text entry](#text-entry).
+
+And every shape of package `canvas`, such as `Rectangle`, `Text` and `Image`. See
+[Canvas shapes](#canvas-shapes).
+
+And `container.Scroll`, `layout.Spacer` and `dialog.ColorPickerDialog`. See
+[Scrolling, spacers and the color picker](#scrolling-spacers-and-the-color-picker).
+
+- **No `Refresh()` after a setter.** It draws the widget before the next frame.
+  Setting the value it has already does nothing.
+- **The compiler misses a read without its `()` where any type is accepted.**
+  `assert.Equal(t, "Save", button.Text)` and `fmt.Println(button.Text)` still
+  build, and get the method and not the text. Look for them by hand, also in
+  files behind a build tag.
+- **Call setters on the main goroutine.** From another one, wrap them in
+  `bellui.Do`. `Button.SetText`, `Button.SetIcon` and `Label.SetText` used to
+  switch by themselves and don't any more. A build with `-race` or
+  `-tags debug` panics on a call from the wrong goroutine and names it.
+- **A part of a value is not changed in place.** `TextStyle()` returns a copy.
+  To change one part and keep the rest, change the copy and set it:
+
+  ```go
+  style := label.TextStyle()
+  style.Bold = true
+  label.SetTextStyle(style)
+  ```
+
+## A widget that holds a value
+
+- **A write to the field reported nothing. `SetValue` reports.** So
+  `check.Checked = true` becomes `check.SetCheckedSilently(true)`, unless
+  `OnChanged` should be called. Each of these widgets has both now. The silent ones
+  leave bound data alone too.
+- **Setting the value it has already reports nothing.** A handler that a setter was
+  used to run once at the start is better called directly.
+- **A list is copied**, both ways. `group.Options()[0] = "x"` changes nothing, and
+  nor does changing a slice after `SetOptions` took it.
+- **A value is kept in its range at once**, not at the next `Refresh`. So set the
+  range and the step before the value: `SetValueSilently(50)` on a slider that goes
+  to 1 leaves it at 1. A new range or step that moves the value doesn't report it.
+  `ProgressBar` is the exception. It keeps the value it was given, so the order
+  doesn't matter there.
+- **`Select` takes only its options.** `SetSelected` and `SetSelectedSilently` do
+  nothing for another string, where a write to `Selected` showed any text.
+  `SetSelectedSilently("")` selects none. For any text, use `SearchSelect`.
+- **`SetOnTapped` on a filter chip** no longer stops it from being selected.
+  Selecting it was itself the `OnTapped` that `NewFilterChip` had set.
+
+## Text entry
+
+| v1 | v2 |
+|---|---|
+| `&widget.Entry{MultiLine: true}` | `widget.NewMultiLineEntry()`, or `entry.SetMultiLine(true)` |
+| `entry.Text = "x"` then `entry.Refresh()` | `entry.SetTextSilently("x")`, or `SetText("x")` to have it reported |
+| `entry.OnChanged = f` | `entry.SetOnChanged(f)`, or `entry.AddChangedListener(f)` beside it |
+| `entry.Validator = check` | `entry.SetValidator(check)` |
+| `entry.Password = false` then `entry.Refresh()` | `entry.SetPassword(false)` |
+| `entry.ActionItem = button` | `entry.SetActionItem(button)` |
+| `entry.CursorRow, entry.CursorColumn = 2, 5` | `entry.SetCursorRowColumn(2, 5)` |
+| `number.Min = &low` | `number.SetMin(low)` |
+| `number.Min == nil` | `math.IsInf(number.Min(), -1)` |
+| `date.Selected = day` | `date.SetSelectedSilently(day)`, or `SetSelected(day)` to have it reported |
+
+- **`SetText`, `SetPlaceHolder`, `SetIcon`, `Append`, `SyncText` and
+  `SetMinRowsVisible` stay on the goroutine they are called from.** They used to
+  switch to the main one by themselves. From another one, wrap them in `bellui.Do`.
+- **`Text()` is always the text as it shows**, also with `SetDeferTextSync(true)`. In
+  v1 the field stayed behind until the next sync point. The handlers still hear of it
+  at the sync points only.
+- **A validator of the app comes on top of the widget's own.** `SetValidator` on a
+  `NumericEntry`, `DateEntry` or `DateTimeEntry` used to replace the check that the
+  text is a number or a date. It is checked at once when the entry is showing.
+- **`OnCursorChanged` is called when the cursor moved.** In v1 it was also called when
+  the cursor stayed where it was, at each refresh.
+- **`SetActionItem(nil)` brings the widget's own button back**, such as the calendar of
+  a `DateEntry`.
+- **`BeforeChange`, `LineHighlighter` and `StyleOverlayForRow` are functions that
+  provide something**, so they have a setter and no listener.
+- **A cursor outside the text is moved into it**, and setting the cursor clears the
+  selection.
+
+## Rich text, links and text grids
+
+| v1 | v2 |
+|---|---|
+| `text.Segments = append(text.Segments, seg)` then `text.Refresh()` | `text.SetSegments(append(text.Segments(), seg))` |
+| `text.Wrapping = bellui.TextWrapWord` | `text.SetWrapping(bellui.TextWrapWord)` |
+| `text.AllowRemoteContent = true` | `text.SetAllowRemoteContent(true)` |
+| `entry.OnContentChanged = save` | `entry.SetOnContentChanged(save)` |
+| `link.URL = u` | `link.SetURL(u)` |
+| `grid.Rows[2]` | `grid.Row(2)` |
+| `len(grid.Rows)` | `grid.RowCount()` |
+| `grid.Rows[2].Cells[5].Rune = 'x'` then `grid.Refresh()` | `grid.SetRune(2, 5, 'x')` |
+
+- **A list is copied**, both ways, as are the cells of a grid's rows. The segments in
+  a `RichText`'s list are its own, not copies. A new segment in place of the old one is
+  drawn by `SetSegments`; after changing a field of one, call `Refresh`.
+- **`RichText.SetScroll` and `SetVirtualize` work at any time.** The fields were read
+  only when the text was first drawn.
+- **`RichEntry.SetSegments` is as it was**: it replaces the document, moves the caret to
+  the start and clears the undo history, also for the content it has already.
+- **`Hyperlink.SetOnTapped` takes the place of opening the URL**, as the field did. To
+  only hear of a tap, use `AddTappedListener`.
+- **`RichEntry.SetReadOnly(true)` drops the text an input method was composing.**
+- **`TextGrid.SetTabWidth` moves the tabs** in the content to the new stops. A write to
+  the field left the padding of the old ones.
+
+## Making a widget
+
+A struct literal can't set the fields any more. Use the constructor, then
+setters. `bellui.With` does both in one expression:
+
+```go
+// v1
+&widget.Button{Text: "Load", Icon: icon, Importance: widget.HighImportance, OnTapped: load}
+
+// v2
+bellui.With(widget.NewButtonWithIcon("Load", icon, load), func(b *widget.Button) {
+	b.SetImportance(widget.HighImportance)
+})
+```
+
+## Events
+
+`SetOnTapped` holds one handler, which belongs to whoever makes the widget.
+Other code that wants to know of the event adds a listener, and never replaces
+the handler:
+
+```go
+stop := button.AddTappedListener(func() { count++ })
+defer stop()
+```
+
+The handler runs first, then the listeners in the order they were added.
+
+## A widget that embeds one of Bellui's
+
+`Text`, `Style` and the others are methods of the embedded widget now, so a
+method or field of the same name on your widget hides them. Rename yours if both
+are needed.
+
+## A widget with a renderer of its own
+
+- **Change a renderer's children in its `Refresh` or `Layout`, and nowhere else.** The
+  canvas hears of new children only there. A handler that rebuilt them itself stores
+  what changed and calls the widget's `Refresh()`, which redraws it before the next
+  frame. A build with `-race` or `-tags debug` panics on children nobody announced.
+- **A widget whose `MinSize` changed calls `Refresh()`**, so that what holds it is laid
+  out again. If it looks the same as before, `Remeasure()` does that without redrawing
+  it.
+- **`Refresh` and `Layout` run in the direction the widget sits in.** To lay something
+  out at another time, wrap that in `bellui.InDirectionOf(widget, func() { ... })`.
+- **A test that looks at the renderer after a change draws a frame first**, with
+  `test.Frame(window.Canvas())`.
+- **Package `test/touch` is a touchscreen for tests.** It hands a finger's moves to the
+  widget that would get them on a phone, so a test needs none of Bellui's `internal`
+  packages for that.
+- **`test.PressKey` presses a key** as a window handles it, so Tab moves the focus and
+  Escape closes a pop-up.
+
+## Containers
+
+`Container.Objects` is a method that returns a copy. `Add`, `Remove` and
+`SetObjects` change the children, and `bellui.NewContainer(layout, objects...)`
+replaces the struct literal.
+
+| v1 | v2 |
+|---|---|
+| `box.Layout = layout.NewVBoxLayout()` then `box.Refresh()` | `box.SetLayout(layout.NewVBoxLayout())` |
+| `box.Layout.(*myLayout)` | `box.Layout().(*myLayout)` |
+| `box.ClipToBounds = true` | `box.SetClipToBounds(true)` |
+| `box.ClipCornerRadius = 8` | `box.SetClipCornerRadius(8)` |
+| `box.Hidden` | `!box.Visible()` |
+
+After a change inside a layout, such as a field of `*myLayout`, call
+`box.Refresh()`. Setting the same layout again does nothing.
+
+## Tabs, splits and the other containers
+
+The fields of `AppTabs`, `DocTabs`, `Split`, `Paned`, `InnerWindow`,
+`MultipleWindows`, `Navigation`, `Clip`, `PathClip`, `DirectionScope`,
+`Opacity`, `RepaintBoundary` and `ThemeOverride` are methods too. `TabItem` stays
+a struct.
+
+| v1 | v2 |
+|---|---|
+| `tabs.Items` | `tabs.Items()` |
+| `tabs.OnSelected = f` | `tabs.SetOnSelected(f)` |
+| `tabs.HideTabBar = true` then `tabs.Refresh()` | `tabs.SetHideTabBar(true)` |
+| `split.Leading = o` then `split.Refresh()` | `split.SetLeading(o)` |
+| `split.Offset` | `split.Offset()` |
+| `paned.Panels = panels` | `paned.SetPanels(panels...)` |
+| `paned.Weights = weights` | `paned.SetWeights(weights...)` |
+| `win.OnMinimized = f` | `win.SetOnMinimized(f)` |
+| `windows.Windows = wins` | `windows.SetWindows(wins...)` |
+| `nav.OnBack = f` | `nav.SetOnBack(f)` |
+| `clip.Content = o` | `clip.SetContent(o)`, on all that have a content |
+| `override.Theme` | **`override.ContentTheme()`** |
+| `override.Theme = th` | `override.SetContentTheme(th)` |
+
+- **`ThemeOverride.Theme` is the one that adding `()` gets wrong.**
+  `override.Theme()` compiles, and returns the theme *around* the override, as
+  `Theme()` does on every widget. The theme given to the content is
+  `override.ContentTheme()`.
+- **`Items()`, `Panels()`, `Weights()` and `Windows()` return copies.** The tab
+  items in the list are the tabs' own: after `tabs.Items()[0].Text = "New"` call
+  `tabs.Refresh()`. `SetItems` with the list the tabs have already does nothing.
+- **`MultipleWindows` no longer takes `OnDragged`, `OnResized` and
+  `OnTappedBar`** of its windows. It used to replace what the app had set there.
+  Now it moves, resizes and raises a window by itself, and the app's handler runs
+  after that. A handler that moves the window too would move it twice.
+- **The listeners of `OnMinimized`, `OnMaximized` and `OnTappedIcon` don't enable
+  the button.** Only a handler does.
+- **`Paned` keeps the weights it is given.** Before, laying it out changed them.
+- **`Navigation` keeps its pages** when it leaves the window and comes back, and
+  those pushed before it was first drawn. Code that pushed them again has to stop.
+
+## Lists, tables and trees
+
+| v1 | v2 |
+|---|---|
+| `list.Length = f` then `list.Refresh()` | `list.SetLength(f)` |
+| `list.Length()` | `list.Length()()` |
+| `list.UpdateItem(id, item)` | `list.UpdateItem()(id, item)` |
+| `list.OnSelected = f` | `list.SetOnSelected(f)`, or `list.AddSelectedListener(f)` beside it |
+| `table.ShowHeaderRow = true` then `table.Refresh()` | `table.SetShowHeaderRow(true)` |
+| `tree.IsBranch(id)` | `tree.IsBranch()(id)` |
+| `files.Filter = filter` then `files.Refresh()` | `files.SetFilter(filter)` |
+| `editor.EditOnActivate = false` | `editor.SetEditOnActivate(false)` |
+
+- **`Refresh()` is still how a widget hears of new data.** The functions are the
+  same ones, and only they know that they would answer something else. After setting
+  a function no `Refresh` is needed.
+- **A function can't be compared**, so setting one always draws again, also the one
+  that is set already.
+- **`SetCreateItem`, `SetCreateCell`, `SetCreateHeader` and `SetCreateNode` drop
+  the objects made before**, shown or not. When the object is of another type, set
+  the `Update` function right after, before the next frame.
+- **The bindings leave `OnSelected` to the app.** `BindListSelection`,
+  `BindListEditing` and `BindTableEditing` took its place, and the first of them
+  removed the app's handler when it was unbound. A handler that called the
+  binding's one, to keep it working, no longer has to: `list.OnSelected()` doesn't
+  return it.
+- **`FileTree` lists its branches again** after `SetFilter`, `SetShowHidden` and
+  `SetSorter`, and `SetWatch` works while the tree is shown. `OnBranchOpened` and
+  `OnBranchClosed` are the app's: setting them no longer ends the watching.
+
+## Pickers
+
+- **A write to a field reported nothing. The setters report.** So
+  `picker.Selected = day` becomes `picker.SetSelectedSilently(day)`, unless
+  `OnChanged` should be called.
+- **`FontPicker.SetConfig` calls `OnChanged` now.** `SetConfigSilently` is what it
+  did before. A size of zero is 14, and others are kept between 1 and 200.
+- **The hour and the minute of a `TimePicker` are set together**, with
+  `SetTime(hour, minute)`, which reports once. A time that doesn't exist becomes the
+  nearest one that does.
+- **`SetSelected` shows the date's month.** In v1 a new `Selected` was marked, and
+  the calendar stayed at the month it showed.
+
+## Bars, cards, forms and small widgets
+
+| v1 | v2 |
+|---|---|
+| `&widget.Form{Items: items, OnSubmit: save}` | `form := widget.NewForm(items...)` then `form.SetOnSubmit(save)` |
+| `form.Items = append(form.Items, item)` then `form.Refresh()` | `form.AppendItem(item)` |
+| `card.SetSubTitle("New")` | **`card.SetSubtitle("New")`** |
+| `icon.IconSize = 48` then `icon.Refresh()` | `icon.SetIconSize(48)` |
+| `button.Icon = icon` then `button.Refresh()` | `button.SetIcon(icon)` |
+| `bar.Actions = actions` then `bar.Refresh()` | `bar.SetActions(actions)` |
+| `rail.Selected = 2` then `rail.Refresh()` | `rail.SetSelectedSilently(2)`, or `SetSelected(2)` to have it reported |
+| `carousel.CurrentItem = 2` then `carousel.Refresh()` | `carousel.SetCurrentItemSilently(2)`, or `SetCurrentItem(2)` |
+| `area.OnDragged = f` | `area.SetOnDragged(f)`, or `area.AddDraggedListener(f)` beside it |
+
+`FormItem`, `AccordionItem`, `NavigationBarItem`, `NavigationRailItem`,
+`BottomAppBarAction` and `TopAppBarAction` stay structs.
+
+- **`Items()`, `Actions()`, `Buttons()`, `MenuItems()` and `Directions()` return
+  copies.** The items in the list are the app's own: after changing one in place,
+  call `Refresh()` on the widget. Setting the list the widget has already does
+  nothing.
+- **A `Form` shows its submit and cancel buttons for a handler**, and no `Refresh`
+  is needed after `SetOnSubmit`. A listener alone shows no button. `SubmitText()`
+  is empty until the app sets it. In v1 the default label was written into the
+  field.
+- **`Carousel` keeps its current item in range at once.** So set the items before
+  the current one.
+- **A tap on a `NavigationBar` or a `NavigationRail` reports also when the
+  destination is selected already**, as before. `SetSelected` with the index it has
+  reports nothing.
+- **`AuthButton` signs in with what was set when it was tapped.** A change during
+  the sign-in is for the next one.
+
+## Pop-ups, menus, toasts and tooltips
+
+| v1 | v2 |
+|---|---|
+| `popUp.Content = content` then `popUp.Refresh()` | `popUp.SetContent(content)` |
+| `popUp.Canvas` | `popUp.Canvas()` |
+| `popUp.OnDismissed = f` | `popUp.SetOnDismissed(f)`, or `popUp.AddDismissedListener(f)` beside it |
+| `menu.OnDismiss = f` | `menu.SetOnDismiss(f)`, or `menu.AddDismissListener(f)` beside it |
+| `contextMenu.Items = items` | `contextMenu.SetItems(items)` |
+| `tooltip.Text = "New"` | `tooltip.SetText("New")` |
+| `toast.Duration = d` | `toast.SetDuration(d)` |
+
+- **The canvas of a `PopUp` is the one it was made for.** To show the content on
+  another, make another pop-up.
+- **`PopUp.SetOnDismissed` still takes the hiding over**: the handler hides the
+  pop-up. A listener doesn't change that, it is only told.
+- **A `PopUpMenu` always hides when it is dismissed**, and then calls the handler. In
+  v1 setting `OnDismiss` replaced the hiding, so a handler had to call `Hide` or the
+  function that was there before. `OnDismiss()` is nil until the app sets one, so
+  don't call what it returns without a check.
+- **A `Toast` that is showing takes a new text, importance or duration at once.** The
+  duration counts from when it was shown.
+
+## Sheets, drawers, snackbars and FAB menus
+
+`BottomSheet`, `SideSheet`, `NavigationDrawer`, `Snackbar` and `FABMenu` are widgets
+now. Every widget has a `Show()`, so the one that takes a canvas is `ShowOn`.
+
+| v1 | v2 |
+|---|---|
+| `sheet.Show(canvas)` | `sheet.ShowOn(canvas)` |
+| `fabMenu.Show(canvas, pos)` | `fabMenu.ShowOn(canvas, pos)` |
+| `sheet.Content = content`, then `sheet.Show(canvas)` again | `sheet.SetContent(content)` |
+| `sheet.Modal = true` | `sheet.SetModal(true)` |
+| `drawer.Selected = 2` | `drawer.SetSelectedSilently(2)`, or `SetSelected(2)` to have it reported |
+| `drawer.OnChanged = f` | `drawer.SetOnChanged(f)`, or `drawer.AddChangedListener(f)` beside it |
+| `drawer.OnOpenChanged = f` | `drawer.SetOnOpenChanged(f)`, or `drawer.AddOpenChangedListener(f)` beside it |
+| `snackbar.OnAction = f` | `snackbar.SetOnAction(f)`, or `snackbar.AddActionListener(f)` beside it |
+| `action.Icon = icon`, then `toolbar.Refresh()` | `action.SetIcon(icon)` |
+| `action.OnActivated = f`, then `toolbar.Refresh()` | `action.SetOnActivated(f)`, or `action.AddActivatedListener(f)` beside it |
+
+- **`ShowInPlace(canvas)`, `Toggle(canvas)`, the constructors and `ShowSnackbar` and
+  the like are as they were.**
+- **`Show()` shows it again on the last canvas**, and does nothing before the first
+  `ShowOn`. A snackbar that is showing starts again. `Visible()` says whether it is
+  open.
+- **A setter changes one that is open**, before the next frame. In v1 it took another
+  `Show`. So don't set the items of an open drawer that should show them the next
+  time only.
+- **A changed `NavigationDrawerItem` or `FABMenuItem` needs a `Refresh()`** of the
+  drawer or menu, as those are plain data.
+- **The duration of a snackbar counts from when it was shown**, also when it is set
+  while it is showing. Its action runs the handler that was set at the press.
+- They are not placed in a layout. One that is put in a container takes no room there.
+
+## Scrolling, spacers and the color picker
+
+| v1 | v2 |
+|---|---|
+| `scroll.Offset = p` then `scroll.Refresh()` | `scroll.ScrollToOffset(p)` |
+| `scroll.Offset.Y = 0` then `scroll.Refresh()` | `scroll.ScrollToOffset(geo.NewPos(scroll.Offset().X, 0))` |
+| `scroll.Content = content` then `scroll.Refresh()` | `scroll.SetContent(content)` |
+| `scroll.OnScrolled = f` | `scroll.SetOnScrolled(f)`, or `scroll.AddScrolledListener(f)` beside it |
+| `scroll.AddScrollListener(f)` | `scroll.AddScrolledListener(f)` |
+| `scroll.Inert = list.Disabled` | `scroll.SetInert(list.Disabled)` |
+| `&layout.Spacer{FixVertical: true}` | `spacer := &layout.Spacer{}`, `spacer.SetFixVertical(true)` |
+| `picker.Advanced = true` then `picker.Refresh()` | `picker.SetAdvanced(true)` |
+
+- **`ScrollToOffset` reports the move** to the handler and the listeners, which writing
+  the field did not. It also keeps the offset within the content.
+- **It works before the scroller is shown**, for instance to go back to where the user
+  was. The first layout then brings the offset into range.
+- **Listeners run in the order they were added.** In v1 the order was random.
+- **A `Scroll` without content can be shown**: `SetContent(nil)` empties it.
+- **`SetAdvanced` changes a color picker that is open.** In v1 a `Refresh` closed it.
+
+## Canvas shapes
+
+| v1 | v2 |
+|---|---|
+| `rect.FillColor = c` then `rect.Refresh()` | `rect.SetFillColor(c)` |
+| `text.Text, text.Color = "Hi", c` then `text.Refresh()` | `text.SetText("Hi")` and `text.SetColor(c)` |
+| `text.TextStyle.Bold = true` | `style := text.TextStyle()`, `style.Bold = true`, `text.SetTextStyle(style)` |
+| `&canvas.Rectangle{FillColor: c, CornerRadius: 8}` | `canvas.NewRectangle(c)`, then `SetCornerRadius(8)` |
+| `image.Resource = res` then `image.Refresh()` | `image.SetResource(res)` |
+| `image.Resource, image.Image = nil, img` then `image.Refresh()` | `image.SetImage(img)` |
+| `gradient.Stops[0].Color = c` | `stops := gradient.Stops()`, `stops[0].Color = c`, `gradient.SetStops(stops)` |
+| `scene.Camera.Position = p` | `camera := scene.Camera()`, `camera.Position = p`, `scene.SetCamera(camera)` |
+| `path.Reset()`, `path.LineTo(…)`, then `path.Refresh()` | the same without the `Refresh` |
+
+- **Several setters in a row draw once**, before the next frame.
+- **A list is copied**, by the setter and by the getter: `Stops`, `Runs`,
+  `DashPattern`, `Meshes` and `Lights`. Changing the one you passed changes nothing.
+- **An `Image` has one source.** `SetFile`, `SetResource` and `SetImage` each take the
+  place of the others. In v1 a resource won over a file, and either over an image.
+- **An image is read when it is next measured or drawn**, and not by the setter. So
+  `Image()` is nil right after `SetResource`. `Refresh()` still reads it at once.
+- **For a picture whose own pixels changed**, or a file with new contents, call
+  `Refresh()`, as `SetImage` with the same one does nothing.
+- **`ImageFillOriginal` sets the minimum size without a `Refresh`**, and takes it back
+  when the image gets another fill mode or picture.
+- **`Raster` has no `StreamPix…`, `StreamTex…`, `StreamYCbCr`, `StreamMatrix` and
+  `StreamFullRange` any more.** They were for the painters. `SetPixels` and
+  `SetYCbCr` set the pixels, and `PixelImage` returns a copy of them.
+- **`TextRun`, `GradientStop`, `Mesh3D`, `Camera3D` and `Light3D` keep their fields**,
+  as they are plain data.
+
+## Charts
+
+The module is `github.com/belluikit/bellui/x/charts/v2`. Its import paths gain `/v2`
+after `charts`, as in `github.com/belluikit/bellui/x/charts/v2/chart`. The plain
+data (`Option`, the series, `TimelineConfig` and so on) keeps its fields.
+
+- **`Chart` and `TimelineControls` have no fields any more** (#2250).
+  `c.Events.On(...)` is `c.Events().On(...)`, `c.OnClick = f` is `c.SetOnClick(f)`,
+  and the same for `OnZoomChange` and `OnBrushSelect`. `AddClickListener`,
+  `AddZoomChangeListener` and `AddBrushSelectListener` watch without taking the
+  handler. `controls.Labels = names` and the `Refresh` after it are
+  `controls.SetLabels(names)`.
+- **`TimelineState` has none either.** `Current()`, `Playing()`, `Total()` and `Config()`
+  read it. `GoTo`, `Next`, `Prev`, `Play` and `Stop` change it as before, and so do
+  `SetTotal` and `SetConfig`, which the controls follow.
+- **A zoom is drawn in the next frame**, as every other change is. `ZoomWindow()` gives
+  the new window at once.
+
+## Graphs
+
+The module is `github.com/belluikit/bellui/x/dag/v2`. Its import paths gain `/v2`
+after the first `dag`, as in `github.com/belluikit/bellui/x/dag/v2/dagwidget`. The
+types of package `dag` keep their fields, and it reads the files it saved before.
+
+- **The widgets have no fields any more** (#2250). `canvas.Zoom` is `canvas.Zoom()`,
+  and `canvas.SetZoom(1.5)` changes it and draws it, with no `Refresh` after it. The
+  same goes for the canvas's `Offset`, `ShowStreamTypes`, `Capabilities`, `NodeStyler`
+  and `Commands`, and for the fields of `NodeWidget`, `PortWidget`, the edges,
+  `GroupWidget`, `AnnotationWidget`, `Palette` and `PropertiesPanel`.
+- **What a widget stands for can only be read**: `NodeID()`, `Inputs()`, `Source()`,
+  `GroupID()` and so on, and the canvas's `Graph()`. `LoadGraph` shows another graph.
+- **`canvas.OnNodeSelected = f` is `canvas.SetOnNodeSelected(f)`**, for every event of
+  the canvas. `AddNodeSelectedListener` and the like watch without taking the handler.
+- **`SetZoom` keeps to the range the user has**, 0.1 to 3. The field took any value.
+- **`CommandStack.OnChange` is a method**: `stack.OnChange = f` is
+  `stack.SetOnChange(f)`, or `stack.AddChangeListener(f)` beside it. It is yours. The
+  canvas reported its `OnGraphChanged` through the field, so an app that set it stopped
+  that, and one that replaced `Commands` had to wire it again. Both work by themselves
+  now.
+- **A change to the graph is drawn in the next frame**, as every other change is. A
+  click or a key that comes sooner already sees it.
+
+## Tests
+
+- **A `bellui.Do` from another goroutine waits for the test.** The test driver used
+  to run it at once, beside whatever the test did. Now it runs, in the order the calls
+  were made:
+  - on the test's goroutine, when the test calls `bellui.Do`, `bellui.DoAndWait` or
+    `test.Frame`, or calls `SetContent`, `Resize` or `Close` on a window;
+  - at once, while the test waits: for a channel, a `sync.WaitGroup` or a lock, in
+    `time.Sleep` or in `assert.Eventually`.
+- **With `-race`, call `test.Frame` or `bellui.DoAndWait(func() {})` last before the
+  test waits.** The race detector can't see that the test had stopped, so it reports a
+  widget changed right before the wait as a race with the call. Either of the two
+  tells it. `SetContent` and `Resize` on a window do so too.
+- **A test must not wait in a busy loop.** `for !done.Load() {}` never ends when `done`
+  is set inside such a call. Wait for a channel, or use `assert.Eventually`.
+- **A test that waits inside a call to Bellui gets the call after two seconds.** An
+  `OnTapped` that waits for a goroutine which itself uses `bellui.DoAndWait` is an
+  example. In a real window that hangs the app.

@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/thread"
+	"github.com/belluikit/bellui/v2/internal/thread"
 )
 
 func TestIsMainGoroutine(t *testing.T) {

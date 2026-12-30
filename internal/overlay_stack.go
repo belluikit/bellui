@@ -4,12 +4,12 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/dirhook"
-	"github.com/belluikit/bellui/internal/uidir"
-	"github.com/belluikit/bellui/internal/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/internal/uidir"
+	"github.com/belluikit/bellui/v2/internal/widget"
 )
 
 // OverlayStack allows stacking overlays on top of each other.
@@ -35,7 +35,7 @@ func (s *OverlayStack) Add(overlay core.CanvasObject) {
 	s.focusManagers = append(s.focusManagers, app.NewFocusManager(overlay))
 
 	s.mu.Unlock()
-	dirhook.Changed() // the direction cache must see the new tree (#749)
+	tree.SetRoot(overlay, s.Canvas)
 
 	// A menu or completion overlay covers the whole canvas from its top-left,
 	// so what it places counts from there, as events and
@@ -137,12 +137,12 @@ func (s *OverlayStack) removed(removed []core.CanvasObject, managers []*app.Focu
 	}
 	// A removed overlay no longer takes its opener's direction (#749).
 	for _, o := range removed {
+		tree.ClearRoot(o, s.Canvas)
 		uidir.ForgetInherited(o)
 		if oc, ok := o.(*widget.OverlayContainer); ok {
 			uidir.ForgetInherited(oc.Content) // a PopUpMenu inherits as the content
 		}
 	}
-	dirhook.Changed()
 
 	if s.OnChange != nil {
 		s.OnChange()

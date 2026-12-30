@@ -3,17 +3,17 @@ package dagwidget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 func TestNodeDoubleTapActivates(t *testing.T) {
 	c := newTestCanvas(t)
 	addTestNode(t, c, "a")
 	var activated []string
-	c.OnNodeActivated = func(id string) { activated = append(activated, id) }
+	c.SetOnNodeActivated(func(id string) { activated = append(activated, id) })
 
 	nw := c.nodes["a"]
 	ev := &event.PointEvent{AbsolutePosition: geo.NewPos(50, 50)}
@@ -22,14 +22,14 @@ func TestNodeDoubleTapActivates(t *testing.T) {
 	if len(activated) != 0 {
 		t.Fatal("single tap activated")
 	}
-	if !nw.Selected {
+	if !nw.selected {
 		t.Fatal("single tap did not select")
 	}
 	nw.Tapped(ev)
 	if len(activated) != 1 || activated[0] != "a" {
 		t.Fatalf("double tap activation: %v", activated)
 	}
-	if !nw.Selected {
+	if !nw.selected {
 		t.Fatal("node deselected by activation")
 	}
 	// A third tap starts a fresh cycle — no second activation.
@@ -43,7 +43,7 @@ func TestNodeDoubleTapFarApartDoesNotActivate(t *testing.T) {
 	c := newTestCanvas(t)
 	addTestNode(t, c, "a")
 	fired := false
-	c.OnNodeActivated = func(string) { fired = true }
+	c.SetOnNodeActivated(func(string) { fired = true })
 
 	nw := c.nodes["a"]
 	nw.Tapped(&event.PointEvent{AbsolutePosition: geo.NewPos(10, 10)})
@@ -59,7 +59,7 @@ func TestGroupTitleDoubleTapActivates(t *testing.T) {
 		t.Fatal(err)
 	}
 	var activated []string
-	c.OnGroupActivated = func(id string) { activated = append(activated, id) }
+	c.SetOnGroupActivated(func(id string) { activated = append(activated, id) })
 
 	tb := c.groups["g1"].titleBar
 	ev := &event.PointEvent{AbsolutePosition: geo.NewPos(30, 10)}
@@ -67,7 +67,7 @@ func TestGroupTitleDoubleTapActivates(t *testing.T) {
 	if len(activated) != 0 {
 		t.Fatal("single tap activated")
 	}
-	if !c.groups["g1"].Selected {
+	if !c.groups["g1"].selected {
 		t.Fatal("single tap did not select the group")
 	}
 	tb.Tapped(ev)
@@ -83,8 +83,8 @@ func TestEnterActivatesSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	var nodes, groups []string
-	c.OnNodeActivated = func(id string) { nodes = append(nodes, id) }
-	c.OnGroupActivated = func(id string) { groups = append(groups, id) }
+	c.SetOnNodeActivated(func(id string) { nodes = append(nodes, id) })
+	c.SetOnGroupActivated(func(id string) { groups = append(groups, id) })
 
 	enter := &event.KeyEvent{Name: event.KeyReturn}
 
@@ -94,14 +94,14 @@ func TestEnterActivatesSelection(t *testing.T) {
 		t.Fatal("Enter with no selection activated something")
 	}
 
-	c.nodes["a"].Selected = true
+	c.nodes["a"].selected = true
 	c.TypedKey(enter)
 	if len(nodes) != 1 || nodes[0] != "a" || len(groups) != 0 {
 		t.Fatalf("Enter on selected node: nodes=%v groups=%v", nodes, groups)
 	}
 
 	c.deselectAll()
-	c.groups["g1"].Selected = true
+	c.groups["g1"].selected = true
 	c.TypedKey(&event.KeyEvent{Name: event.KeyEnter}) // keypad Enter too
 	if len(groups) != 1 || groups[0] != "g1" {
 		t.Fatalf("Enter on selected group: groups=%v", groups)

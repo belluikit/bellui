@@ -4,14 +4,13 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestIcon_Layout(t *testing.T) {
@@ -26,11 +25,9 @@ func TestIcon_Layout(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			icon := &widget.Icon{
-				Resource: tt.resource,
-			}
+			icon := widget.NewIcon(tt.resource)
 
-			window := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{icon}})
+			window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), icon))
 			window.Resize(icon.MinSize().Max(geo.NewSize(150, 200)))
 
 			test.AssertRendersToMarkup(t, "icon/layout_"+name+".xml", window.Canvas())
@@ -51,11 +48,11 @@ func TestIcon_IconSize(t *testing.T) {
 		t.Fatalf("zero IconSize: MinSize = %v, want the theme's %v", themed, want)
 	}
 
-	box := &bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{icon}}
+	box := bellui.NewContainer(layout.NewCenterLayout(), icon)
 	window := test.NewTempWindow(t, box)
 	window.Resize(geo.NewSize(200, 200))
 
-	icon.IconSize = 96
+	icon.SetIconSize(96)
 	icon.Refresh()
 	box.Refresh()
 	if got := icon.MinSize(); got != geo.NewSquareSize(96) {
@@ -69,7 +66,7 @@ func TestIcon_IconSize(t *testing.T) {
 		t.Errorf("IconSize 96: image drawn at %v, want 96x96", got)
 	}
 
-	icon.IconSize = 0
+	icon.SetIconSize(0)
 	icon.Refresh()
 	box.Refresh()
 	if got := icon.Size(); got != themed {
@@ -86,8 +83,8 @@ func TestIcon_ColorizedResource(t *testing.T) {
 	for i, th := range []bellui.Theme{test.Theme(), test.NewTheme()} {
 		test.ApplyTheme(t, th)
 		icon := widget.NewIcon(theme.NewColorizedResource(theme.CancelIcon(), red))
-		icon.IconSize = 48
-		window := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{icon}})
+		icon.SetIconSize(48)
+		window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), icon))
 		window.Resize(geo.NewSize(100, 100))
 
 		img := window.Canvas().Capture()
@@ -126,10 +123,10 @@ func TestIcon_Color(t *testing.T) {
 	for i, th := range []bellui.Theme{test.Theme(), test.NewTheme()} {
 		test.ApplyTheme(t, th)
 		icon := widget.NewIcon(theme.CancelIcon())
-		icon.IconSize = 48
-		icon.Color = red
+		icon.SetIconSize(48)
+		icon.SetColor(red)
 		icon.Refresh()
-		window := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{icon}})
+		window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), icon))
 		window.Resize(geo.NewSize(100, 100))
 		if reds(window) == 0 {
 			t.Errorf("theme %d: Color red, but no pixel of the icon is red", i)
@@ -140,7 +137,7 @@ func TestIcon_Color(t *testing.T) {
 			t.Errorf("theme %d: a new Resource lost the tint", i)
 		}
 
-		icon.Color = nil
+		icon.SetColor(nil)
 		icon.Refresh()
 		if n := reds(window); n != 0 {
 			t.Errorf("theme %d: Color back to nil, but %d pixels are still red", i, n)
@@ -154,11 +151,11 @@ func TestIcon_ColorLeavesNonSVGAlone(t *testing.T) {
 	test.NewTempApp(t)
 	png := bellui.NewStaticResource("dot.png", []byte("\x89PNG\r\n\x1a\n"))
 	icon := widget.NewIcon(png)
-	icon.Color = color.NRGBA{R: 0xff, A: 0xff}
+	icon.SetColor(color.NRGBA{R: 0xff, A: 0xff})
 	icon.Refresh()
 
 	raster := test.WidgetRenderer(icon).Objects()[0].(*canvas.Image)
-	if raster.Resource != png {
-		t.Errorf("drew %v, want the PNG resource unchanged", raster.Resource.Name())
+	if raster.Resource() != png {
+		t.Errorf("drew %v, want the PNG resource unchanged", raster.Resource().Name())
 	}
 }

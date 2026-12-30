@@ -8,8 +8,8 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver"
 )
 
 // diagWindow logs the native HWND of the window plus its root-ancestor, owner

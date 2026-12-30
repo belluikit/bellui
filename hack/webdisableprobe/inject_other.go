@@ -3,9 +3,9 @@
 package main
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/webview"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/webview"
 )
 
 // inject has no way to inject input here: a finger, adb, xdotool or a driver

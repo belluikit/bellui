@@ -7,10 +7,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // heldAnimationsApp is the test app with animations that do not run: the test
@@ -69,8 +69,8 @@ func TestPopUp_FadeEndKeepsOverlaysAddedDuringIt(t *testing.T) {
 func TestPopUp_PassThroughFadeRemovesOnlyItself(t *testing.T) {
 	c := holdAnimations(t)
 	s := NewSnackbar("Saved", "", nil)
-	s.Duration = time.Minute
-	s.Show(c)
+	s.duration = time.Minute
+	s.ShowOn(c)
 	snack := s.popUp
 	dialog := NewModalPopUp(NewLabel("Opened while it showed"), c)
 	dialog.Show()

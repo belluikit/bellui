@@ -8,11 +8,13 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -106,6 +108,7 @@ func TestRichEntry_BidiInlineImageSelection(t *testing.T) {
 	e.moveCaret(4, false)
 	e.moveCaret(5, true)
 	e.Refresh()
+	tree.CatchUpAll()
 	r, isSel := cache.Renderer(e.sel).(*selectableRenderer)
 	require.True(t, isSel)
 	require.NotEmpty(t, r.selections)

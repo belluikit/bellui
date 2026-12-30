@@ -8,17 +8,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/uidir"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/uidir"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Arabic, then a Latin "!": in a right-to-left paragraph the "!" is drawn on
@@ -138,8 +138,8 @@ func TestDirectionScopeFirstStrong_ExplicitDirectionKept(t *testing.T) {
 
 	ltr := func() core.CanvasObject {
 		l := widget.NewLabel(arabic)
-		l.Alignment = bellui.TextAlignCenter
-		l.TextStyle.Direction = bellui.TextDirectionLTR
+		l.SetAlignment(bellui.TextAlignCenter)
+		l.SetTextStyle(bellui.TextStyle{Direction: bellui.TextDirectionLTR})
 		return l
 	}
 	assert.Equal(t, textShape(t, ltr()), textShape(t, firstStrong(ltr())))
@@ -280,7 +280,7 @@ func TestDirectionScopeFirstStrong_LaidOutOutsideWalk(t *testing.T) {
 	w2 := labelWindow(container.NewStack(scope))
 	defer w2.Close()
 	require.False(t, onRight(t, w2))
-	scope.Content = leadingLabel(arabic)
+	scope.SetContent(leadingLabel(arabic))
 	scope.Refresh()
 	assert.True(t, onRight(t, w2), "the scope's Refresh laid its new content out in the UI's direction")
 }

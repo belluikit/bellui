@@ -7,10 +7,10 @@ package lang
 // called.
 //
 // It is the binding-independent counterpart to
-// [github.com/belluikit/bellui/data/binding.NewLocalizedString]: use it for
+// [github.com/belluikit/bellui/v2/data/binding.NewLocalizedString]: use it for
 // text on surfaces that have no data binding, such as a button label, a window
 // title or a menu item, so a live language switch updates them without a manual
-// rebuild. (Widgets that accept a [github.com/belluikit/bellui/data/binding.String]
+// rebuild. (Widgets that accept a [github.com/belluikit/bellui/v2/data/binding.String]
 // — e.g. via NewLabelWithData — should prefer NewLocalizedString.)
 //
 // Example — a button label that re-translates on a live language switch:

@@ -5,16 +5,16 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const (
@@ -46,8 +46,8 @@ type fileDialogItem struct {
 }
 
 // measureLabel measures a label that is never shown, then destroys the
-// renderers measuring it cached: no window holds the label, so nothing else
-// releases them before the cache expiry (#722).
+// renderers measuring it cached, which would otherwise wait for the next frame
+// (#722).
 func measureLabel(text string) geo.Size {
 	l := widget.NewLabel(text)
 	size := l.MinSize()
@@ -57,12 +57,12 @@ func measureLabel(text string) geo.Size {
 
 func (i *fileDialogItem) CreateRenderer() core.WidgetRenderer {
 	text := widget.NewLabelWithStyle(i.name, bellui.TextAlignCenter, bellui.TextStyle{})
-	text.Truncation = bellui.TextTruncateEllipsis
-	text.Wrapping = bellui.TextWrapBreak
+	text.SetTruncation(bellui.TextTruncateEllipsis)
+	text.SetWrapping(bellui.TextWrapBreak)
 	icon := widget.NewFileIcon(i.location)
 
 	bg := canvas.NewRectangle(color.Transparent)
-	bg.CornerRadius = i.Theme().Size(theme.SizeNameShapeSmall)
+	bg.SetCornerRadius(i.Theme().Size(theme.SizeNameShapeSmall))
 
 	ripple := internalwidget.AttachPress(&i.PressTarget, i.pressShape)
 	return &fileItemRenderer{
@@ -192,14 +192,14 @@ func (s *fileItemRenderer) Layout(size geo.Size) {
 		s.icon.Resize(geo.NewSize(fileIconSize, fileIconSize))
 		s.icon.Move(geo.NewPos((size.Width-fileIconSize)/2, padding))
 
-		s.text.Alignment = bellui.TextAlignCenter
+		s.text.SetAlignment(bellui.TextAlignCenter)
 		s.text.Resize(geo.NewSize(size.Width-padding*2, s.fileTextSize))
 		s.text.Move(geo.NewPos(padding, size.Height-s.fileTextSize-padding))
 	} else {
 		s.icon.Resize(geo.NewSize(fileInlineIconSize, fileInlineIconSize))
 		s.icon.Move(geo.NewPos(theme.Padding()*2, (size.Height-fileInlineIconSize)/2))
 
-		s.text.Alignment = bellui.TextAlignLeading
+		s.text.SetAlignment(bellui.TextAlignLeading)
 		textMin := s.text.MinSize()
 		s.text.Resize(geo.NewSize(size.Width-fileInlineIconSize-theme.Padding()*3, textMin.Height))
 		s.text.Move(geo.NewPos(fileInlineIconSize+theme.Padding()*3, (size.Height-textMin.Height)/2))
@@ -225,14 +225,14 @@ func (s *fileItemRenderer) Refresh() {
 	case s.item.selected:
 		// Multi-select highlight (pre-rebrand tracker #627). Blend the selection color with a hover
 		// layer so a hovered selected item still reads as hovered.
-		s.bg.FillColor = th.Color(theme.ColorNameSelection, v)
+		s.bg.SetFillColor(th.Color(theme.ColorNameSelection, v))
 	case s.item.hovered:
 		onSurface := th.Color(theme.ColorNameOnSurface, v)
-		s.bg.FillColor = theme.StateLayerHover(onSurface)
+		s.bg.SetFillColor(theme.StateLayerHover(onSurface))
 	default:
-		s.bg.FillColor = color.Transparent
+		s.bg.SetFillColor(color.Transparent)
 	}
-	s.bg.CornerRadius = s.item.Theme().Size(theme.SizeNameShapeSmall)
+	s.bg.SetCornerRadius(s.item.Theme().Size(theme.SizeNameShapeSmall))
 	s.bg.Refresh()
 
 	s.text.SetText(s.item.name)

@@ -5,12 +5,12 @@ package container_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -117,28 +117,28 @@ func TestDocTabs_DynamicTabs(t *testing.T) {
 
 	appendedItem := container.NewTabItem("Test2", widget.NewLabel("Text 2"))
 	tabs.Append(appendedItem)
-	assert.Equal(t, 2, len(tabs.Items))
-	assert.Equal(t, "Test2", tabs.Items[1].Text)
+	assert.Equal(t, 2, len(tabs.Items()))
+	assert.Equal(t, "Test2", tabs.Items()[1].Text)
 	test.AssertRendersToMarkup(t, "doctabs/mobile/dynamic_appended.xml", c)
 
 	tabs.RemoveIndex(1)
-	assert.Equal(t, len(tabs.Items), 1)
-	assert.Equal(t, "Test1", tabs.Items[0].Text)
+	assert.Equal(t, len(tabs.Items()), 1)
+	assert.Equal(t, "Test1", tabs.Items()[0].Text)
 	test.AssertRendersToMarkup(t, "doctabs/mobile/dynamic_initial.xml", c)
 
 	tabs.Append(appendedItem)
-	tabs.Remove(tabs.Items[0])
-	assert.Equal(t, len(tabs.Items), 1)
-	assert.Equal(t, "Test2", tabs.Items[0].Text)
+	tabs.Remove(tabs.Items()[0])
+	assert.Equal(t, len(tabs.Items()), 1)
+	assert.Equal(t, "Test2", tabs.Items()[0].Text)
 	test.AssertRendersToMarkup(t, "doctabs/mobile/dynamic_appended_and_removed.xml", c)
 
 	tabs.Append(container.NewTabItem("Test3", canvas.NewCircle(theme.Color(theme.ColorNameBackground))))
 	tabs.Append(container.NewTabItem("Test4", canvas.NewCircle(theme.Color(theme.ColorNameBackground))))
 	tabs.Append(container.NewTabItem("Test5", canvas.NewCircle(theme.Color(theme.ColorNameBackground))))
-	assert.Equal(t, 4, len(tabs.Items))
-	assert.Equal(t, "Test3", tabs.Items[1].Text)
-	assert.Equal(t, "Test4", tabs.Items[2].Text)
-	assert.Equal(t, "Test5", tabs.Items[3].Text)
+	assert.Equal(t, 4, len(tabs.Items()))
+	assert.Equal(t, "Test3", tabs.Items()[1].Text)
+	assert.Equal(t, "Test4", tabs.Items()[2].Text)
+	assert.Equal(t, "Test5", tabs.Items()[3].Text)
 	test.AssertRendersToMarkup(t, "doctabs/mobile/dynamic_appended_another_three.xml", c)
 
 	tabs.SetItems([]*container.TabItem{
@@ -146,10 +146,10 @@ func TestDocTabs_DynamicTabs(t *testing.T) {
 		container.NewTabItem("Test7", widget.NewLabel("Text 7")),
 		container.NewTabItem("Test8", widget.NewLabel("Text 8")),
 	})
-	assert.Equal(t, 3, len(tabs.Items))
-	assert.Equal(t, "Test6", tabs.Items[0].Text)
-	assert.Equal(t, "Test7", tabs.Items[1].Text)
-	assert.Equal(t, "Test8", tabs.Items[2].Text)
+	assert.Equal(t, 3, len(tabs.Items()))
+	assert.Equal(t, "Test6", tabs.Items()[0].Text)
+	assert.Equal(t, "Test7", tabs.Items()[1].Text)
+	assert.Equal(t, "Test8", tabs.Items()[2].Text)
 	test.AssertRendersToMarkup(t, "doctabs/mobile/dynamic_replaced_completely.xml", c)
 }
 
@@ -326,9 +326,9 @@ func TestDocTabs_Tapped(t *testing.T) {
 	item2 := &container.TabItem{Text: "Test2", Content: widget.NewLabel("Text 2")}
 	item3 := &container.TabItem{Text: "Test3", Content: widget.NewLabel("Text 3")}
 	tabs := container.NewDocTabs(item1, item2, item3)
-	tabs.CreateTab = func() *container.TabItem {
+	tabs.SetCreateTab(func() *container.TabItem {
 		return &container.TabItem{Text: "Another", Content: widget.NewLabel("Another Tab")}
-	}
+	})
 	w := test.NewWindow(tabs)
 	defer w.Close()
 	w.SetPadded(false)

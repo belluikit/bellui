@@ -3,12 +3,16 @@ package widget
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
 )
 
 // DateTimePicker combines DatePicker and TimePicker in a tabbed interface.
@@ -19,21 +23,14 @@ import (
 // Since: 1.0
 type DateTimePicker struct {
 	DisableableWidget
-	Selected  time.Time
-	OnChanged func(time.Time) `json:"-"`
-	Use24Hour bool
+	selected  time.Time
+	use24Hour bool
+	min, max  time.Time
 
-	// Min is the earliest date the user can pick, and Max the latest, as
-	// [DatePicker.Min] describes them. Only the date counts, not the time of
-	// day. Call Refresh after changing them.
-	//
-	// Since: 1.18
-	Min time.Time
-	// Max is the latest date the user can pick; see Min.
-	//
-	// Since: 1.18
-	Max time.Time
+	onChanged        func(time.Time)
+	changedListeners listen.List[func(time.Time)]
 
+	// The two pickers have the values above too: whatever sets one sets it there.
 	datePicker *DatePicker
 	timePicker *TimePicker
 	tabs       *SegmentedButton // built by the renderer
@@ -68,6 +65,7 @@ var _ core.Disableable = (*DateTimePicker)(nil)
 // Enable lets the picker, its two pickers and its tabs take input again.
 func (dt *DateTimePicker) Enable() {
 	dt.DisableableWidget.Enable()
+	dt.makePickers()
 	dt.datePicker.Enable()
 	dt.timePicker.Enable()
 	if dt.tabs != nil {
@@ -79,6 +77,7 @@ func (dt *DateTimePicker) Enable() {
 // safe before the picker is drawn: the renderer disables the tabs it builds.
 func (dt *DateTimePicker) Disable() {
 	dt.DisableableWidget.Disable()
+	dt.makePickers()
 	dt.datePicker.Disable()
 	dt.timePicker.Disable()
 	if dt.tabs != nil {
@@ -95,10 +94,10 @@ func (dt *DateTimePicker) AccessibleLabel() string { return lang.L("Select date 
 
 // AccessibleValue returns the selected date and time in the locale's format.
 func (dt *DateTimePicker) AccessibleValue() string {
-	if dt.Selected.IsZero() {
+	if dt.selected.IsZero() {
 		return ""
 	}
-	return lang.FormatDateTime(dt.Selected)
+	return lang.FormatDateTime(dt.selected)
 }
 
 // AccessibleRange is not applicable to date+time pickers; it returns zeros.
@@ -108,31 +107,173 @@ func (dt *DateTimePicker) AccessibleRange() (min, max, current float64) { return
 //
 // Since: 1.0
 func NewDateTimePicker(selected time.Time, use24h bool, changed func(time.Time)) *DateTimePicker {
-	dt := &DateTimePicker{
-		Selected:  selected,
-		OnChanged: changed,
-		Use24Hour: use24h,
-	}
-
-	dt.datePicker = NewDatePicker(selected, func(d time.Time) {
-		dt.Selected = time.Date(d.Year(), d.Month(), d.Day(),
-			dt.Selected.Hour(), dt.Selected.Minute(), 0, 0, d.Location())
-		if dt.OnChanged != nil {
-			dt.OnChanged(dt.Selected)
-		}
-	})
-
-	h, m := selected.Hour(), selected.Minute()
-	dt.timePicker = NewTimePicker(h, m, use24h, func(hour, minute int) {
-		dt.Selected = time.Date(dt.Selected.Year(), dt.Selected.Month(), dt.Selected.Day(),
-			hour, minute, 0, 0, dt.Selected.Location())
-		if dt.OnChanged != nil {
-			dt.OnChanged(dt.Selected)
-		}
-	})
-
+	dt := &DateTimePicker{selected: selected, use24Hour: use24h, onChanged: changed}
+	dt.makePickers()
 	dt.ExtendBaseWidget(dt)
 	return dt
+}
+
+// Selected is the date and time picked last, or the zero time.
+//
+// Since: 2.0
+func (dt *DateTimePicker) Selected() time.Time {
+	own.Check()
+	return dt.selected
+}
+
+// SetSelected picks a date and time, or none with the zero time, and shows its
+// month. A date outside the limits is shown too. It reports the change as the
+// user's own does. [DateTimePicker.SetSelectedSilently] doesn't.
+//
+// Since: 2.0
+func (dt *DateTimePicker) SetSelected(moment time.Time) {
+	if dt.setSelected(moment) {
+		dt.fireChanged()
+	}
+}
+
+// SetSelectedSilently is SetSelected without a report: no handler or listener is called.
+//
+// Since: 2.0
+func (dt *DateTimePicker) SetSelectedSilently(moment time.Time) {
+	dt.setSelected(moment)
+}
+
+func (dt *DateTimePicker) setSelected(moment time.Time) (changed bool) {
+	own.Check()
+	if sameTime(dt.selected, moment) {
+		return false
+	}
+	dt.selected = moment
+	dt.makePickers()
+	dt.datePicker.SetSelectedSilently(moment)
+	dt.timePicker.SetTimeSilently(moment.Hour(), moment.Minute())
+	dt.stateChanged(tree.Paint)
+	return true
+}
+
+// Use24Hour is whether the hours go to 23, with no AM and PM.
+//
+// Since: 2.0
+func (dt *DateTimePicker) Use24Hour() bool {
+	own.Check()
+	return dt.use24Hour
+}
+
+// SetUse24Hour shows the hours up to 23, or up to 12 with AM and PM.
+//
+// Since: 2.0
+func (dt *DateTimePicker) SetUse24Hour(use bool) {
+	own.Check()
+	if dt.use24Hour == use {
+		return
+	}
+	dt.use24Hour = use
+	dt.makePickers()
+	dt.timePicker.SetUse24Hour(use)
+	dt.stateChanged(tree.Layout)
+}
+
+// Min is the earliest date the user can pick, zero for 1 January 1900.
+//
+// Since: 2.0
+func (dt *DateTimePicker) Min() time.Time {
+	own.Check()
+	return dt.min
+}
+
+// SetMin sets the earliest date the user can pick, as [DatePicker.SetMin] does.
+// Only the date counts, not the time of day.
+//
+// Since: 2.0
+func (dt *DateTimePicker) SetMin(date time.Time) {
+	own.Check()
+	if sameTime(dt.min, date) {
+		return
+	}
+	dt.min = date
+	dt.makePickers()
+	dt.datePicker.SetMin(date)
+	dt.stateChanged(tree.Paint)
+}
+
+// Max is the latest date the user can pick, zero for 31 December 2100.
+//
+// Since: 2.0
+func (dt *DateTimePicker) Max() time.Time {
+	own.Check()
+	return dt.max
+}
+
+// SetMax sets the latest date the user can pick, as [DatePicker.SetMax] does.
+// Only the date counts, not the time of day.
+//
+// Since: 2.0
+func (dt *DateTimePicker) SetMax(date time.Time) {
+	own.Check()
+	if sameTime(dt.max, date) {
+		return
+	}
+	dt.max = date
+	dt.makePickers()
+	dt.datePicker.SetMax(date)
+	dt.stateChanged(tree.Paint)
+}
+
+// OnChanged is the handler [DateTimePicker.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (dt *DateTimePicker) OnChanged() func(time.Time) {
+	own.Check()
+	return dt.onChanged
+}
+
+// SetOnChanged sets the one function to call with the date and time that are
+// picked, in place of the one it had. It belongs to whoever makes the widget;
+// other code uses [DateTimePicker.AddChangedListener].
+//
+// Since: 2.0
+func (dt *DateTimePicker) SetOnChanged(changed func(time.Time)) {
+	own.Check()
+	dt.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the date and time that are
+// picked, after the handler and the listeners added before. The function it
+// returns removes it.
+//
+// Since: 2.0
+func (dt *DateTimePicker) AddChangedListener(changed func(time.Time)) (remove func()) {
+	own.Check()
+	return dt.changedListeners.Add(changed)
+}
+
+// fireChanged tells the handler and then the listeners.
+func (dt *DateTimePicker) fireChanged() {
+	if f := dt.onChanged; f != nil {
+		f(dt.selected)
+	}
+	dt.changedListeners.Each(func(changed func(time.Time)) { changed(dt.selected) })
+}
+
+// makePickers makes the two pickers, if there are none yet. A DateTimePicker in an
+// app's own widget comes without them.
+func (dt *DateTimePicker) makePickers() {
+	if dt.datePicker != nil {
+		return
+	}
+	dt.datePicker = NewDatePicker(dt.selected, func(d time.Time) {
+		dt.selected = time.Date(d.Year(), d.Month(), d.Day(),
+			dt.selected.Hour(), dt.selected.Minute(), 0, 0, d.Location())
+		dt.fireChanged()
+	})
+	dt.datePicker.min, dt.datePicker.max = dt.min, dt.max
+	dt.timePicker = NewTimePicker(dt.selected.Hour(), dt.selected.Minute(), dt.use24Hour, func(hour, minute int) {
+		dt.selected = time.Date(dt.selected.Year(), dt.selected.Month(), dt.selected.Day(),
+			hour, minute, 0, 0, dt.selected.Location())
+		dt.fireChanged()
+	})
+	dt.timePicker.Hide() // the date is the first page
 }
 
 // MinSize returns the minimum size for the date+time picker.
@@ -141,16 +282,23 @@ func (dt *DateTimePicker) MinSize() geo.Size {
 	return dt.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (dt *DateTimePicker) HeightForWidth(width float32) float32 {
+	dt.ExtendBaseWidget(dt)
+	return dt.BaseWidget.HeightForWidth(width)
+}
+
 // CreateRenderer returns a new renderer for the date+time picker.
 func (dt *DateTimePicker) CreateRenderer() core.WidgetRenderer {
 	dt.ExtendBaseWidget(dt)
+	dt.makePickers()
 
 	tabs := NewSegmentedButton([]string{lang.L("Date"), lang.L("Time")}, func(idx int) {
 		if dt.Disabled() {
 			return
 		}
-		dt.datePicker.Visible()
-		dt.timePicker.Visible()
 		if idx == 0 {
 			dt.datePicker.Show()
 			dt.timePicker.Hide()
@@ -163,13 +311,13 @@ func (dt *DateTimePicker) CreateRenderer() core.WidgetRenderer {
 			dt.onShownResized()
 		}
 	})
-	tabs.Selected = 0
+	if !dt.datePicker.Visible() {
+		tabs.selected = 1 // the picker was drawn before, and is on this page
+	}
 	if dt.Disabled() {
 		tabs.Disable()
 	}
 	dt.tabs = tabs
-	dt.timePicker.Hide()
-	dt.datePicker.Min, dt.datePicker.Max = dt.Min, dt.Max
 
 	return &dateTimePickerRenderer{
 		picker:     dt,
@@ -221,29 +369,23 @@ func ShowDateTimePickerWithDirection(selected time.Time, use24h bool, changed fu
 
 	var popUp *PopUp
 	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
-	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
+	okBtn := &Button{text: lang.L("OK"), style: ButtonStyleFilled, onTapped: func() {
 		if changed != nil {
-			changed(picker.Selected)
+			changed(picker.selected)
 		}
 		if popUp != nil {
 			popUp.Hide()
 		}
 	}}
-	cancelBtn := &Button{Text: lang.L("Cancel"), Style: ButtonStyleText, OnTapped: func() {
+	cancelBtn := &Button{text: lang.L("Cancel"), style: ButtonStyleText, onTapped: func() {
 		if popUp != nil {
 			popUp.Hide()
 		}
 	}}
 
-	buttons := &bellui.Container{
-		Layout:  layout.NewHBoxLayout(),
-		Objects: []core.CanvasObject{layout.NewSpacer(), cancelBtn, okBtn},
-	}
+	buttons := bellui.NewContainer(layout.NewHBoxLayout(), layout.NewSpacer(), cancelBtn, okBtn)
 
-	content := &bellui.Container{
-		Layout:  layout.NewVBoxLayout(),
-		Objects: []core.CanvasObject{picker, buttons},
-	}
+	content := bellui.NewContainer(layout.NewVBoxLayout(), picker, buttons)
 
 	popUp = showPickerPopUp(content, dir, c)
 }
@@ -291,7 +433,6 @@ func (r *dateTimePickerRenderer) Layout(size geo.Size) {
 
 func (r *dateTimePickerRenderer) Refresh() {
 	r.tabs.Refresh()
-	r.datePicker.Min, r.datePicker.Max = r.picker.Min, r.picker.Max
 	r.datePicker.Refresh()
 	r.timePicker.Refresh()
 	canvas.Refresh(r.picker.super())

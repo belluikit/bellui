@@ -7,7 +7,7 @@ import (
 
 	"github.com/belluikit/webgpu/wgpu"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
 )
 
 // renderReady reports whether the ANativeWindow handle is available (it arrives

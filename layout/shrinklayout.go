@@ -1,8 +1,8 @@
 package layout
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Declare conformity with Layout interface.
@@ -26,6 +26,11 @@ func NewShrinkLayout() core.Layout {
 func (s *shrinkLayout) MinSize(_ []core.CanvasObject) geo.Size {
 	return geo.NewSize(0, 0)
 }
+
+// HeightForWidth returns 0: like MinSize, it asks for no space.
+//
+// Since: 2.0
+func (s *shrinkLayout) HeightForWidth([]core.CanvasObject, float32) float32 { return 0 }
 
 func (s *shrinkLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	for _, o := range objects {

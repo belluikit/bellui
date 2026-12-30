@@ -4,18 +4,20 @@ import (
 	"fmt"
 	"image/color"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TestRefreshInUnselectedTabDrawsNoFrame is #1061 (player#389): an object on
@@ -64,8 +66,7 @@ func TestRefreshInUnselectedTabDrawsNoFrame(t *testing.T) {
 }
 
 // TestRefreshUnderHiddenContainer is the same for an ancestor's Hide and
-// Show, and for an ancestor shown by its Hidden field and refreshed, which
-// asks for a frame without Show.
+// Show.
 func TestRefreshUnderHiddenContainer(t *testing.T) {
 	test.NewTempApp(t)
 	glow := canvas.NewRectangle(color.White)
@@ -87,14 +88,59 @@ func TestRefreshUnderHiddenContainer(t *testing.T) {
 	c.CheckDirtyAndClear()
 	c.Refresh(glow) // before any walk has placed it again
 	assert.True(t, c.IsDirty(), "a refresh under the container shown again must draw")
+}
 
-	inner.Hide()
-	c.Refresh(inner)
-	c.EnsureMinSize()
+// ownVisible is an app's widget that decides itself whether it shows, and says
+// so with a refresh only.
+type ownVisible struct {
+	widget.Label
+	away bool
+}
+
+func newOwnVisible() *ownVisible {
+	l := &ownVisible{}
+	l.ExtendBaseWidget(l)
+	l.SetText("shown")
+	l.Resize(geo.NewSize(80, 30))
+	return l
+}
+
+func (l *ownVisible) Visible() bool { return !l.away && l.Label.Visible() }
+
+// TestRefreshOfAWidgetThatDecidesItShows is the same for a widget with a Visible
+// of its own, which asks for a frame without Show.
+func TestRefreshOfAWidgetThatDecidesItShows(t *testing.T) {
+	test.NewTempApp(t)
+	l := newOwnVisible()
+	l.away = true
+	c := walkedCanvas(container.NewVBox(l, widget.NewLabel("other")))
+	c.SetPainter(&recordingPainter{})
 	c.CheckDirtyAndClear()
-	inner.Hidden = false
-	c.Refresh(inner)
-	assert.True(t, c.IsDirty(), "a container shown by its Hidden field and refreshed must draw")
+
+	l.away = false
+	c.Refresh(l)
+	assert.True(t, c.IsDirty())
+}
+
+// TestSetLayout_MakesRoom pins that another layout moves what is around the
+// container too, in one frame and with no Refresh.
+func TestSetLayout_MakesRoom(t *testing.T) {
+	test.NewTempApp(t)
+	block := func(h float32) *canvas.Rectangle {
+		r := canvas.NewRectangle(color.White)
+		r.SetMinSize(geo.NewSize(20, h))
+		return r
+	}
+	stack := container.NewStack(block(20), block(30))
+	below := block(10)
+	c := walkedCanvas(container.NewVBox(stack, below))
+	c.EnsureMinSize()
+	y := below.Position().Y
+
+	stack.SetLayout(layout.NewVBoxLayout())
+	c.EnsureMinSize()
+	assert.Equal(t, y+20+theme.Padding(), below.Position().Y)
+	assert.Equal(t, 50+theme.Padding(), stack.Size().Height)
 }
 
 // TestHiddenTabShownAgainIsNotStale is #1061's second half: what an object
@@ -119,7 +165,7 @@ func TestHiddenTabShownAgainIsNotStale(t *testing.T) {
 	c.CheckDirtyAndClear()
 	p.freed = nil
 
-	glow.FillColor = color.Black
+	glow.SetFillColor(color.Black)
 	c.Refresh(glow)
 	require.False(t, c.IsDirty())
 
@@ -158,45 +204,21 @@ func TestRefreshOfObjectSwappedBackDraws(t *testing.T) {
 	c := walkedCanvas(container.NewVBox(box))
 	c.SetPainter(&recordingPainter{})
 
-	box.Objects = []core.CanvasObject{b}
+	kids.Set(box, []core.CanvasObject{b})
 	c.Refresh(box)
 	c.EnsureMinSize()
 	_, ok := c.nodeMap.Load(a)
 	require.False(t, ok, "a left the tree")
 	c.CheckDirtyAndClear()
 
-	box.Objects = []core.CanvasObject{a}
+	kids.Set(box, []core.CanvasObject{a})
 	c.Refresh(a)
 	assert.True(t, c.IsDirty(), "the refresh of a, shown again, asked for no frame")
 }
 
-// TestOffscreenLetsGoOfWhatLeftForGood: content that left the tree hidden, as
-// a closed tab's does, is not held once nothing refreshes it.
-func TestOffscreenLetsGoOfWhatLeftForGood(t *testing.T) {
-	test.NewTempApp(t)
-	glow := canvas.NewRectangle(color.White)
-	tabs := container.NewAppTabs(
-		container.NewTabItem("Player", container.NewStack(glow)),
-		container.NewTabItem("Library", widget.NewLabel("songs")),
-	)
-	c := walkedCanvas(tabs)
-	tabs.SelectIndex(1)
-	c.Refresh(tabs)
-	c.EnsureMinSize()
-	_, ok := c.offscreen.Load(glow)
-	require.True(t, ok)
-
-	at, _ := c.offscreen.Load(glow)
-	at.seen.Store(time.Now().Add(-offscreenKeep - time.Second).UnixNano())
-	c.WalkTrees(nil, nil)
-	_, ok = c.offscreen.Load(glow)
-	assert.False(t, ok, "nothing found the glow for offscreenKeep, and it is still held")
-}
-
 // TestInSight is what bellui.IsOnScreen asks the drivers' canvases (#1061):
-// placed by the last walk, and nothing above it hidden since. A tab switch or
-// an ancestor's Hide answers false at once, before the next walk; showing
-// answers true from the walk that places the object again.
+// on the canvas, and nothing above it hidden. A tab switch, and an ancestor's
+// Hide or Show, count at once, before the next walk.
 func TestInSight(t *testing.T) {
 	test.NewTempApp(t)
 	glow := canvas.NewRectangle(color.White)
@@ -207,7 +229,7 @@ func TestInSight(t *testing.T) {
 	)
 	c := walkedCanvas(tabs)
 	assert.True(t, c.InSight(glow))
-	assert.False(t, c.InSight(canvas.NewRectangle(color.White)), "an object no walk placed")
+	assert.False(t, c.InSight(canvas.NewRectangle(color.White)), "an object on no canvas")
 
 	tabs.SelectIndex(1)
 	assert.False(t, c.InSight(glow), "out of sight on a tab not selected, before the next walk")
@@ -253,16 +275,16 @@ func TestInSightOnReturnBeforeWalk(t *testing.T) {
 	// tick is a consumer on its own clock: it applies its value only in sight.
 	tick := func(value color.Color) {
 		if c.InSight(glow) {
-			glow.FillColor = value
+			glow.SetFillColor(value)
 		}
 	}
 
 	hideTab()
 	tick(color.Black)
-	require.Equal(t, color.White, glow.FillColor, "applied out of sight")
+	require.Equal(t, color.White, glow.FillColor(), "applied out of sight")
 	tabs.SelectIndex(0)
 	tick(color.Black) // the tick before the frame that draws the tab
-	assert.Equal(t, color.Black, glow.FillColor, "the first frame back draws the value from when the tab was hidden")
+	assert.Equal(t, color.Black, glow.FillColor(), "the first frame back draws the value from when the tab was hidden")
 	c.Refresh(tabs)
 	c.EnsureMinSize()
 	assert.True(t, c.InSight(glow), "in sight after the walk")
@@ -283,15 +305,16 @@ func TestInSightOnReturnBeforeWalk(t *testing.T) {
 	c.EnsureMinSize()
 
 	hideTab()
-	inner.Objects = nil // moved away while hidden
+	kids.Set(inner, nil) // moved away while hidden
 	tabs.SelectIndex(0)
 	assert.False(t, c.InSight(glow), "taken out from under the tab while it was hidden")
-	inner.Objects = []core.CanvasObject{glow}
+	kids.Set(inner, []core.CanvasObject{glow})
 	c.Refresh(tabs)
 	c.EnsureMinSize()
 
 	hideTab()
-	tabs.Items[0].Content = widget.NewLabel("other")
+	tabs.Items()[0].Content = widget.NewLabel("other")
+	tabs.Refresh() // as any change to a widget's fields needs
 	content.Show() // shown, but no longer what the tab lists
 	assert.False(t, c.InSight(glow), "shown, but no longer listed by the tabs")
 }
@@ -312,10 +335,9 @@ func TestInSightShownBeforeWalk(t *testing.T) {
 	assert.True(t, c.InSight(glow), "shown, before the walk that places it")
 }
 
-// BenchmarkInSightOnReturn is what #1069 adds to each IsOnScreen question
-// between a tab's selection and the walk that places its content: a walk of
-// the content's subtree, to the object asked about. The object is last, so
-// the walk goes through the whole content.
+// BenchmarkInSightOnReturn is what an IsOnScreen question costs between a
+// tab's selection and the walk that places its content: the way up from the
+// object, however much else the tab holds.
 func BenchmarkInSightOnReturn(b *testing.B) {
 	for _, rows := range []int{10, 100, 1000} {
 		b.Run(fmt.Sprintf("rows=%d", rows), func(b *testing.B) {

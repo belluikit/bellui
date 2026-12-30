@@ -12,11 +12,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A RepaintBoundary draws what its content draws in place, to within one
@@ -28,9 +28,9 @@ import (
 func TestCapture_BoundaryMatchesDrawingInPlace(t *testing.T) {
 	card := func() core.CanvasObject {
 		bg := canvas.NewRectangle(color.NRGBA{R: 40, G: 40, B: 60, A: 255})
-		bg.CornerRadius = 12
-		bg.StrokeColor = color.NRGBA{R: 200, G: 200, B: 220, A: 255}
-		bg.StrokeWidth = 1
+		bg.SetCornerRadius(12)
+		bg.SetStrokeColor(color.NRGBA{R: 200, G: 200, B: 220, A: 255})
+		bg.SetStrokeWidth(1)
 		return container.NewStack(bg, widget.NewLabel("Same pixels"))
 	}
 	const side = 120

@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // boundaryOffsets of "abc مرحبا def": offset 4 is the LTR→RTL boundary (after the

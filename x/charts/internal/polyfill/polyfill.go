@@ -5,10 +5,10 @@ package polyfill
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // Fill is the part of the closed polygon pts inside clip, filled with
@@ -36,7 +36,7 @@ func Fill(pts []geo.Position, c color.Color, clip coord.Rect) *canvas.Path {
 		}
 		p.Close()
 	})
-	path.FillColor = c
+	path.SetFillColor(c)
 	path.Move(geo.NewPos(minX, minY))
 	path.Resize(geo.NewSize(maxX-minX, maxY-minY))
 	return path

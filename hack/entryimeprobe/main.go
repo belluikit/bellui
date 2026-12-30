@@ -19,11 +19,11 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -31,20 +31,20 @@ func main() {
 	w := a.NewWindow("Entry IME/TalkBack probe (#572)")
 
 	status := widget.NewLabel("text=\"\" caret=(0,0)")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 
 	e := widget.NewEntry()
 	e.SetPlaceHolder("Type here with TalkBack on")
 
 	report := func(where string) {
-		msg := fmt.Sprintf("BelluiEntry[%s] text=%q caret=row%d col%d", where, e.Text, e.CursorRow, e.CursorColumn)
+		msg := fmt.Sprintf("BelluiEntry[%s] text=%q caret=row%d col%d", where, e.Text(), e.CursorRow(), e.CursorColumn())
 		log.Print(msg)
 		bellui.Do(func() {
-			status.SetText(fmt.Sprintf("text=%q caret=(row%d,col%d)", e.Text, e.CursorRow, e.CursorColumn))
+			status.SetText(fmt.Sprintf("text=%q caret=(row%d,col%d)", e.Text(), e.CursorRow(), e.CursorColumn()))
 		})
 	}
-	e.OnChanged = func(string) { report("OnChanged") }
-	e.OnCursorChanged = func() { report("CursorChanged") }
+	e.SetOnChanged(func(string) { report("OnChanged") })
+	e.SetOnCursorChanged(func() { report("CursorChanged") })
 
 	w.SetContent(container.NewVBox(
 		widget.NewLabelWithStyle("Entry IME / TalkBack diagnostic (#572)", bellui.TextAlignCenter, bellui.TextStyle{Bold: true}),

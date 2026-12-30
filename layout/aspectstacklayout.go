@@ -1,8 +1,8 @@
 package layout
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Declare conformity with Layout interface
@@ -44,6 +44,51 @@ func (a aspectStackLayout) fit(size geo.Size) geo.Size {
 		w = h * a.ratio
 	}
 	return geo.NewSize(w, h)
+}
+
+// HeightForWidth returns the height of the smallest box of the ratio that fits
+// in width and holds every visible child. Text in it wraps to the width of the
+// box, so the box is found by trying: a wider one leaves the text less tall. If
+// none in width is large enough, it is the height of the widest.
+//
+// Since: 2.0
+func (a aspectStackLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	least := float32(0) // the narrowest box to consider
+	for _, child := range objects {
+		if child.Visible() {
+			least = max(least, child.MinSize().Width)
+		}
+	}
+	if least >= width {
+		return width / a.ratio
+	}
+	// The box as wide as the children are tall at their widest is the smallest
+	// they could do with, and all it takes when their height is the same at
+	// every width.
+	least = max(least, tallest(objects, width)*a.ratio)
+	if least >= width {
+		return width / a.ratio
+	}
+	if tallest(objects, least)*a.ratio <= least {
+		return least / a.ratio
+	}
+	fits := width
+	for fits-least > 0.5 {
+		if try := (least + fits) / 2; tallest(objects, try)*a.ratio <= try {
+			fits = try
+		} else {
+			least = try
+		}
+	}
+	return fits / a.ratio
+}
+
+// WidthForHeight is the width of a box of the ratio that is height high: see
+// [core.WidthForHeighter].
+//
+// Since: 2.0
+func (a aspectStackLayout) WidthForHeight(_ []core.CanvasObject, height float32) float32 {
+	return height * a.ratio
 }
 
 // MinSize is the largest visible child's MinSize, grown on one side to the

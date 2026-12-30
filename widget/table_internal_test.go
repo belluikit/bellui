@@ -5,14 +5,16 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -22,7 +24,7 @@ func TestTable_Empty(t *testing.T) {
 	table.Resize(geo.NewSize(120, 120))
 
 	table.CreateRenderer()
-	cellRenderer := test.TempWidgetRenderer(t, table.content.Content.(*tableCells))
+	cellRenderer := test.TempWidgetRenderer(t, table.content.Content().(*tableCells))
 	cellRenderer.Refresh() // let's not crash :)
 }
 
@@ -42,20 +44,21 @@ func TestTable_Cache(t *testing.T) {
 	c.SetPadded(false)
 	c.Resize(geo.NewSize(120, 148))
 
-	cellRenderer := test.TempWidgetRenderer(t, table.content.Content.(*tableCells))
+	cellRenderer := test.TempWidgetRenderer(t, table.content.Content().(*tableCells))
 	cellRenderer.Refresh()
 	cellLabel := func(i int) *Label {
 		return unwrapTableCell(cellRenderer.Objects()[i]).(*Label)
 	}
 	assert.Greater(t, len(cellRenderer.(*tableCellsRenderer).visible), 0)
-	assert.Equal(t, "Cell 0, 0", cellLabel(0).Text)
+	assert.Equal(t, "Cell 0, 0", cellLabel(0).text)
 	objRef := cellLabel(0)
 
 	test.Scroll(c, geo.NewPos(10, 10), -150, -150)
-	assert.Equal(t, float32(0), table.content.Offset.Y) // we didn't scroll as data shorter
-	assert.Equal(t, float32(150), table.content.Offset.X)
+	tree.CatchUpAll()
+	assert.Equal(t, float32(0), table.content.Offset().Y) // we didn't scroll as data shorter
+	assert.Equal(t, float32(150), table.content.Offset().X)
 	assert.Greater(t, len(cellRenderer.(*tableCellsRenderer).visible), 0)
-	assert.Equal(t, "Cell 0, 1", cellLabel(0).Text)
+	assert.Equal(t, "Cell 0, 1", cellLabel(0).text)
 	assert.NotEqual(t, objRef, cellLabel(0)) // we want to re-use visible cells without rewriting them
 }
 
@@ -75,13 +78,13 @@ func TestTable_ChangeTheme(t *testing.T) {
 	table.CreateRenderer()
 
 	table.Resize(geo.NewSize(50, 30))
-	content := test.TempWidgetRenderer(t, table.content.Content.(*tableCells)).(*tableCellsRenderer)
+	content := test.TempWidgetRenderer(t, table.content.Content().(*tableCells)).(*tableCellsRenderer)
 	w := test.NewWindow(table)
 	w.SetPadded(false)
 	defer w.Close()
 	w.Resize(geo.NewSize(180, 180))
 	test.AssertImageMatches(t, "table/theme_initial.png", w.Canvas().Capture())
-	assert.Equal(t, "Cell 0, 0", unwrapTableCell(content.Objects()[0]).(*Label).Text)
+	assert.Equal(t, "Cell 0, 0", unwrapTableCell(content.Objects()[0]).(*Label).text)
 	assert.Equal(t, NewLabel("placeholder").MinSize(), unwrapTableCell(content.Objects()[0]).(*Label).Size())
 
 	test.WithTestTheme(t, func() {
@@ -170,13 +173,13 @@ func TestTable_Headers(t *testing.T) {
 	)
 	table.Resize(geo.NewSize(120, 120))
 
-	cellRenderer := test.TempWidgetRenderer(t, table.content.Content.(*tableCells))
-	assert.Equal(t, "text", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[2]).(*Label).Text)
-	assert.Equal(t, "text", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[5]).(*Label).Text)
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "A"))
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "B"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "1"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "2"))
+	cellRenderer := test.TempWidgetRenderer(t, table.content.Content().(*tableCells))
+	assert.Equal(t, "text", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[2]).(*Label).text)
+	assert.Equal(t, "text", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[5]).(*Label).text)
+	assert.True(t, areaContainsLabel(table.top.Content().(*bellui.Container).Objects(), "A"))
+	assert.True(t, areaContainsLabel(table.top.Content().(*bellui.Container).Objects(), "B"))
+	assert.True(t, areaContainsLabel(table.left.Content().(*bellui.Container).Objects(), "1"))
+	assert.True(t, areaContainsLabel(table.left.Content().(*bellui.Container).Objects(), "2"))
 }
 
 func TestTable_JustHeaders(t *testing.T) {
@@ -210,38 +213,38 @@ func TestTable_Sticky(t *testing.T) {
 	)
 	table.Resize(geo.NewSize(120, 120))
 
-	cellRenderer := test.TempWidgetRenderer(t, table.content.Content.(*tableCells)).(*tableCellsRenderer)
+	cellRenderer := test.TempWidgetRenderer(t, table.content.Content().(*tableCells)).(*tableCellsRenderer)
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 0,0"))
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 1,0"))
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 2,1"))
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "A"))
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "B"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "1"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "2"))
+	assert.True(t, areaContainsLabel(table.top.Content().(*bellui.Container).Objects(), "A"))
+	assert.True(t, areaContainsLabel(table.top.Content().(*bellui.Container).Objects(), "B"))
+	assert.True(t, areaContainsLabel(table.left.Content().(*bellui.Container).Objects(), "1"))
+	assert.True(t, areaContainsLabel(table.left.Content().(*bellui.Container).Objects(), "2"))
 
 	table.ScrollTo(TableCellID{Row: 7, Col: 2})
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 6,1"))
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 6,2"))
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 9,3"))
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "C"))
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "D"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "7"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "8"))
+	assert.True(t, areaContainsLabel(table.top.Content().(*bellui.Container).Objects(), "C"))
+	assert.True(t, areaContainsLabel(table.top.Content().(*bellui.Container).Objects(), "D"))
+	assert.True(t, areaContainsLabel(table.left.Content().(*bellui.Container).Objects(), "7"))
+	assert.True(t, areaContainsLabel(table.left.Content().(*bellui.Container).Objects(), "8"))
 
-	table.StickyRowCount = 1
-	table.StickyColumnCount = 1
+	table.stickyRowCount = 1
+	table.stickyColumnCount = 1
 	table.Refresh()
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 7,2"))
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 7,4"))
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 9,3"))
 	// stuck cells
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "text 0,3"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "text 7,0"))
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "C"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "8"))
-	assert.True(t, areaContainsLabel(table.corner.Content.(*bellui.Container).Objects, "A"))
-	assert.True(t, areaContainsLabel(table.corner.Content.(*bellui.Container).Objects, "1"))
-	assert.True(t, areaContainsLabel(table.corner.Content.(*bellui.Container).Objects, "text 0,0"))
+	assert.True(t, areaContainsLabel(table.top.Content().(*bellui.Container).Objects(), "text 0,3"))
+	assert.True(t, areaContainsLabel(table.left.Content().(*bellui.Container).Objects(), "text 7,0"))
+	assert.True(t, areaContainsLabel(table.top.Content().(*bellui.Container).Objects(), "C"))
+	assert.True(t, areaContainsLabel(table.left.Content().(*bellui.Container).Objects(), "8"))
+	assert.True(t, areaContainsLabel(table.corner.Content().(*bellui.Container).Objects(), "A"))
+	assert.True(t, areaContainsLabel(table.corner.Content().(*bellui.Container).Objects(), "1"))
+	assert.True(t, areaContainsLabel(table.corner.Content().(*bellui.Container).Objects(), "text 0,0"))
 }
 
 func TestTable_MinSize(t *testing.T) {
@@ -305,16 +308,16 @@ func TestTable_MinSize(t *testing.T) {
 				},
 				func(TableCellID, core.CanvasObject) {},
 			)
-			table.ShowHeaderRow = tt.headRow
-			table.ShowHeaderColumn = tt.headCol
-			table.CreateHeader = func() core.CanvasObject {
+			table.showHeaderRow = tt.headRow
+			table.showHeaderColumn = tt.headCol
+			table.createHeader = func() core.CanvasObject {
 				r := canvas.NewRectangle(color.White)
 				r.SetMinSize(geo.NewSize(10, 10))
 				r.Resize(geo.NewSize(10, 10))
 				return r
 			}
-			table.StickyRowCount = tt.stickRows
-			table.StickyColumnCount = tt.stickCols
+			table.stickyRowCount = tt.stickRows
+			table.stickyColumnCount = tt.stickCols
 
 			assert.Equal(t, tt.expectedMinSize, table.MinSize())
 		})
@@ -349,7 +352,7 @@ func TestTable_Unselect(t *testing.T) {
 		},
 	)
 	unselectedRow, unselectedColumn := -1, -1
-	table.OnUnselected = func(id TableCellID) {
+	table.onUnselected = func(id TableCellID) {
 		unselectedRow = id.Row
 		unselectedColumn = id.Col
 	}
@@ -388,17 +391,17 @@ func TestTable_Refresh(t *testing.T) {
 	)
 	table.Resize(geo.NewSize(120, 300))
 
-	cellRenderer := test.TempWidgetRenderer(t, table.content.Content.(*tableCells))
-	assert.Equal(t, "placeholder", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[7]).(*Label).Text)
+	cellRenderer := test.TempWidgetRenderer(t, table.content.Content().(*tableCells))
+	assert.Equal(t, "placeholder", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[7]).(*Label).text)
 
 	displayText = "replaced"
 	table.Refresh()
-	assert.Equal(t, "replaced", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[7]).(*Label).Text)
+	assert.Equal(t, "replaced", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[7]).(*Label).text)
 
 	displayText = "only"
 	table.RefreshItem(TableCellID{2, 1})
-	assert.Equal(t, "only", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[5]).(*Label).Text)
-	assert.Equal(t, "replaced", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[6]).(*Label).Text)
+	assert.Equal(t, "only", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[5]).(*Label).text)
+	assert.Equal(t, "replaced", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[6]).(*Label).text)
 }
 
 func TestTable_ScrollTo(t *testing.T) {
@@ -493,7 +496,7 @@ func TestTable_ScrollTo(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			table.ScrollTo(tc.in)
 			assert.Equal(t, tc.want, table.offset)
-			assert.Equal(t, tc.want, table.content.Offset)
+			assert.Equal(t, tc.want, table.content.Offset())
 		})
 	}
 }
@@ -530,7 +533,7 @@ func TestTable_ScrollToBottom(t *testing.T) {
 	table.ScrollToBottom()
 
 	assert.Equal(t, want, table.offset)
-	assert.Equal(t, want, table.content.Offset)
+	assert.Equal(t, want, table.content.Offset())
 }
 
 func TestTable_ScrollToLeading(t *testing.T) {
@@ -556,7 +559,7 @@ func TestTable_ScrollToLeading(t *testing.T) {
 
 	want := geo.Position{X: 0, Y: prev.Y}
 	assert.Equal(t, want, table.offset)
-	assert.Equal(t, want, table.content.Offset)
+	assert.Equal(t, want, table.content.Offset())
 }
 
 func TestTable_ScrollToOffset(t *testing.T) {
@@ -584,7 +587,7 @@ func TestTable_ScrollToOffset(t *testing.T) {
 	want := geo.NewPos(48, 25)
 	table.ScrollToOffset(want)
 	assert.Equal(t, want, table.offset)
-	assert.Equal(t, want, table.content.Offset)
+	assert.Equal(t, want, table.content.Offset())
 }
 
 func TestTable_ScrollToTop(t *testing.T) {
@@ -616,7 +619,7 @@ func TestTable_ScrollToTop(t *testing.T) {
 
 	want := geo.Position{X: prev.X, Y: 0}
 	assert.Equal(t, want, table.offset)
-	assert.Equal(t, want, table.content.Offset)
+	assert.Equal(t, want, table.content.Offset())
 }
 
 func TestTable_ScrollToTrailing(t *testing.T) {
@@ -645,7 +648,7 @@ func TestTable_ScrollToTrailing(t *testing.T) {
 	table.ScrollToTrailing()
 
 	assert.Equal(t, want, table.offset)
-	assert.Equal(t, want, table.content.Offset)
+	assert.Equal(t, want, table.content.Offset())
 }
 
 func TestTable_Selection(t *testing.T) {
@@ -668,7 +671,7 @@ func TestTable_Selection(t *testing.T) {
 	w.Resize(geo.NewSize(180, 180))
 
 	selectedCol, selectedRow := 0, 0
-	table.OnSelected = func(id TableCellID) {
+	table.onSelected = func(id TableCellID) {
 		selectedCol = id.Col
 		selectedRow = id.Row
 	}
@@ -712,7 +715,7 @@ func TestTable_Selection_OnHeader(t *testing.T) {
 	w.Resize(geo.NewSize(180, 180))
 
 	selected := false
-	table.OnSelected = func(TableCellID) {
+	table.onSelected = func(TableCellID) {
 		selected = true
 	}
 	test.TapCanvas(w.Canvas(), geo.NewPos(35, 5))
@@ -741,7 +744,7 @@ func TestTable_Select(t *testing.T) {
 	w.Resize(geo.NewSize(180, 180))
 
 	selectedCol, selectedRow := 0, 0
-	table.OnSelected = func(id TableCellID) {
+	table.onSelected = func(id TableCellID) {
 		selectedCol = id.Col
 		selectedRow = id.Row
 	}
@@ -783,9 +786,9 @@ func TestTable_SetColumnWidth(t *testing.T) {
 		},
 		func(id TableCellID, obj core.CanvasObject) {
 			if id.Col == 0 {
-				obj.(*Label).Text = "p"
+				obj.(*Label).text = "p"
 			} else {
-				obj.(*Label).Text = "placeholder"
+				obj.(*Label).text = "placeholder"
 			}
 			obj.Refresh()
 		},
@@ -794,7 +797,7 @@ func TestTable_SetColumnWidth(t *testing.T) {
 	table.Resize(geo.NewSize(120, 120))
 	table.Select(TableCellID{1, 0})
 
-	cellRenderer := test.TempWidgetRenderer(t, table.content.Content.(*tableCells))
+	cellRenderer := test.TempWidgetRenderer(t, table.content.Content().(*tableCells))
 	cellRenderer.Refresh()
 	assert.Greater(t, len(cellRenderer.(*tableCellsRenderer).visible), 0)
 	assert.Equal(t, float32(32), cellRenderer.(*tableCellsRenderer).Objects()[0].Size().Width)
@@ -822,8 +825,8 @@ func TestTable_SetColumnWidth_Dragged(t *testing.T) {
 		func(id TableCellID, obj core.CanvasObject) {
 		},
 	)
-	table.ShowHeaderColumn = false
-	table.StickyColumnCount = 0
+	table.showHeaderColumn = false
+	table.stickyColumnCount = 0
 	table.Refresh()
 
 	c := test.NewCanvas()
@@ -865,9 +868,9 @@ func TestTable_SetRowHeight(t *testing.T) {
 		},
 		func(id TableCellID, obj core.CanvasObject) {
 			if id.Row == 0 {
-				obj.(*Label).Text = "p"
+				obj.(*Label).text = "p"
 			} else {
-				obj.(*Label).Text = "place\nholder"
+				obj.(*Label).text = "place\nholder"
 			}
 			obj.Refresh()
 		},
@@ -876,7 +879,7 @@ func TestTable_SetRowHeight(t *testing.T) {
 	table.Resize(geo.NewSize(120, 120))
 	table.Select(TableCellID{0, 1})
 
-	cellRenderer := test.TempWidgetRenderer(t, table.content.Content.(*tableCells))
+	cellRenderer := test.TempWidgetRenderer(t, table.content.Content().(*tableCells))
 	cellRenderer.Refresh()
 	assert.Greater(t, len(cellRenderer.(*tableCellsRenderer).visible), 0)
 	assert.Equal(t, float32(48), cellRenderer.(*tableCellsRenderer).Objects()[0].Size().Height)
@@ -904,8 +907,8 @@ func TestTable_SetRowHeight_Dragged(t *testing.T) {
 		func(id TableCellID, obj core.CanvasObject) {
 		},
 	)
-	table.ShowHeaderRow = false
-	table.StickyRowCount = 0
+	table.showHeaderRow = false
+	table.stickyRowCount = 0
 	table.Refresh()
 
 	c := test.NewCanvas()
@@ -946,7 +949,7 @@ func TestTable_ShowVisible(t *testing.T) {
 	)
 	table.Resize(geo.NewSize(120, 120))
 
-	cellRenderer := test.TempWidgetRenderer(t, table.content.Content.(*tableCells))
+	cellRenderer := test.TempWidgetRenderer(t, table.content.Content().(*tableCells))
 	cellRenderer.Refresh()
 	assert.Greater(t, len(cellRenderer.(*tableCellsRenderer).visible), 0)
 }
@@ -986,7 +989,7 @@ func areaContainsLabel(list []core.CanvasObject, text string) bool {
 		if !ok {
 			continue
 		}
-		if l.Text == text {
+		if l.text == text {
 			return true
 		}
 	}

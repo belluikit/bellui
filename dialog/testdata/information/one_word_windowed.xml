@@ -3,17 +3,17 @@
 	</content>
 	<overlay>
 		<widget size="300x200" type="*widget.PopUp">
-			<widget pos="93,5" size="113x189" type="*widget.Shadow">
-				<boxShadow blurRadius="36" color="shadow" cornerRadius="4" offsetY="12" size="113x189"/>
+			<widget pos="93,13" size="113x172" type="*widget.Shadow">
+				<boxShadow blurRadius="36" color="shadow" cornerRadius="4" offsetY="12" size="113x172"/>
 			</widget>
 			<rectangle fillColor="rgba(0,0,0,255)" size="300x200"/>
-			<rectangle fillColor="rgba(26,26,26,255)" pos="93,5" radius="16" size="113x189"/>
-			<widget pos="93,5" size="113x189" type="*container.InnerWindow">
-				<widget size="113x189" type="*widget.Shadow">
-					<boxShadow blurRadius="36" color="shadow" cornerRadius="4" offsetY="12" size="113x189"/>
+			<rectangle fillColor="rgba(26,26,26,255)" pos="93,13" radius="16" size="113x172"/>
+			<widget pos="93,13" size="113x172" type="*container.InnerWindow">
+				<widget size="113x172" type="*widget.Shadow">
+					<boxShadow blurRadius="36" color="shadow" cornerRadius="4" offsetY="12" size="113x172"/>
 				</widget>
-				<rectangle fillColor="overlayBackground" radius="16" size="113x189"/>
-				<rectangle fillColor="background" pos="4,20" radius="12" size="105x165"/>
+				<rectangle fillColor="overlayBackground" radius="16" size="113x172"/>
+				<rectangle fillColor="background" pos="4,20" radius="12" size="105x148"/>
 				<container pos="4,0" size="105x20">
 					<container pos="67,0" size="38x20">
 						<container pos="0,5" size="38x10">
@@ -57,18 +57,18 @@
 						</widget>
 					</container>
 				</container>
-				<container pos="4,20" size="105x165">
-					<container pos="4,4" size="97x157">
+				<container pos="4,20" size="105x148">
+					<container pos="4,4" size="97x140">
 						<image pos="8,-4" rsc="infoIcon" size="92x92" themed="foreground"/>
-						<widget size="97x157" type="*dialog.themedBackground">
-							<rectangle fillColor="rgba(40,40,40,230)" size="97x157"/>
+						<widget size="97x140" type="*dialog.themedBackground">
+							<rectangle fillColor="rgba(40,40,40,230)" size="97x140"/>
 						</widget>
-						<widget pos="16,48" size="65x48" type="*widget.Label">
-							<widget size="65x48" type="*widget.RichText">
+						<widget pos="16,48" size="65x32" type="*widget.Label">
+							<widget size="65x32" type="*widget.RichText">
 								<text alignment="center" pos="8,8" size="49x16">Content</text>
 							</widget>
 						</widget>
-						<container pos="31,101" size="34x40">
+						<container pos="31,84" size="34x40">
 							<widget size="34x40" type="*widget.Button">
 								<rectangle fillColor="rgba(64,53,80,255)" radius="20" size="34x40"/>
 								<widget pos="8,11" size="18x16" type="*widget.RichText">
@@ -83,7 +83,7 @@
 						</widget>
 					</container>
 				</container>
-				<widget pos="98,174" size="16x16" type="*container.draggableCorner">
+				<widget pos="98,157" size="16x16" type="*container.draggableCorner">
 					<image rsc="drag-corner-indicator.svg" size="16x16" themed="foreground"/>
 				</widget>
 			</widget>

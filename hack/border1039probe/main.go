@@ -18,12 +18,12 @@ import (
 	"image/color"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -40,7 +40,7 @@ func main() {
 	border := container.NewBorder(toolbar, status, nil, side, center)
 	editor := widget.NewLabelWithStyle("EDITOR AREA", bellui.TextAlignCenter, bellui.TextStyle{})
 	split := container.NewHSplit(border, widget.NewLabel("trailing pane"))
-	split.Offset = 0.8
+	split.SetOffset(0.8)
 
 	// Scenario 2: same-frame sibling min-size changes under a slack parent.
 	first := canvas.NewRectangle(color.NRGBA{G: 0xa0, A: 0xff})
@@ -65,8 +65,8 @@ func main() {
 		step := func(f func()) { time.Sleep(700 * time.Millisecond); bellui.Do(f) }
 
 		step(func() { check("first attach", side.Size().Width, 240) })
-		step(func() { split.Leading = editor; split.Refresh() })
-		step(func() { split.Leading = border; split.Refresh() })
+		step(func() { split.SetLeading(editor) })
+		step(func() { split.SetLeading(border) })
 		step(func() { check("re-attach", side.Size().Width, 240) })
 
 		// Same bellui.Do batch: early sibling grows + absorbed inner change.

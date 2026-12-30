@@ -5,16 +5,19 @@ import (
 	"image/color"
 	"math"
 	"math/cmplx"
+	"slices"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	col "github.com/belluikit/bellui/internal/color"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	col "github.com/belluikit/bellui/v2/internal/color"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const (
@@ -30,11 +33,11 @@ const (
 // Since: 1.0
 type ColorPickerDialog struct {
 	*dialog
-	Advanced bool
-	color    color.Color
-	callback func(c color.Color)
-	advanced *widget.Accordion
-	picker   *colorAdvancedPicker
+	advanced  bool
+	color     color.Color
+	callback  func(c color.Color)
+	accordion *widget.Accordion    // nil unless the content is that of the advanced mode
+	picker    *colorAdvancedPicker // likewise
 }
 
 // NewColorPicker creates a color dialog and returns the handle.
@@ -60,14 +63,52 @@ func ShowColorPicker(title, message string, callback func(c color.Color), parent
 
 // Refresh causes this dialog to be updated
 func (p *ColorPickerDialog) Refresh() {
-	p.updateUI()
+	if !p.showing() {
+		p.updateUI()
+		return
+	}
+	content, buttons := p.build()
+	p.dialog.content = content
+	kids.SetAt(p.body, 2, content)
+	p.setButtons(buttons)
+}
+
+// showing reports whether the dialog is open, over its parent or in a window of its own.
+func (p *ColorPickerDialog) showing() bool {
+	return p.hostWin != nil ||
+		p.win != nil && slices.Contains(p.parent.Canvas().Overlays().List(), core.CanvasObject(p.win))
+}
+
+// Advanced reports whether the dialog offers all colors: see
+// [ColorPickerDialog.SetAdvanced].
+//
+// Since: 2.0
+func (p *ColorPickerDialog) Advanced() bool {
+	own.Check()
+	return p.advanced
+}
+
+// SetAdvanced sets whether the dialog also has a section to choose any color in, below
+// the ones it proposes. The user then confirms the color with a button. An open dialog
+// changes at once.
+//
+// Since: 2.0
+func (p *ColorPickerDialog) SetAdvanced(advanced bool) {
+	own.Check()
+	if p.advanced == advanced {
+		return
+	}
+	p.advanced = advanced
+	if p.showing() {
+		p.Refresh()
+	}
 }
 
 // SetColor updates the color of the color picker.
 func (p *ColorPickerDialog) SetColor(c color.Color) {
-	if p.picker == nil && p.Advanced {
+	if p.picker == nil && p.advanced {
 		p.updateUI()
-	} else if !p.Advanced {
+	} else if !p.advanced {
 		bellui.LogError("Advanced mode needs to be enabled to use SetColor", nil)
 		return
 	}
@@ -76,7 +117,7 @@ func (p *ColorPickerDialog) SetColor(c color.Color) {
 
 // Show causes this dialog to be displayed
 func (p *ColorPickerDialog) Show() {
-	if p.win == nil || p.Advanced != (p.advanced != nil) {
+	if p.win == nil || p.advanced != (p.accordion != nil) {
 		p.updateUI()
 	}
 	p.dialog.Show()
@@ -84,7 +125,7 @@ func (p *ColorPickerDialog) Show() {
 
 func (p *ColorPickerDialog) createSimplePickers() (contents []core.CanvasObject) {
 	contents = append(contents, newColorBasicPicker(p.selectColor), newColorGreyscalePicker(p.selectColor))
-	if recent := newColorRecentPicker(p.selectColor); len(recent.(*bellui.Container).Objects) > 0 {
+	if recent := newColorRecentPicker(p.selectColor); len(kids.Of(recent.(*bellui.Container))) > 0 {
 		// Add divider and recents if there are any,
 		contents = append(contents, canvas.NewLine(theme.Color(theme.ColorNameShadow)), recent)
 	}
@@ -103,48 +144,46 @@ func (p *ColorPickerDialog) selectColor(c color.Color) {
 	p.updateUI()
 }
 
+// updateUI builds the dialog anew, closed.
 func (p *ColorPickerDialog) updateUI() {
 	if w := p.win; w != nil {
 		w.Hide()
 	}
-	p.dialog.dismiss = &widget.Button{
-		Text: lang.L("Cancel"), Icon: theme.CancelIcon(),
-		OnTapped: p.dialog.Hide,
+	content, buttons := p.build()
+	p.dialog.content = content
+	p.dialog.create(buttons)
+}
+
+func (p *ColorPickerDialog) build() (content, buttons core.CanvasObject) {
+	p.dialog.dismiss = widget.NewButtonWithIcon(lang.L("Cancel"), theme.CancelIcon(), p.dialog.Hide)
+	if !p.advanced {
+		p.accordion, p.picker = nil, nil
+		return container.NewVBox(p.createSimplePickers()...), newButtonRow(p.dialog.dismiss)
 	}
-	p.dialog.dismiss.ExtendBaseWidget(p.dialog.dismiss)
-	if p.Advanced {
-		p.picker = newColorAdvancedPicker(p.color, func(c color.Color) {
-			p.color = c
-		})
 
-		advancedItem := widget.NewAccordionItem(lang.L("Advanced"), p.picker)
-		if p.advanced != nil {
-			advancedItem.Open = p.advanced.Items[0].Open
-		}
-		p.advanced = widget.NewAccordion(advancedItem)
+	p.picker = newColorAdvancedPicker(p.color, func(c color.Color) {
+		p.color = c
+	})
+	advancedItem := widget.NewAccordionItem(lang.L("Advanced"), p.picker)
+	if p.accordion != nil {
+		advancedItem.Open = p.accordion.Items()[0].Open
+	}
+	p.accordion = widget.NewAccordion(advancedItem)
 
-		p.dialog.content = container.NewVBox(
-			container.NewCenter(
-				container.NewVBox(
-					p.createSimplePickers()...,
-				),
+	confirm := bellui.With(widget.NewButtonWithIcon(lang.L("Confirm"), theme.ConfirmIcon(), func() {
+		p.selectColor(p.color)
+	}), func(b *widget.Button) {
+		b.SetImportance(widget.HighImportance)
+	})
+	return container.NewVBox(
+		container.NewCenter(
+			container.NewVBox(
+				p.createSimplePickers()...,
 			),
-			widget.NewSeparator(),
-			p.advanced,
-		)
-
-		confirm := &widget.Button{
-			Text: lang.L("Confirm"), Icon: theme.ConfirmIcon(), Importance: widget.HighImportance,
-			OnTapped: func() {
-				p.selectColor(p.color)
-			},
-		}
-		confirm.ExtendBaseWidget(confirm)
-		p.dialog.create(newButtonRow(p.dialog.dismiss, confirm))
-	} else {
-		p.dialog.content = container.NewVBox(p.createSimplePickers()...)
-		p.dialog.create(newButtonRow(p.dialog.dismiss))
-	}
+		),
+		widget.NewSeparator(),
+		p.accordion,
+	), newButtonRow(p.dialog.dismiss, confirm)
 }
 
 func clamp(value, min, max int) int {

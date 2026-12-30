@@ -3,14 +3,14 @@ package chart
 import (
 	"testing"
 
-	fynecanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	fynecanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 func TestBuildCartesianScales(t *testing.T) {
@@ -347,7 +347,7 @@ func TestChart_PinchZoomsDataWindow(t *testing.T) {
 	})
 	c.Resize(fyne800x600())
 	var notified int
-	c.OnZoomChange = func(interact.DataWindow) { notified++ }
+	c.SetOnZoomChange(func(interact.DataWindow) { notified++ })
 
 	c.Pinched(&event.PinchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(400, 300)}, Scale: 2})
 	if w := c.ZoomWindow(); w.Span() < 0.49 || w.Span() > 0.51 {
@@ -369,7 +369,7 @@ func TestKeyboardEvents(t *testing.T) {
 
 	var receivedRune rune
 	var receivedKey event.KeyName
-	c.Events.On(interact.EventKeyPress, func(evt interface{}) {
+	c.events.On(interact.EventKeyPress, func(evt interface{}) {
 		e := evt.(interact.KeyPressEvent)
 		receivedRune = e.Rune
 		receivedKey = e.KeyName
@@ -567,7 +567,7 @@ func TestChart_MultiSeries3DIsOneScene(t *testing.T) {
 	sr := single.CreateRenderer().(*chartRenderer)
 	single.Resize(geo.NewSize(400, 300))
 	sr.Layout(geo.NewSize(400, 300))
-	perSeries := len(single.scene3D.Meshes)
+	perSeries := len(single.scene3D.Meshes())
 
 	c := New(Option{Series: []series.Series{line("A", 0), line("B", 1), line("C", 2)}})
 	r := c.CreateRenderer().(*chartRenderer)
@@ -583,7 +583,7 @@ func TestChart_MultiSeries3DIsOneScene(t *testing.T) {
 	if scenes != 1 {
 		t.Fatalf("expected one Scene3D for three 3D series, got %d", scenes)
 	}
-	if got := len(c.scene3D.Meshes); got != 3*perSeries {
+	if got := len(c.scene3D.Meshes()); got != 3*perSeries {
 		t.Errorf("the shared scene should hold all three series' meshes: got %d, want %d", got, 3*perSeries)
 	}
 }

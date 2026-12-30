@@ -3,12 +3,12 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/v2/canvas"
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestRichTextSingleLineRows pins #492's shortcut: a single line of plain text,
@@ -48,6 +48,6 @@ func TestRichTextSingleLineShowsTheTextAsTheRuneConversionDoes(t *testing.T) {
 		if !assert.Len(t, texts, 1, "text %q", text) {
 			continue
 		}
-		assert.Equal(t, string([]rune(text)), texts[0].(*canvas.Text).Text, "text %q", text)
+		assert.Equal(t, string([]rune(text)), texts[0].(*canvas.Text).Text(), "text %q", text)
 	}
 }

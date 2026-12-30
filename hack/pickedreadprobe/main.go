@@ -28,12 +28,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/dialog"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/dialog"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const (
@@ -48,7 +48,7 @@ var logLbl *widget.Label
 func logf(format string, args ...any) {
 	msg := fmt.Sprintf(format, args...)
 	log.Print("PROBE " + msg)
-	bellui.Do(func() { logLbl.SetText(logLbl.Text + msg + "\n") })
+	bellui.Do(func() { logLbl.SetText(logLbl.Text() + msg + "\n") })
 }
 
 // maxRSS is the process's peak resident size in MiB; on Darwin ru_maxrss is
@@ -201,7 +201,7 @@ func main() {
 	a := app.NewWithID("com.trendvidia.pickedreadprobe")
 	w := a.NewWindow("Picked read probe")
 	logLbl = widget.NewLabel("")
-	logLbl.Wrapping = bellui.TextWrapWord
+	logLbl.SetWrapping(bellui.TextWrapWord)
 	pick := widget.NewButton("Pick a file", func() {
 		dialog.ShowFileOpen(func(r bellui.URIReadCloser, err error) {
 			if err != nil || r == nil {

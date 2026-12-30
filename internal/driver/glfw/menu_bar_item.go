@@ -1,14 +1,14 @@
 package glfw
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
-	publicWidget "github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
+	publicWidget "github.com/belluikit/bellui/v2/widget"
 )
 
 var (
@@ -32,7 +32,7 @@ func (i *menuBarItem) Child() *publicWidget.Menu {
 	if i.child == nil {
 		child := publicWidget.NewMenu(i.Menu)
 		child.Hide()
-		child.OnDismiss = i.Parent.deactivate
+		child.SetOnDismiss(i.Parent.deactivate)
 		i.child = child
 	}
 	return i.child
@@ -41,7 +41,7 @@ func (i *menuBarItem) Child() *publicWidget.Menu {
 // CreateRenderer returns a new renderer for the menu bar item.
 func (i *menuBarItem) CreateRenderer() core.WidgetRenderer {
 	background := canvas.NewRectangle(theme.Color(theme.ColorNameHover))
-	background.CornerRadius = theme.SelectionRadiusSize()
+	background.SetCornerRadius(theme.SelectionRadiusSize())
 	background.Hide()
 	text := canvas.NewText(i.Menu.Label, theme.Color(theme.ColorNameForeground))
 	objects := []core.CanvasObject{background, text}
@@ -142,8 +142,8 @@ type menuBarItemRenderer struct {
 func (r *menuBarItemRenderer) Layout(size geo.Size) {
 	padding := r.padding()
 
-	r.text.TextSize = theme.TextSize()
-	r.text.Color = theme.Color(theme.ColorNameForeground)
+	r.text.SetTextSize(theme.TextSize())
+	r.text.SetColor(theme.Color(theme.ColorNameForeground))
 	r.text.Resize(r.text.MinSize())
 	r.text.Move(geo.NewPos(padding.Width/2, padding.Height/2))
 
@@ -155,12 +155,12 @@ func (r *menuBarItemRenderer) MinSize() geo.Size {
 }
 
 func (r *menuBarItemRenderer) Refresh() {
-	r.background.CornerRadius = theme.SelectionRadiusSize()
+	r.background.SetCornerRadius(theme.SelectionRadiusSize())
 	if r.i.active && r.i.Parent.active {
-		r.background.FillColor = theme.Color(theme.ColorNameFocus)
+		r.background.SetFillColor(theme.Color(theme.ColorNameFocus))
 		r.background.Show()
 	} else if r.i.hovered && !r.i.Parent.active {
-		r.background.FillColor = theme.Color(theme.ColorNameHover)
+		r.background.SetFillColor(theme.Color(theme.ColorNameHover))
 		r.background.Show()
 	} else {
 		r.background.Hide()

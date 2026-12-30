@@ -1,9 +1,10 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
 )
 
 // DisableCascade disables the widgets inside a disabled container, as HTML's
@@ -80,7 +81,7 @@ func eachDisableable(o core.CanvasObject, fn func(core.Disableable)) {
 	case core.Disableable:
 		fn(t)
 	case *bellui.Container:
-		for _, child := range t.Objects {
+		for _, child := range kids.Of(t) {
 			eachDisableable(child, fn)
 		}
 	case core.Widget:

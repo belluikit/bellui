@@ -8,12 +8,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A pop-up menu is not focused on mobile, so no soft keyboard comes up for it.
@@ -79,7 +79,7 @@ func Test_driver_HardwareKeysReachAnOpenMenu(t *testing.T) {
 		d.typeDownCanvas(c, '\r', key.CodeReturnEnter, 0)
 		assert.Equal(t, "One", picked)
 		assert.False(t, m.Visible())
-		assert.Empty(t, entry.Text)
+		assert.Empty(t, entry.Text())
 		assert.Equal(t, entry, c.Focused(), "the field has the focus back")
 	})
 	t.Run("a closed menu leaves the keys to the app", func(t *testing.T) {

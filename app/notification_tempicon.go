@@ -1,4 +1,4 @@
-//go:build (windows && !ci && !android && !ios && !wasm && !tinygo) || (!ci && !wasm && !android && !ios && !mobile && (linux || openbsd || freebsd || netbsd) && !tinygo && !noos && !tamago)
+//go:build (windows && !ci && !android && !ios && !wasm && !tinygo && !noos && !tamago) || (!ci && !wasm && !android && !ios && !mobile && (linux || openbsd || freebsd || netbsd) && !tinygo && !noos && !tamago)
 
 package app
 
@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // removeTempIcon deletes a temp icon file written by writeTempNotificationIcon,

@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestRichText_StyleHeightCache verifies the per-(size,style) ASCII line-height
@@ -25,9 +25,9 @@ func TestRichText_StyleHeightCache(t *testing.T) {
 		fmt.Fprintf(&b, "## Heading %d\n\nbody paragraph %d\n\n", i, i)
 	}
 	rich := NewRichTextFromMarkdown(b.String())
-	rich.Wrapping = bellui.TextWrapWord
-	rich.Scroll = bellui.ScrollVerticalOnly
-	rich.Virtualize = true
+	rich.wrapping = bellui.TextWrapWord
+	rich.scroll = bellui.ScrollVerticalOnly
+	rich.virtualize = true
 	rich.Resize(geo.NewSize(700, 800))
 	cache.Renderer(rich)
 	rich.updateRowBounds()

@@ -5,8 +5,8 @@ package widget
 import (
 	"golang.org/x/net/html"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 func parseHTMLImage(n *html.Node) []RichTextSegment {

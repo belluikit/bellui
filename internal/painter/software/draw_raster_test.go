@@ -5,10 +5,10 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/painter/software"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,7 +26,7 @@ func streamPixels(w, h int, c color.RGBA) []byte {
 // used to dereference nil; it must now draw the streamed frame.
 func TestPainter_paintStreamingRasterWithoutGenerator(t *testing.T) {
 	obj := canvas.NewRaster(nil)
-	obj.Streaming = true
+	obj.SetStreaming(true)
 
 	c := test.NewCanvas()
 	c.SetContent(obj)
@@ -48,7 +48,7 @@ func TestPainter_paintStreamingRasterWithoutGenerator(t *testing.T) {
 // frames must actually change what is drawn (the "frozen video" half of #34).
 func TestPainter_paintStreamingRasterFollowsFrames(t *testing.T) {
 	obj := canvas.NewRaster(nil)
-	obj.Streaming = true
+	obj.SetStreaming(true)
 
 	c := test.NewCanvas()
 	c.SetContent(obj)
@@ -81,8 +81,8 @@ func TestPainter_paintEmptyRaster(t *testing.T) {
 func TestPainter_paintRasterTranslucency(t *testing.T) {
 	render := func(translucency float64) color.RGBA {
 		obj := canvas.NewRaster(nil)
-		obj.Streaming = true
-		obj.Translucency = translucency
+		obj.SetStreaming(true)
+		obj.SetTranslucency(translucency)
 		obj.SetPixels(streamPixels(10, 10, color.RGBA{R: 255, A: 255}), 10, 10)
 
 		c := test.NewCanvas()

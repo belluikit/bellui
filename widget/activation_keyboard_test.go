@@ -5,11 +5,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // activationRecord is one core.OnActivation callback: the activated object and
@@ -53,7 +53,7 @@ func TestCheck_KeyboardActivationSignal(t *testing.T) {
 	if assert.Len(t, *recs, 1, "space rune fires one activation") {
 		assert.Equal(t, core.CanvasObject(c), (*recs)[0].obj, "reports the Check itself")
 		assert.True(t, (*recs)[0].viaKeyboard, "flagged keyboard")
-		assert.True(t, c.Checked, "and actually toggled")
+		assert.True(t, c.Checked(), "and actually toggled")
 	}
 
 	// A disabled Check neither toggles nor signals.
@@ -78,9 +78,9 @@ func TestSwitch_KeyboardActivation(t *testing.T) {
 		"only space activates")
 
 	s.TypedKey(&event.KeyEvent{Name: event.KeySpace})
-	assert.True(t, s.On, "space toggles the switch on")
+	assert.True(t, s.On(), "space toggles the switch on")
 	s.TypedKey(&event.KeyEvent{Name: event.KeySpace})
-	assert.False(t, s.On, "space toggles it back off")
+	assert.False(t, s.On(), "space toggles it back off")
 	assert.Equal(t, []bool{true, false}, changed, "OnChanged fired per toggle")
 
 	// Focus is tracked (drives the focus indicator) without panicking.

@@ -6,10 +6,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // A segment whose first row is narrowed with nothing before it, as a
@@ -48,7 +48,7 @@ func TestRichText_ShapeBlockBlockquoteFirstRowNeverEmpty(t *testing.T) {
 	for _, wrap := range []bellui.TextWrap{bellui.TextWrapWord, bellui.TextWrapBreak} {
 		for _, text := range []string{"Supercalifragilisticexpialidocious is a word", "W"} {
 			rt := NewRichText()
-			rt.Wrapping = wrap
+			rt.wrapping = wrap
 			segs := []RichTextSegment{&TextSegment{Style: RichTextStyleBlockquote, Text: text}}
 			innerPad := rt.Theme().Size(theme.SizeNameInnerPadding)
 			for width := float32(2); width <= 400; width++ {
@@ -68,7 +68,7 @@ func TestRichText_BlockquoteFirstRowNeverEmpty(t *testing.T) {
 	for _, wrap := range []bellui.TextWrap{bellui.TextWrapWord, bellui.TextWrapBreak} {
 		for _, text := range []string{"Supercalifragilisticexpialidocious is a word", "W"} {
 			rt := NewRichText(&TextSegment{Style: RichTextStyleBlockquote, Text: text})
-			rt.Wrapping = wrap
+			rt.wrapping = wrap
 			w := test.NewWindow(rt)
 			for width := float32(10); width <= 400; width++ {
 				w.Resize(geo.NewSize(width+40, 400))

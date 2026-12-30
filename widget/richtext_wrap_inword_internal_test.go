@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Split at any rune, inside a word or not, two inline segments lay out the
@@ -28,7 +28,7 @@ func TestRichText_WrapSplitInsideWordMatchesOneSegment(t *testing.T) {
 			return &TextSegment{Text: s, Style: RichTextStyle{Inline: true, ColorName: c, SizeName: theme.SizeNameHeadingText}}
 		}
 		whole := NewRichText(seg(text, theme.ColorNameForeground))
-		whole.Wrapping = bellui.TextWrapWord
+		whole.wrapping = bellui.TextWrapWord
 		w := test.NewWindow(whole)
 		runes := []rune(text)
 		bad, total := 0, 0
@@ -38,7 +38,7 @@ func TestRichText_WrapSplitInsideWordMatchesOneSegment(t *testing.T) {
 			want := trimRows(richRowStrings(whole))
 			for cut := 1; cut < len(runes); cut++ {
 				split := NewRichText(seg(string(runes[:cut]), theme.ColorNameWarning), seg(string(runes[cut:]), theme.ColorNameForeground))
-				split.Wrapping = bellui.TextWrapWord
+				split.wrapping = bellui.TextWrapWord
 				split.Resize(geo.NewSize(width, 500))
 				got := trimRows(richRowStrings(split))
 				total++
@@ -66,7 +66,7 @@ func TestRichText_WrapThreeWaySplitMatchesOneSegment(t *testing.T) {
 		return &TextSegment{Text: s, Style: RichTextStyle{Inline: true, ColorName: c}}
 	}
 	whole := NewRichText(seg(text, theme.ColorNameForeground))
-	whole.Wrapping = bellui.TextWrapWord
+	whole.wrapping = bellui.TextWrapWord
 	w := test.NewWindow(whole)
 	defer w.Close()
 	runes := []rune(text)
@@ -82,7 +82,7 @@ func TestRichText_WrapThreeWaySplitMatchesOneSegment(t *testing.T) {
 					seg(string(runes[a:b]), theme.ColorNamePrimary),
 					seg(string(runes[b:]), theme.ColorNameForeground),
 				)
-				split.Wrapping = bellui.TextWrapWord
+				split.wrapping = bellui.TextWrapWord
 				split.Resize(geo.NewSize(width, 500))
 				got := trimRows(richRowStrings(split))
 				total++
@@ -133,11 +133,11 @@ func TestRichTextIncremental_SplitWordEdit(t *testing.T) {
 	for name, edit := range map[string]func(rt *RichText){
 		// "st" + "ar…" becomes a word too long for what is left of the row.
 		"second half grows": func(rt *RichText) {
-			rt.Segments[7].(*TextSegment).Text = "arararararar how I wonder\n"
+			rt.segments[7].(*TextSegment).Text = "arararararar how I wonder\n"
 		},
 		// The first half changes: its own last row reads the unchanged next run.
 		"first half grows": func(rt *RichText) {
-			rt.Segments[6].(*TextSegment).Text = "Twinkle 3 twinkle little ststststst"
+			rt.segments[6].(*TextSegment).Text = "Twinkle 3 twinkle little ststststst"
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -171,8 +171,8 @@ func TestRichText_BlockLazy_SplitWordMatchesOneSegment(t *testing.T) {
 			)
 		}
 		rt := NewRichText(segs...)
-		rt.Wrapping = bellui.TextWrapWord
-		rt.virtualize = true
+		rt.wrapping = bellui.TextWrapWord
+		rt.windowed = true
 		return rt
 	}
 	for _, width := range []float32{150, 170, 190, 230} {

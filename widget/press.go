@@ -1,12 +1,12 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // pressTarget gives a widget the MD3 pressed state (#1091). Embedded under
@@ -83,7 +83,7 @@ func navIndicatorPressShape(th bellui.Theme, indicator *canvas.Rectangle, select
 	return widget.PressShape{
 		Pos:          indicator.Position(),
 		Size:         indicator.Size(),
-		CornerRadius: indicator.CornerRadius,
+		CornerRadius: indicator.CornerRadius(),
 		Content:      th.Color(content, bellui.CurrentApp().Settings().ThemeVariant()),
 	}
 }

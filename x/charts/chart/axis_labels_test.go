@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // xLabels are the category labels drawn, left to right, and the gap between
@@ -25,10 +25,10 @@ func xLabels(r *chartRenderer) (labels []string, closest float32) {
 	}
 	var spans []span
 	for _, o := range r.objects {
-		if txt, ok := o.(*canvas.Text); ok && strings.HasPrefix(txt.Text, "cat ") {
+		if txt, ok := o.(*canvas.Text); ok && strings.HasPrefix(txt.Text(), "cat ") {
 			mid := txt.Position().X + txt.Size().Width/2
-			w := bellui.MeasureText(txt.Text, txt.TextSize, txt.TextStyle).Width
-			spans = append(spans, span{txt.Text, mid - w/2, mid + w/2})
+			w := bellui.MeasureText(txt.Text(), txt.TextSize(), txt.TextStyle()).Width
+			spans = append(spans, span{txt.Text(), mid - w/2, mid + w/2})
 		}
 	}
 	sort.Slice(spans, func(i, j int) bool { return spans[i].lo < spans[j].lo })

@@ -5,12 +5,12 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // A map's tooltip, its clicks and its drill-down have the data: a choropleth's
@@ -55,7 +55,7 @@ func TestMapHits_HaveTheData(t *testing.T) {
 				c.HoverOut() // a tap with the tooltip up pins it
 
 				var clicked, drilled []interact.HitResult
-				c.OnClick = func(h interact.HitResult) { clicked = append(clicked, h) }
+				c.SetOnClick(func(h interact.HitResult) { clicked = append(clicked, h) })
 				c.option.Drilldown = &DrilldownConfig{DataProvider: func(h interact.HitResult, _ []string) *Option {
 					drilled = append(drilled, h)
 					return &Option{}
@@ -80,7 +80,7 @@ func tooltipTexts(c *Chart) []string {
 	var texts []string
 	for _, o := range r.objects[len(r.cachedBaseObjs):] {
 		if x, ok := o.(*canvas.Text); ok {
-			texts = append(texts, x.Text)
+			texts = append(texts, x.Text())
 		}
 	}
 	return texts

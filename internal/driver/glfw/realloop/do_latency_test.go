@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // TestDoAndWaitDoesNotSleepThroughWork pins #981 (found as player#287): Do put work on the

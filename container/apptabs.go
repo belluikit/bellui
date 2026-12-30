@@ -1,14 +1,20 @@
 package container
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	intWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"slices"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Declare conformity with Widget interface.
@@ -18,9 +24,9 @@ var (
 )
 
 // AccessibleRole returns [core.RoleTabList], or [core.RoleNone] while
-// HideTabBar is set: with no tabs shown, the widget is only its page.
+// the tab bar is hidden: with no tabs shown, the widget is only its page.
 func (t *AppTabs) AccessibleRole() core.AccessibleRole {
-	if t.HideTabBar {
+	if t.hideTabBar {
 		return core.RoleNone
 	}
 	return core.RoleTabList
@@ -42,26 +48,13 @@ func (t *AppTabs) AccessibleLabel() string { return "" }
 type AppTabs struct {
 	widget.DisableableWidget
 
-	Items []*TabItem
+	items []*TabItem
 
-	OnSelected   func(*TabItem) `json:"-"`
-	OnUnselected func(*TabItem) `json:"-"`
+	onSelected, onUnselected               func(*TabItem)
+	selectedListeners, unselectedListeners listen.List[func(*TabItem)]
 
-	// DragToSelect lets the user drag along the tab titles to move the
-	// selection indicator. The indicator follows the pointer, and on release
-	// the nearest enabled tab is selected. Tapping a title still selects it.
-	// Call Refresh after changing it.
-	//
-	// Since: 1.3
-	DragToSelect bool
-
-	// HideTabBar hides the tab bar, its divider and the selection
-	// indicator, so the selected item's content fills the whole widget.
-	// The items and the selection stay as they are; turning it off puts
-	// the bar back. Call Refresh after changing it.
-	//
-	// Since: 1.3
-	HideTabBar bool
+	dragToSelect bool // see SetDragToSelect
+	hideTabBar   bool // see SetHideTabBar
 
 	current         int
 	location        TabLocation
@@ -75,9 +68,115 @@ type AppTabs struct {
 //
 // Since: 1.0
 func NewAppTabs(items ...*TabItem) *AppTabs {
-	tabs := &AppTabs{Items: items}
+	tabs := &AppTabs{items: slices.Clone(items)}
 	tabs.BaseWidget.ExtendBaseWidget(tabs)
 	return tabs
+}
+
+// Items returns the tabs, in order. The list is a copy, the items are not: after
+// a change of one's Text, Icon or Content call Refresh.
+//
+// Since: 2.0
+func (t *AppTabs) Items() []*TabItem {
+	own.Check()
+	return slices.Clone(t.items)
+}
+
+// OnSelected returns the handler [AppTabs.SetOnSelected] set, or nil.
+//
+// Since: 2.0
+func (t *AppTabs) OnSelected() func(*TabItem) {
+	own.Check()
+	return t.onSelected
+}
+
+// SetOnSelected sets the handler of a tab being selected.
+//
+// Since: 2.0
+func (t *AppTabs) SetOnSelected(f func(*TabItem)) {
+	own.Check()
+	t.onSelected = f
+}
+
+// AddSelectedListener adds a listener for a tab being selected. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (t *AppTabs) AddSelectedListener(f func(*TabItem)) (remove func()) {
+	own.Check()
+	return t.selectedListeners.Add(f)
+}
+
+// OnUnselected returns the handler [AppTabs.SetOnUnselected] set, or nil.
+//
+// Since: 2.0
+func (t *AppTabs) OnUnselected() func(*TabItem) {
+	own.Check()
+	return t.onUnselected
+}
+
+// SetOnUnselected sets the handler of the selected tab being left. It runs
+// before the one [AppTabs.SetOnSelected] sets.
+//
+// Since: 2.0
+func (t *AppTabs) SetOnUnselected(f func(*TabItem)) {
+	own.Check()
+	t.onUnselected = f
+}
+
+// AddUnselectedListener adds a listener for the selected tab being left. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (t *AppTabs) AddUnselectedListener(f func(*TabItem)) (remove func()) {
+	own.Check()
+	return t.unselectedListeners.Add(f)
+}
+
+// DragToSelect reports whether a drag along the tab titles selects a tab: see
+// [AppTabs.SetDragToSelect].
+//
+// Since: 2.0
+func (t *AppTabs) DragToSelect() bool {
+	own.Check()
+	return t.dragToSelect
+}
+
+// SetDragToSelect lets the user drag along the tab titles to move the
+// selection indicator. The indicator follows the pointer, and on release
+// the nearest enabled tab is selected. Tapping a title still selects it.
+//
+// Since: 2.0
+func (t *AppTabs) SetDragToSelect(drag bool) {
+	own.Check()
+	if t.dragToSelect == drag {
+		return
+	}
+	t.dragToSelect = drag
+	intWidget.StateChanged(t, tree.Paint)
+}
+
+// HideTabBar reports whether the tab bar is hidden: see [AppTabs.SetHideTabBar].
+//
+// Since: 2.0
+func (t *AppTabs) HideTabBar() bool {
+	own.Check()
+	return t.hideTabBar
+}
+
+// SetHideTabBar hides the tab bar, its divider and the selection
+// indicator, so the selected item's content fills the whole widget.
+// The items and the selection stay as they are; turning it off puts
+// the bar back.
+//
+// Since: 2.0
+func (t *AppTabs) SetHideTabBar(hide bool) {
+	own.Check()
+	if t.hideTabBar == hide {
+		return
+	}
+	t.hideTabBar = hide
+	intWidget.StateChanged(t, tree.Layout)
 }
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
@@ -96,6 +195,8 @@ func (t *AppTabs) CreateRenderer() core.WidgetRenderer {
 	}
 	r.action = r.buildOverflowTabsButton()
 	r.dragSurface = newTabDragSurface(r)
+	tree.Keep(r.action, t) // neither is always listed
+	tree.Keep(r.dragSurface, t)
 	r.tabs = t
 
 	// Initially setup the tab bar to only show one tab, all others will be in overflow.
@@ -109,7 +210,7 @@ func (t *AppTabs) CreateRenderer() core.WidgetRenderer {
 
 // Append adds a new TabItem to the end of the tab bar.
 func (t *AppTabs) Append(item *TabItem) {
-	t.SetItems(append(t.Items, item))
+	t.SetItems(append(t.Items(), item))
 }
 
 // Disable disables the tabs: no tab can be selected, dragged to or picked
@@ -179,6 +280,14 @@ func (t *AppTabs) MinSize() geo.Size {
 	return t.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (t *AppTabs) HeightForWidth(width float32) float32 {
+	t.BaseWidget.ExtendBaseWidget(t)
+	return t.BaseWidget.HeightForWidth(width)
+}
+
 // Remove tab by value.
 // Removing the selected tab selects the tab after it, or the one before when
 // it was last, and reports both through OnUnselected and OnSelected.
@@ -217,17 +326,26 @@ func (t *AppTabs) SelectedIndex() int {
 	return t.selected()
 }
 
-// SetItems sets the containers items and refreshes.
+// SetItems replaces the tabs. The list the tabs have already does nothing.
 func (t *AppTabs) SetItems(items []*TabItem) {
-	setItems(t, items)
-	t.Refresh()
+	own.Check()
+	if slices.Equal(t.items, items) {
+		return
+	}
+	setItems(t, slices.Clone(items))
+	intWidget.StateChanged(t, tree.Layout)
 	t.syncDisabled()
 }
 
 // SetTabLocation sets the location of the tab bar
 func (t *AppTabs) SetTabLocation(l TabLocation) {
-	t.location = tabsAdjustedLocation(l, t)
-	t.Refresh()
+	own.Check()
+	l = tabsAdjustedLocation(l, t)
+	if t.location == l {
+		return
+	}
+	t.location = l
+	intWidget.StateChanged(t, tree.Layout)
 }
 
 // Show this widget, if it was previously hidden
@@ -242,31 +360,35 @@ func (t *AppTabs) syncDisabled() {
 	t.cascade.Sync(t.Disabled(), tabsContent(t)...)
 }
 
-func (t *AppTabs) onUnselected() func(*TabItem) {
-	return t.OnUnselected
-}
-
-func (t *AppTabs) onSelected() func(*TabItem) {
-	return func(tab *TabItem) {
-		if f := t.OnSelected; f != nil {
-			f(tab)
-		}
+// fireSelected tells the handler and then the listeners that item was selected.
+func (t *AppTabs) fireSelected(item *TabItem) {
+	if f := t.onSelected; f != nil {
+		f(item)
 	}
+	t.selectedListeners.Each(func(f func(*TabItem)) { f(item) })
 }
 
-func (t *AppTabs) items() []*TabItem {
-	return t.Items
+// fireUnselected tells the handler and then the listeners that item is not selected any more.
+func (t *AppTabs) fireUnselected(item *TabItem) {
+	if f := t.onUnselected; f != nil {
+		f(item)
+	}
+	t.unselectedListeners.Each(func(f func(*TabItem)) { f(item) })
+}
+
+func (t *AppTabs) tabItems() []*TabItem {
+	return t.items
 }
 
 func (t *AppTabs) selected() int {
-	if len(t.Items) == 0 {
+	if len(t.items) == 0 {
 		return -1
 	}
 	return t.current
 }
 
 func (t *AppTabs) setItems(items []*TabItem) {
-	t.Items = items
+	t.items = items
 }
 
 func (t *AppTabs) setSelected(selected int) {
@@ -295,10 +417,12 @@ type appTabsRenderer struct {
 	dragSurface *tabDragSurface
 	drag        tabDrag
 
-	// buttons holds the tab buttons shown in the bar. It is kept across
-	// updates, and the bar is refreshed only when barState changes, so a
-	// Layout or Refresh with the same tabs adds nothing to the render tree
-	// (#1059).
+	// buttons lists every tab's button, those in the overflow menu hidden:
+	// they are still in the window, and the object tree has to know (#2154).
+	// The first barState.shown are the ones in the bar. The container is kept
+	// across updates, and the bar is refreshed only when barState or the tabs
+	// change, so a Layout or Refresh with the same tabs adds nothing to the
+	// render tree (#1059).
 	buttons  *bellui.Container
 	barState tabBarState
 	// buttonsChanged records that a button's text, icon or state changed
@@ -315,7 +439,7 @@ type tabBarState struct {
 }
 
 func (r *appTabsRenderer) Layout(size geo.Size) {
-	if r.appTabs.HideTabBar {
+	if r.appTabs.hideTabBar {
 		r.layoutBarless(size)
 		return
 	}
@@ -335,9 +459,9 @@ func (r *appTabsRenderer) Layout(size geo.Size) {
 }
 
 func (r *appTabsRenderer) MinSize() geo.Size {
-	if r.appTabs.HideTabBar {
+	if r.appTabs.hideTabBar {
 		min := geo.NewSize(0, 0)
-		for _, ti := range r.appTabs.Items {
+		for _, ti := range r.appTabs.items {
 			min = min.Max(ti.Content.MinSize())
 		}
 		return min
@@ -345,11 +469,30 @@ func (r *appTabsRenderer) MinSize() geo.Size {
 	return r.minSize(r.appTabs)
 }
 
-// layoutBarless lays out the tabs while HideTabBar is set: the selected
-// content fills the widget and the others are hidden, as in layout.
+func (r *appTabsRenderer) HeightForWidth(width float32) float32 {
+	if r.appTabs.hideTabBar {
+		return pagesHeight(r.appTabs, width)
+	}
+	count := len(r.appTabs.items)
+	if count == 0 {
+		return r.MinSize().Height
+	}
+	// Not the bar as it is: the overflow button, which it has until the first
+	// layout and whenever a tab does not fit, makes it taller.
+	barMin := r.barMinSizes()
+	bar := barMin(count)
+	if r.verticalBar() {
+		// The pages decide the height, and tabs beyond it overflow.
+		bar.Height = geo.Min(bar.Height, barMin(1).Height)
+	} else {
+		bar = barMin(r.fittingTabs(geo.NewSize(width, 0)))
+	}
+	return r.heightForWidth(r.appTabs, width, bar)
+}
+
 func (r *appTabsRenderer) layoutBarless(size geo.Size) {
 	selected := r.appTabs.selected()
-	for i, ti := range r.appTabs.Items {
+	for i, ti := range r.appTabs.items {
 		if i == selected {
 			ti.Content.Move(geo.NewPos(0, 0))
 			ti.Content.Resize(size)
@@ -364,16 +507,13 @@ func (r *appTabsRenderer) layoutBarless(size geo.Size) {
 }
 
 func (r *appTabsRenderer) Objects() []core.CanvasObject {
-	if r.appTabs.HideTabBar {
-		// Only the selected content: the bar, divider and indicator are
-		// neither drawn nor tappable.
-		if i, is := r.appTabs.selected(), r.appTabs.Items; i >= 0 && i < len(is) {
-			return []core.CanvasObject{is[i].Content}
-		}
-		return nil
+	if r.appTabs.hideTabBar {
+		// Only the content: the bar, divider and indicator are neither drawn
+		// nor tappable.
+		return tabPages(r.appTabs)
 	}
 	objects := r.objects(r.appTabs)
-	if r.appTabs.DragToSelect {
+	if r.appTabs.dragToSelect {
 		// First, so it is under the tab buttons: a tap passes it to the button.
 		objects = append([]core.CanvasObject{r.dragSurface}, objects...)
 	}
@@ -402,16 +542,16 @@ func (r *appTabsRenderer) syncDisabled() {
 }
 
 func (r *appTabsRenderer) buildOverflowTabsButton() (overflow *widget.Button) {
-	overflow = &widget.Button{Icon: moreIcon(r.appTabs), Importance: widget.LowImportance, OnTapped: func() {
+	overflow = bellui.With(widget.NewButtonWithIcon("", moreIcon(r.appTabs), func() {
 		// Show pop up containing all tabs which did not fit in the tab bar
 
-		itemLen, objLen := len(r.appTabs.Items), len(r.bar.Objects[0].(*bellui.Container).Objects)
-		items := make([]*bellui.MenuItem, 0, itemLen-objLen)
-		for i := objLen; i < itemLen; i++ {
+		itemLen, shown := len(r.appTabs.items), r.barState.shown
+		items := make([]*bellui.MenuItem, 0, itemLen-shown)
+		for i := shown; i < itemLen; i++ {
 			index := i // capture
 			// FIXME MenuItem doesn't support icons (pre-rebrand tracker #1752)
 			// FIXME MenuItem can't show if it is the currently selected tab (pre-rebrand tracker #1753)
-			ti := r.appTabs.Items[i]
+			ti := r.appTabs.items[i]
 			mi := bellui.NewMenuItem(ti.Text, func() {
 				r.appTabs.SelectIndex(index)
 				if r.appTabs.popUpMenu != nil {
@@ -426,12 +566,13 @@ func (r *appTabsRenderer) buildOverflowTabsButton() (overflow *widget.Button) {
 		}
 
 		r.appTabs.popUpMenu = buildPopUpMenu(r.appTabs, overflow, items)
-	}}
+	}), func(b *widget.Button) {
+		b.SetImportance(widget.LowImportance)
+	})
 
 	// Extend before the renderer Hide()/Show()/Refresh()/SetIcon()s it during setup —
 	// otherwise those calls hit BaseWidget.super() with a nil impl and log a spurious
 	// "ExtendBaseWidget not called" warning (pre-rebrand tracker #388). Mirrors the tab/close buttons.
-	overflow.ExtendBaseWidget(overflow)
 	return overflow
 }
 
@@ -471,9 +612,9 @@ func (r *appTabsRenderer) updateTabButtons(mobile bool) {
 		iconPos = buttonIconTop
 	}
 
-	for i, item := range r.appTabs.Items {
+	for i, item := range r.appTabs.items {
 		changed := false
-		if item.button == nil {
+		if !item.button.belongsTo(r.tabs) {
 			item.button = &tabButton{
 				onTapped: func() { r.appTabs.Select(item) },
 				tabs:     r.tabs,
@@ -505,8 +646,9 @@ func (r *appTabsRenderer) updateTabButtons(mobile bool) {
 	}
 }
 
-// minSizeStandIn measures as min in a layout. Unlike a rectangle's SetMinSize,
-// setting min does not count as a layout change.
+// minSizeStandIn measures as min in a layout, whether or not the object it
+// stands in for is hidden: a layout skips hidden ones. Unlike a rectangle's
+// SetMinSize, setting min does not count as a layout change.
 type minSizeStandIn struct {
 	core.CanvasObject
 	min geo.Size
@@ -514,47 +656,61 @@ type minSizeStandIn struct {
 
 func (s *minSizeStandIn) MinSize() geo.Size { return s.min }
 
+func (s *minSizeStandIn) HeightForWidth(float32) float32 {
+	return s.MinSize().Height
+}
+func (s *minSizeStandIn) Visible() bool { return true }
+
 // fittingTabs returns how many tab buttons fit in the bar at size, the others
 // going to the overflow menu, and at least one when there are tabs. It
 // measures with the bar's own layouts and stand-ins, leaving the bar and the
 // overflow button as they are: showing or hiding a widget costs a full layout
 // walk (#1059).
 func (r *appTabsRenderer) fittingTabs(size geo.Size) int {
-	count := len(r.appTabs.Items)
+	count := len(r.appTabs.items)
 	if count == 0 {
 		return 0
 	}
-	mobile := isMobile(r.tabs)
-	r.updateTabButtons(mobile)
-
-	all := make([]core.CanvasObject, count)
-	for i, item := range r.appTabs.Items {
-		all[i] = item.button
-	}
-	tabs := &minSizeStandIn{CanvasObject: canvas.NewRectangle(nil)}
-	action := &minSizeStandIn{CanvasObject: canvas.NewRectangle(nil)}
-	if r.action != nil {
-		action.min = r.action.MinSize()
-	}
+	barMin := r.barMinSizes()
 	for i := count; i > 1; i-- {
-		tabs.min = r.buttonsLayout(i, mobile).MinSize(all[:i])
-		barMin := tabs.min
-		if i < count {
-			barMin = r.barLayout(true, action).MinSize([]core.CanvasObject{tabs, action})
-		}
 		if r.verticalBar() {
-			if barMin.Height <= size.Height {
+			if barMin(i).Height <= size.Height {
 				return i // Tab bar is short enough to fit
 			}
-		} else if barMin.Width <= size.Width {
+		} else if barMin(i).Width <= size.Width {
 			return i // Tab bar is thin enough to fit
 		}
 	}
 	return 1
 }
 
+// barMinSizes returns a function that answers the smallest size of the bar when
+// it shows its first shown tabs, with the overflow button unless that is all.
+func (r *appTabsRenderer) barMinSizes() func(shown int) geo.Size {
+	mobile := isMobile(r.tabs)
+	r.updateTabButtons(mobile)
+
+	count := len(r.appTabs.items)
+	all := make([]core.CanvasObject, count)
+	for i, item := range r.appTabs.items {
+		all[i] = &minSizeStandIn{CanvasObject: item.button, min: item.button.MinSize()}
+	}
+	tabs := &minSizeStandIn{CanvasObject: canvas.NewRectangle(nil)}
+	action := &minSizeStandIn{CanvasObject: canvas.NewRectangle(nil)}
+	if r.action != nil {
+		action.min = r.action.MinSize()
+	}
+	return func(shown int) geo.Size {
+		tabs.min = r.buttonsLayout(shown, mobile).MinSize(all[:shown])
+		if shown == count {
+			return tabs.min
+		}
+		return r.barLayout(true, action).MinSize([]core.CanvasObject{tabs, action})
+	}
+}
+
 func (r *appTabsRenderer) updateIndicator(animate bool) {
-	if len(r.appTabs.Items) == 0 || r.appTabs.current < 0 {
+	if len(r.appTabs.items) == 0 || r.appTabs.current < 0 {
 		r.indicator.Hide()
 		return
 	}
@@ -565,14 +721,14 @@ func (r *appTabsRenderer) updateIndicator(animate bool) {
 
 	// Positions are taken through the bar and the buttons' container: in a
 	// right-to-left layout the overflow button comes before the tab buttons.
-	buttons := r.bar.Objects[0].(*bellui.Container)
-	if r.appTabs.current >= len(buttons.Objects) {
+	buttons := kids.Of(r.bar)[0].(*bellui.Container)
+	if r.appTabs.current >= r.barState.shown {
 		if a := r.action; a != nil {
 			selectedPos = r.bar.Position().Add(a.Position())
 			selectedSize = a.Size()
 		}
 	} else {
-		selected := buttons.Objects[r.appTabs.current]
+		selected := kids.Of(buttons)[r.appTabs.current]
 		selectedPos = r.bar.Position().Add(buttons.Position()).Add(selected.Position())
 		selectedSize = selected.Size()
 	}
@@ -605,16 +761,16 @@ func (r *appTabsRenderer) verticalBar() bool {
 	return r.appTabs.location == TabLocationLeading || r.appTabs.location == TabLocationTrailing
 }
 
-// updateTabs shows the first max tab buttons in the bar and the others in the
-// overflow menu. The bar is refreshed only when what it holds changes, and
+// updateTabs shows the first max tab buttons in the bar and hides the others,
+// which are in the overflow menu. The bar is refreshed only when what it holds changes, and
 // otherwise laid out again only when a button changed.
 func (r *appTabsRenderer) updateTabs(max int) {
 	mobile := isMobile(r.tabs)
 	r.updateTabButtons(mobile)
 
 	state := tabBarState{
-		shown:    min(max, len(r.appTabs.Items)),
-		overflow: max < len(r.appTabs.Items),
+		shown:    min(max, len(r.appTabs.items)),
+		overflow: max < len(r.appTabs.items),
 		mobile:   mobile,
 		location: r.appTabs.location,
 	}
@@ -626,37 +782,53 @@ func (r *appTabsRenderer) updateTabs(max int) {
 		r.action.Hide()
 	}
 
-	structural := r.buttons == nil || state != r.barState ||
-		len(r.buttons.Objects) != state.shown
+	structural := r.buttons == nil || state != r.barState
 	if r.buttons == nil {
 		r.buttons = &bellui.Container{}
-		r.bar.Objects = []core.CanvasObject{r.buttons}
+		kids.Set(r.bar, []core.CanvasObject{r.buttons})
 		if a := r.action; a != nil {
-			r.bar.Objects = append(r.bar.Objects, a)
+			kids.Set(r.bar, append(kids.Of(r.bar), a))
 		}
 	}
-	if !structural {
-		for i, o := range r.buttons.Objects {
-			if o != r.appTabs.Items[i].button {
-				structural = true
-				break
-			}
-		}
+	if r.listButtons() {
+		structural = true
 	}
 
 	if structural {
 		r.barState = state
-		r.buttons.Layout = r.buttonsLayout(state.shown, mobile)
-		r.bar.Layout = r.barLayout(state.overflow, r.action)
-		r.buttons.Objects = make([]core.CanvasObject, 0, state.shown)
-		for _, item := range r.appTabs.Items[:state.shown] {
-			r.buttons.Objects = append(r.buttons.Objects, item.button)
+		kids.SetLayout(r.buttons, r.buttonsLayout(state.shown, mobile))
+		kids.SetLayout(r.bar, r.barLayout(state.overflow, r.action))
+		for i, item := range r.appTabs.items {
+			if i < state.shown {
+				item.button.Show()
+			} else {
+				item.button.Hide()
+			}
 		}
 		r.buttonsChanged = false
 		r.bar.Refresh()
 	} else if r.buttonsChanged {
 		r.buttonsChanged = false
-		r.bar.Layout.Layout(r.bar.Objects, r.bar.Size())
-		r.buttons.Layout.Layout(r.buttons.Objects, r.buttons.Size())
+		r.bar.Layout().Layout(kids.Of(r.bar), r.bar.Size())
+		r.buttons.Layout().Layout(kids.Of(r.buttons), r.buttons.Size())
 	}
+}
+
+// listButtons makes the bar's list the buttons of the tabs, and reports
+// whether it changed.
+func (r *appTabsRenderer) listButtons() bool {
+	items, listed := r.appTabs.items, kids.Of(r.buttons)
+	same := len(listed) == len(items)
+	for i := 0; same && i < len(items); i++ {
+		same = listed[i] == items[i].button
+	}
+	if same {
+		return false
+	}
+	buttons := make([]core.CanvasObject, len(items))
+	for i, item := range items {
+		buttons[i] = item.button
+	}
+	kids.Set(r.buttons, buttons)
+	return true
 }

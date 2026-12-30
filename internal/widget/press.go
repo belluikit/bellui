@@ -4,10 +4,10 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Press feedback timing (#1085). The ripple covers the shape within
@@ -69,22 +69,22 @@ func (f *PressFeedback) Press(at geo.Position, size geo.Size, cornerRadius float
 	f.stop()
 	f.pressed = true
 	r := f.Ripple
-	r.Center = at
-	r.CornerRadius = cornerRadius
-	r.Color = opaque(content)
-	r.Opacity = pressedOpacity(content)
+	r.SetCenter(at)
+	r.SetCornerRadius(cornerRadius)
+	r.SetColor(opaque(content))
+	r.SetOpacity(pressedOpacity(content))
 	r.Resize(size)
 	f.full = coverRadius(at, size)
 	if !showAnimations() {
-		r.Radius = f.full
+		r.SetRadius(f.full)
 		r.Show()
 		r.Refresh()
 		return
 	}
-	r.Radius = 0
+	r.SetRadius(0)
 	r.Show()
 	f.anim = bellui.NewAnimation(pressSpread, func(done float32) {
-		r.Radius = f.full * done
+		r.SetRadius(f.full * done)
 		r.Refresh()
 	})
 	f.anim.Curve = bellui.AnimationEaseOut
@@ -104,12 +104,12 @@ func (f *PressFeedback) Release() {
 		r.Hide()
 		return
 	}
-	from, opacity := r.Radius, r.Opacity
+	from, opacity := r.Radius(), r.Opacity()
 	f.anim = bellui.NewAnimation(pressRelease, func(done float32) {
 		spread := min(1, done*2)
-		r.Radius = from + (f.full-from)*spread
+		r.SetRadius(from + (f.full-from)*spread)
 		if done > 0.5 {
-			r.Opacity = opacity * (1 - (done-0.5)*2)
+			r.SetOpacity(opacity * (1 - (done-0.5)*2))
 		}
 		if done >= 1 {
 			r.Hide()

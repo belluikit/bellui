@@ -4,15 +4,15 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // On an Inverse X axis the data runs right to left, so dragging the plot to
@@ -73,7 +73,7 @@ func valueY() axis.Config {
 
 func findText(objs []core.CanvasObject, s string) *canvas.Text {
 	for _, o := range objs {
-		if txt, ok := o.(*canvas.Text); ok && txt.Text == s {
+		if txt, ok := o.(*canvas.Text); ok && txt.Text() == s {
 			return txt
 		}
 	}
@@ -104,21 +104,21 @@ func TestAxisConfig_LineAndLabelColor(t *testing.T) {
 		if txt == nil {
 			t.Fatalf("no tick label %q drawn", label)
 		}
-		if !sameColor(txt.Color, blue) {
-			t.Errorf("tick label %q colour = %v, want LabelColor %v", label, txt.Color, blue)
+		if !sameColor(txt.Color(), blue) {
+			t.Errorf("tick label %q colour = %v, want LabelColor %v", label, txt.Color(), blue)
 		}
 	}
 
 	var bottom, left bool
 	for _, o := range objs {
 		l, ok := o.(*canvas.Line)
-		if !ok || !sameColor(l.StrokeColor, green) {
+		if !ok || !sameColor(l.StrokeColor(), green) {
 			continue
 		}
-		if l.Position1.Y == plot.Y+plot.H && l.Position2.Y == plot.Y+plot.H && l.Position2.X-l.Position1.X == plot.W {
+		if l.Position1().Y == plot.Y+plot.H && l.Position2().Y == plot.Y+plot.H && l.Position2().X-l.Position1().X == plot.W {
 			bottom = true
 		}
-		if l.Position1.X == plot.X && l.Position2.X == plot.X && l.Position2.Y-l.Position1.Y == plot.H {
+		if l.Position1().X == plot.X && l.Position2().X == plot.X && l.Position2().Y-l.Position1().Y == plot.H {
 			left = true
 		}
 	}
@@ -291,7 +291,7 @@ func TestAxisConfig_TextHasRoom(t *testing.T) {
 		r, objs := renderAxisChart(t, categoryX(), y)
 		width := r.chart.Size().Width
 		for _, o := range objs {
-			if txt, ok := o.(*canvas.Text); ok && txt.Text == "100" {
+			if txt, ok := o.(*canvas.Text); ok && txt.Text() == "100" {
 				if right := txt.Position().X + txt.Size().Width; right > width {
 					t.Errorf("right Y axis label 100 ends at x=%v, past the chart's width %v", right, width)
 				}

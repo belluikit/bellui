@@ -9,12 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // statefulWidget's renderer counts the times it is destroyed, as a renderer
@@ -48,8 +48,8 @@ func (r *statefulRenderer) Refresh()                     {}
 
 // TestPaintedWidgetKeepsItsRendererPastValidDuration is #1146's first
 // done-when on desktop: a widget the paint walk reaches every frame keeps its
-// renderer however long it is painted, although each Clean destroys what was
-// last looked up more than ValidDuration before.
+// renderer however long it is painted, and however long it is not. It goes when
+// the widget leaves the window.
 func TestPaintedWidgetKeepsItsRendererPastValidDuration(t *testing.T) {
 	now := time.Date(2026, time.November, 11, 0, 0, 0, 0, time.UTC)
 	runOnMain(func() { cache.SetClockForTests(t, func() time.Time { return now }) })
@@ -74,7 +74,7 @@ func TestPaintedWidgetKeepsItsRendererPastValidDuration(t *testing.T) {
 	// caches with the canvas refreshed.
 	frame := func() {
 		repaintWindow(w)
-		runOnMain(func() { cache.Clean(true) })
+		runOnMain(func() { cache.Clean() })
 	}
 
 	var first core.WidgetRenderer
@@ -88,8 +88,7 @@ func TestPaintedWidgetKeepsItsRendererPastValidDuration(t *testing.T) {
 	require.NotNil(t, first)
 
 	// Clean runs at most every 10 s; step further than that and than
-	// ValidDuration, so that every frame's Clean expires what the last frame's
-	// walk did not reach.
+	// ValidDuration, so that every frame's Clean drops all that has an expiry.
 	began := begun()
 	for i := 0; i < 5; i++ {
 		step()
@@ -105,11 +104,15 @@ func TestPaintedWidgetKeepsItsRendererPastValidDuration(t *testing.T) {
 	assert.Same(t, first, r, "the painted widget got a new renderer")
 	assert.Zero(t, destroyed, "the painted widget's renderer was destroyed")
 
-	// The control: without the paint, the second Clean destroys it.
-	for i := 0; i < 2; i++ {
+	for range 3 { // no frame draws it
 		step()
-		runOnMain(func() { cache.Clean(true) })
+		runOnMain(func() { cache.Clean() })
 	}
 	runOnMain(func() { destroyed = sw.destroyed })
-	assert.Equal(t, 1, destroyed, "a renderer no walk reached outlived ValidDuration")
+	assert.Zero(t, destroyed, "a widget in the window lost its renderer for not being drawn")
+
+	w.SetContent(widget.NewLabel("next"))
+	frame()
+	runOnMain(func() { destroyed = sw.destroyed })
+	assert.Equal(t, 1, destroyed, "a widget that left kept its renderer")
 }

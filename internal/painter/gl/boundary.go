@@ -5,11 +5,11 @@ package gl
 import (
 	"time"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/gpu"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/gpu"
 )
 
 // BoundaryFBOState tracks the off-screen framebuffer for a RepaintBoundary.
@@ -165,6 +165,15 @@ func (p *painter) FreeBoundaryFBO(obj core.CanvasObject) {
 	p.ctx.DeleteTexture(state.texture)
 	p.ctx.DeleteRenderbuffer(state.stencil)
 	delete(p.boundaries, obj)
+}
+
+// KeepBoundaryFBOs frees the targets of the objects keep turns down.
+func (p *painter) KeepBoundaryFBOs(keep func(core.CanvasObject) bool) {
+	for obj := range p.boundaries {
+		if !keep(obj) {
+			p.FreeBoundaryFBO(obj)
+		}
+	}
 }
 
 // evictBoundaries frees the FBOs of the boundaries no paint walk has reached

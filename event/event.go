@@ -4,7 +4,7 @@
 // This package has no dependency on the root bellui package, making it safe
 // to import from any level of the framework without circular dependency.
 //
-//	import "github.com/belluikit/bellui/event"
+//	import "github.com/belluikit/bellui/v2/event"
 //
 //	type MyButton struct { widget.BaseWidget }
 //	func (b *MyButton) Tapped(ev *event.PointEvent) { /* handle tap */ }
@@ -13,7 +13,7 @@ package event
 import (
 	"time"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // --- Event types ---

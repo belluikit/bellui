@@ -5,10 +5,10 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/v2/canvas"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 func makeTestCoordForSeries() *coord.Cartesian2D {

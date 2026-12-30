@@ -3,8 +3,8 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -26,7 +26,7 @@ func TestSegsToHTML(t *testing.T) {
 }
 
 func TestFlattenHTMLToInline(t *testing.T) {
-	segs := flattenHTMLToInline(NewRichTextFromHTML("<p>one</p><p>two</p>").Segments)
+	segs := flattenHTMLToInline(NewRichTextFromHTML("<p>one</p><p>two</p>").segments)
 	// paragraph break becomes a newline; trailing break trimmed
 	out := ""
 	for _, s := range segs {

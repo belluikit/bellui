@@ -1,7 +1,7 @@
 name: Mobile Tests
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
   pull_request:
     # A PR that changes only Markdown, changelog fragments or docs/ cannot
     # fail these tests, so it skips them (#1788). Pushes to main stay
@@ -15,7 +15,7 @@ on:
 concurrency:
   # cancel superseded runs on PR/feature branches, but never on main
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/v2' }}
 
 permissions:
   contents: read

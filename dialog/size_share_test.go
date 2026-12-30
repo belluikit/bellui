@@ -5,11 +5,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A dialog asks for a share of its window's usable area, capped, and follows
@@ -26,7 +26,7 @@ func TestCustomDialog_SizeShareAndCap(t *testing.T) {
 	d.Show()
 	defer d.Hide()
 
-	frame := d.win.Content
+	frame := d.win.Content()
 	_, area := w.Canvas().InteractiveArea()
 	assert.Equal(t, geo.NewSize(0.9*area.Width, 0.5*area.Height), frame.Size())
 
@@ -48,11 +48,11 @@ func TestCustomDialog_SizeShareSurvivesSetWindowed(t *testing.T) {
 	defer d.Hide()
 
 	_, area := w.Canvas().InteractiveArea()
-	body := d.win.Content.Size().Width
+	body := d.win.Content().Size().Width
 	w.Resize(geo.NewSize(800, 600))
 	_, wider := w.Canvas().InteractiveArea()
 	assert.Greater(t, wider.Width, area.Width)
-	assert.Equal(t, body+0.5*(wider.Width-area.Width), d.win.Content.Size().Width,
+	assert.Equal(t, body+0.5*(wider.Width-area.Width), d.win.Content().Size().Width,
 		"the rebuilt pop-up lost the share")
 }
 
@@ -70,11 +70,11 @@ func TestCustomDialog_UserResizeLiftsShareAndCap(t *testing.T) {
 	d.Show()
 	defer d.Hide()
 
-	frame := d.win.Content.(*container.InnerWindow)
+	frame := d.win.Content().(*container.InnerWindow)
 	before := frame.Size()
 	assert.Equal(t, float32(300), before.Width)
 
-	frame.OnResized(&event.DragEvent{Dragged: geo.NewDelta(50, 20)})
+	frame.OnResized()(&event.DragEvent{Dragged: geo.NewDelta(50, 20)})
 	after := frame.Size()
 	assert.Equal(t, before.Add(geo.NewSize(50, 20)), after, "the user's resize did not take, or the cap held against it")
 
@@ -115,10 +115,10 @@ func TestCustomDialog_MaximiseLiftsTheCap(t *testing.T) {
 	d.Show()
 	defer d.Hide()
 
-	frame := d.win.Content.(*container.InnerWindow)
-	if frame.OnMaximized == nil {
+	frame := d.win.Content().(*container.InnerWindow)
+	if frame.OnMaximized() == nil {
 		t.Skip("no maximise button on a mobile device")
 	}
-	frame.OnMaximized()
+	frame.OnMaximized()()
 	assert.Equal(t, w.Canvas().Size(), frame.Size(), "the cap held against maximise")
 }

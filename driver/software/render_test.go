@@ -4,14 +4,14 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestRender(t *testing.T) {
@@ -26,7 +26,7 @@ func TestRender_State(t *testing.T) {
 	obj := widget.NewButtonWithIcon("Cancel", theme.CancelIcon(), func() {})
 	test.AssertImageMatches(t, "button.png", Render(obj, test.Theme()))
 
-	obj.Importance = widget.HighImportance
+	obj.SetImportance(widget.HighImportance)
 	obj.Refresh()
 	test.AssertImageMatches(t, "button_important.png", Render(obj, test.Theme()))
 }
@@ -59,10 +59,10 @@ func TestRenderCanvas(t *testing.T) {
 
 func TestRender_ImageSize(t *testing.T) {
 	image := canvas.NewImageFromFile("../../theme/testdata/bellui.png")
-	image.FillMode = canvas.ImageFillOriginal
+	image.SetFillMode(canvas.ImageFillOriginal)
 	bg := canvas.NewCircle(color.NRGBA{255, 0, 0, 128})
-	bg.StrokeColor = color.White
-	bg.StrokeWidth = 5
+	bg.SetStrokeColor(color.White)
+	bg.SetStrokeWidth(5)
 
 	c := container.NewStack(image, bg)
 

@@ -6,23 +6,23 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // SearchSelect takes the focus, opens from the keyboard and tells assistive
 // tech what it is, as Select does (#1921).
 
 func searchSelectFill(s *SearchSelect) any {
-	return cache.Renderer(s).(*searchSelectRenderer).bg.FillColor
+	return cache.Renderer(s).(*searchSelectRenderer).bg.FillColor()
 }
 
 func selectFill(s *Select) any {
-	return cache.Renderer(s).(*selectRenderer).background.FillColor
+	return cache.Renderer(s).(*selectRenderer).background.FillColor()
 }
 
 // newFocusWindow lays out a button, a SearchSelect and a Select in Tab order.
@@ -32,7 +32,7 @@ func newFocusWindow(t *testing.T) (core.Canvas, *Button, *SearchSelect, *Select)
 	s := NewSearchSelect([]string{"apple", "pear"}, nil)
 	ref := NewSelect([]string{"apple", "pear"}, nil)
 	objs := []core.CanvasObject{before, s, ref}
-	box := &bellui.Container{Objects: objs}
+	box := bellui.NewContainer(nil, objs...)
 	w := test.NewTempWindow(t, box)
 	w.Resize(geo.NewSize(500, 700))
 	for i, o := range objs {
@@ -54,7 +54,7 @@ func TestSearchSelect_TabReachesIt(t *testing.T) {
 	c.FocusPrevious()
 	assert.Equal(t, event.Focusable(s), c.Focused())
 
-	s.ReadOnly = true
+	s.readOnly = true
 	c.Focus(before)
 	c.FocusNext()
 	assert.Equal(t, event.Focusable(s), c.Focused(), "a read-only field takes the focus")
@@ -118,11 +118,11 @@ func TestSearchSelect_Keys(t *testing.T) {
 			}
 
 			c.Focus(s)
-			s.ReadOnly = true
+			s.readOnly = true
 			press()
 			assert.Nil(t, c.Overlays().Top(), "a read-only field opens no list")
 			assert.Equal(t, event.Focusable(s), c.Focused())
-			s.ReadOnly = false
+			s.readOnly = false
 
 			press()
 			require.NotNil(t, c.Overlays().Top(), "the key opens the list")
@@ -130,7 +130,7 @@ func TestSearchSelect_Keys(t *testing.T) {
 			assert.Len(t, s.filteredItems(), 2)
 
 			s.list.Select(1)
-			assert.Equal(t, "pear", s.Selected)
+			assert.Equal(t, "pear", s.selected)
 			assert.Nil(t, c.Overlays().Top())
 			assert.Equal(t, event.Focusable(s), c.Focused(), "the focus returns after a choice")
 
@@ -139,7 +139,7 @@ func TestSearchSelect_Keys(t *testing.T) {
 			require.True(t, s.popUp.DismissOnEscape())
 			assert.Nil(t, c.Overlays().Top())
 			assert.Equal(t, event.Focusable(s), c.Focused(), "and after Escape")
-			assert.Equal(t, "pear", s.Selected)
+			assert.Equal(t, "pear", s.selected)
 		})
 	}
 
@@ -148,7 +148,7 @@ func TestSearchSelect_Keys(t *testing.T) {
 	for _, key := range []event.KeyName{event.KeyReturn, event.KeyLeft, event.KeyRight, event.KeyEscape} {
 		s.TypedKey(&event.KeyEvent{Name: key})
 		assert.Nil(t, c.Overlays().Top(), key)
-		assert.Empty(t, s.Selected, key)
+		assert.Empty(t, s.selected, key)
 	}
 }
 
@@ -167,7 +167,7 @@ func TestSearchSelect_TapFocuses(t *testing.T) {
 	assert.Equal(t, want, c.Focused())
 
 	c.Unfocus()
-	s.ReadOnly = true
+	s.readOnly = true
 	tapObject(c, s)
 	assert.Nil(t, c.Overlays().Top())
 	assert.Equal(t, want, c.Focused(), "a tap focuses a read-only field")
@@ -178,15 +178,15 @@ func TestSearchSelect_Accessible(t *testing.T) {
 	s := NewSearchSelect([]string{"apple"}, nil)
 	assert.Equal(t, core.RoleComboBox, s.AccessibleRole())
 	assert.Equal(t, "(Select one)", s.AccessibleLabel())
-	s.PlaceHolder = "Fruit"
+	s.placeHolder = "Fruit"
 	assert.Equal(t, "Fruit", s.AccessibleLabel())
 	s.SetSelected("apple")
 	assert.Equal(t, "apple", s.AccessibleLabel())
 
 	assert.Zero(t, s.AccessibleState())
-	s.ReadOnly = true
+	s.readOnly = true
 	assert.Equal(t, core.StateReadOnly, s.AccessibleState())
-	s.ReadOnly = false
+	s.readOnly = false
 	s.Disable()
 	assert.Equal(t, core.StateDisabled, s.AccessibleState())
 }

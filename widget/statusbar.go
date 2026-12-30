@@ -1,14 +1,20 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
+	"slices"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/same"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // StatusBarItem represents any interface element that can be added to a status bar.
@@ -23,35 +29,43 @@ type StatusBarItem interface {
 // message (an error with a file path) must not force a window-wide relayout
 // (pre-rebrand tracker #1041). Within the bar the section is width-flexible — it shows the full
 // text whenever the bar has room and shrinks (truncating) when it does not.
-// Set NoTruncate for a section whose text must always be fully visible and
+// Call SetNoTruncate for a section whose text must always be fully visible and
 // may dictate the bar's minimum width.
 type StatusBarLabel struct {
-	Text string
-	Icon bellui.Resource
-
-	// NoTruncate opts this section out of the default ellipsis truncation,
-	// restoring the sizing where the status bar's minimum width tracks the
-	// full text.
-	NoTruncate bool
+	text       string
+	icon       bellui.Resource
+	noTruncate bool
 
 	label *Label
-	icon  *canvas.Image
+	image *canvas.Image
 	bar   *StatusBar // owning bar, for width re-distribution on SetText
 }
 
 // NewStatusBarLabel returns a new text item for a StatusBar.
 func NewStatusBarLabel(text string) *StatusBarLabel {
-	return &StatusBarLabel{Text: text}
+	return &StatusBarLabel{text: text}
 }
 
 // NewStatusBarLabelWithIcon returns a new text item with an icon for a StatusBar.
 func NewStatusBarLabelWithIcon(text string, icon bellui.Resource) *StatusBarLabel {
-	return &StatusBarLabel{Text: text, Icon: icon}
+	return &StatusBarLabel{text: text, icon: icon}
+}
+
+// Text is the text shown in this status bar label.
+//
+// Since: 2.0
+func (s *StatusBarLabel) Text() string {
+	own.Check()
+	return s.text
 }
 
 // SetText updates the text shown in this status bar label.
 func (s *StatusBarLabel) SetText(text string) {
-	s.Text = text
+	own.Check()
+	if s.text == text {
+		return
+	}
+	s.text = text
 	if s.label != nil {
 		s.label.SetText(text)
 	}
@@ -63,24 +77,66 @@ func (s *StatusBarLabel) SetText(text string) {
 	}
 }
 
+// Icon is the icon before the text, or nil if there is none.
+//
+// Since: 2.0
+func (s *StatusBarLabel) Icon() bellui.Resource {
+	own.Check()
+	return s.icon
+}
+
+// SetIcon sets the icon before the text, or none with nil.
+//
+// Since: 2.0
+func (s *StatusBarLabel) SetIcon(icon bellui.Resource) {
+	own.Check()
+	if sameResource(s.icon, icon) {
+		return
+	}
+	s.icon = icon
+	if s.bar != nil {
+		s.bar.stateChanged(tree.Layout)
+	}
+}
+
+// NoTruncate is whether the text is always shown in full.
+//
+// Since: 2.0
+func (s *StatusBarLabel) NoTruncate() bool {
+	own.Check()
+	return s.noTruncate
+}
+
+// SetNoTruncate opts this section out of the default ellipsis truncation,
+// restoring the sizing where the status bar's minimum width tracks the full text.
+//
+// Since: 2.0
+func (s *StatusBarLabel) SetNoTruncate(full bool) {
+	own.Check()
+	if s.noTruncate == full {
+		return
+	}
+	s.noTruncate = full
+	if s.bar != nil {
+		s.bar.stateChanged(tree.Layout)
+	}
+}
+
 // StatusBarObject returns the canvas object for this label.
 func (s *StatusBarLabel) StatusBarObject() core.CanvasObject {
-	s.label = NewLabel(s.Text)
-	s.label.TextStyle.Bold = false
-	if !s.NoTruncate {
-		s.label.Truncation = bellui.TextTruncateEllipsis
+	s.label = NewLabel(s.text)
+	s.label.textStyle.Bold = false
+	if !s.noTruncate {
+		s.label.truncation = bellui.TextTruncateEllipsis
 	}
-	if s.Icon != nil {
-		s.icon = canvas.NewImageFromResource(s.Icon)
-		s.icon.FillMode = canvas.ImageFillContain
-		s.icon.SetMinSize(geo.NewSquareSize(theme.Size(theme.SizeNameCaptionText) + 2))
+	if s.icon != nil {
+		s.image = canvas.NewImageFromResource(s.icon)
+		s.image.SetFillMode(canvas.ImageFillContain)
+		s.image.SetMinSize(geo.NewSquareSize(theme.Size(theme.SizeNameCaptionText) + 2))
 		// Border (not HBox) so the label receives the section's remaining
 		// width — a truncating label's MinSize width is ~0, and an HBox
 		// would collapse it regardless of the space the bar allotted.
-		return &bellui.Container{
-			Layout:  layout.NewBorderLayout(nil, nil, s.icon, nil),
-			Objects: []core.CanvasObject{s.icon, s.label},
-		}
+		return bellui.NewContainer(layout.NewBorderLayout(nil, nil, s.image, nil), s.image, s.label)
 	}
 	return s.label
 }
@@ -123,14 +179,14 @@ func (s *StatusBarSeparator) StatusBarObject() core.CanvasObject {
 // Since: 1.0
 type StatusBar struct {
 	BaseWidget
-	Items []StatusBarItem
+	items []StatusBarItem
 }
 
 // NewStatusBar creates a new status bar widget.
 //
 // Since: 1.0
 func NewStatusBar(items ...StatusBarItem) *StatusBar {
-	sb := &StatusBar{Items: items}
+	sb := &StatusBar{items: slices.Clone(items)}
 	sb.ExtendBaseWidget(sb)
 	return sb
 }
@@ -144,14 +200,27 @@ func (sb *StatusBar) AccessibleLabel() string { return "" }
 
 // Append adds a new item to the end of the status bar.
 func (sb *StatusBar) Append(item StatusBarItem) {
-	sb.Items = append(sb.Items, item)
-	sb.Refresh()
+	own.Check()
+	sb.items = append(sb.items, item)
+	sb.stateChanged(tree.Layout)
+}
+
+// Items is the list of sections in the bar. It is a copy.
+//
+// Since: 2.0
+func (sb *StatusBar) Items() []StatusBarItem {
+	own.Check()
+	return slices.Clone(sb.items)
 }
 
 // SetItems replaces all items in the status bar.
 func (sb *StatusBar) SetItems(items ...StatusBarItem) {
-	sb.Items = items
-	sb.Refresh()
+	own.Check()
+	if slices.EqualFunc(sb.items, items, func(a, b StatusBarItem) bool { return same.Value(a, b) }) {
+		return
+	}
+	sb.items = slices.Clone(items)
+	sb.stateChanged(tree.Layout)
 }
 
 // relayoutSections re-runs the row layout so width-flexible sections track a
@@ -159,7 +228,8 @@ func (sb *StatusBar) SetItems(items ...StatusBarItem) {
 // relayout propagating to ancestors (the bar's MinSize is unchanged by
 // design, pre-rebrand tracker #1041).
 func (sb *StatusBar) relayoutSections() {
-	r, ok := cache.Renderer(sb.super()).(*statusBarRenderer)
+	drawn, _ := cache.CachedRenderer(sb.super())
+	r, ok := drawn.(*statusBarRenderer)
 	if !ok {
 		return
 	}
@@ -187,6 +257,14 @@ func (sb *StatusBar) CreateRenderer() core.WidgetRenderer {
 func (sb *StatusBar) MinSize() geo.Size {
 	sb.ExtendBaseWidget(sb)
 	return sb.BaseWidget.MinSize()
+}
+
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (sb *StatusBar) HeightForWidth(width float32) float32 {
+	sb.ExtendBaseWidget(sb)
+	return sb.BaseWidget.HeightForWidth(width)
 }
 
 type statusBarRenderer struct {
@@ -217,7 +295,8 @@ func (r *statusBarRenderer) Layout(size geo.Size) {
 
 func (r *statusBarRenderer) Refresh() {
 	r.resetObjects()
-	canvas.Refresh(r.statusBar)
+	r.Layout(r.statusBar.Size())
+	canvas.Refresh(r.statusBar.super())
 }
 
 // statusBarItemsLayout is an HBox variant for the status bar row (pre-rebrand tracker #1041).
@@ -236,6 +315,10 @@ func (l *statusBarItemsLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	// A truncating label already reports a near-zero minimum width, so the
 	// plain HBox minimum is exactly the fixed-strip contract we want.
 	return l.hbox.MinSize(objects)
+}
+
+func (l *statusBarItemsLayout) HeightForWidth(objects []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objects).Height // a strip of a fixed height
 }
 
 func (l *statusBarItemsLayout) Layout(objects []core.CanvasObject, size geo.Size) {
@@ -352,12 +435,12 @@ func statusBarSectionWidths(obj core.CanvasObject) (min, natural float32, flexib
 	min = obj.MinSize().Width
 	switch o := obj.(type) {
 	case *Label:
-		if o.Truncation != bellui.TextTruncateOff {
+		if o.truncation != bellui.TextTruncateOff {
 			return min, o.IntrinsicSize().Width, true
 		}
 	case *bellui.Container:
-		for _, child := range o.Objects {
-			if lbl, ok := child.(*Label); ok && lbl.Truncation != bellui.TextTruncateOff {
+		for _, child := range kids.Of(o) {
+			if lbl, ok := child.(*Label); ok && lbl.truncation != bellui.TextTruncateOff {
 				return min, min - lbl.MinSize().Width + lbl.IntrinsicSize().Width, true
 			}
 		}
@@ -371,8 +454,8 @@ func isStatusBarSpacer(obj core.CanvasObject) bool {
 }
 
 func (r *statusBarRenderer) resetObjects() {
-	r.items = make([]core.CanvasObject, 0, len(r.statusBar.Items))
-	for _, item := range r.statusBar.Items {
+	r.items = make([]core.CanvasObject, 0, len(r.statusBar.items))
+	for _, item := range r.statusBar.items {
 		if lbl, ok := item.(*StatusBarLabel); ok {
 			lbl.bar = r.statusBar
 		}

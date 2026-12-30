@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // bufferLineStarts collects the buffer's logical-line starts into a slice for
@@ -42,7 +42,7 @@ func TestLazyEdit_IncrementalMatchesRebuild(t *testing.T) {
 
 	p := e.textProvider()
 	p.updateRowBounds()
-	seg := p.Segments[0].(*TextSegment)
+	seg := p.segments[0].(*TextSegment)
 
 	if !p.lazyCanEdit() {
 		t.Fatal("expected the single-segment lazy edit fast path to be active")
@@ -73,7 +73,7 @@ func TestLazyEdit_IncrementalMatchesRebuild(t *testing.T) {
 		e.updateText(p.String(), false)
 		want := string(ref)
 
-		assert.Equalf(t, want, e.Text, "step %d (%s): Text", i, s.name)
+		assert.Equalf(t, want, e.text, "step %d (%s): Text", i, s.name)
 		assert.Equalf(t, want, p.buf.String(), "step %d (%s): buffer vs oracle", i, s.name)
 		assert.Equalf(t, seg.Text, p.buf.String(), "step %d (%s): seg.Text vs buffer", i, s.name)
 		assert.Equalf(t, seg.Text, string(p.buf.Slice(0, p.buf.Len())), "step %d (%s): seg.Text vs buffer runes", i, s.name)
@@ -98,7 +98,7 @@ func TestLazyEdit_ByteSpliceParity(t *testing.T) {
 	for pos := 0; pos <= p.len(); pos++ {
 		p.insertAt(pos, []rune("Ω\n"))
 		reencoded := string(p.buf.Slice(0, p.buf.Len()))
-		assert.Equalf(t, reencoded, p.Segments[0].(*TextSegment).Text, "insert at rune %d: byte-splice must equal re-encode", pos)
+		assert.Equalf(t, reencoded, p.segments[0].(*TextSegment).Text, "insert at rune %d: byte-splice must equal re-encode", pos)
 		// undo the insert to keep positions comparable
 		p.deleteFromTo(pos, pos+2)
 		assert.Equalf(t, "aé界b\ncд\nz", p.buf.String(), "after undo at %d", pos)

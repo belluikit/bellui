@@ -5,8 +5,8 @@ package glfw
 import (
 	"syscall/js"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/scale"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/scale"
 )
 
 // installTouchInput feeds finger contacts on the canvas into the shared touch
@@ -22,38 +22,50 @@ import (
 // once, by the touch handler; Safari needs cancelFingerMouseEvents as well.
 // touch-action: none stops the browser panning and
 // zooming the page, which also stops the address bar toggling (and resizing
-// the canvas) when the user swipes inside the app.
+// the canvas) when the user swipes inside the app. A widget mounted in a page
+// shares the swipes with it instead (shareSwipes).
 func installTouchInput(w *window) {
 	w.listenForTouches(w.viewport.GetCanvas())
 }
 
-func (w *window) listenForTouches(canvas js.Value) {
+// listenForTouches returns what cancels the contacts on canvas, for when it goes.
+func (w *window) listenForTouches(canvas js.Value) (cancel func()) {
 	style := canvas.Get("style")
-	style.Call("setProperty", "touch-action", "none")
+	if w.inPage() {
+		style.Call("setProperty", "touch-action", "pan-x pan-y")
+		w.shareSwipes(canvas)
+	} else {
+		style.Call("setProperty", "touch-action", "none")
+	}
 	// An inline canvas leaves a descender gap below it, which made the page a
 	// few pixels taller than the viewport and therefore scrollable.
 	style.Call("setProperty", "display", "block")
 
-	cancelFingerMouseEvents(canvas)
+	w.cancelFingerMouseEvents(canvas)
 
+	down := map[int]bool{}
 	listen := func(name string, phase touchPhase) {
-		canvas.Call("addEventListener", name, js.FuncOf(func(_ js.Value, args []js.Value) any {
-			ev := args[0]
+		w.listen(canvas, name, func(ev js.Value) {
 			if ev.Get("pointerType").String() != "touch" {
-				return nil
+				return
 			}
 			if ev.Get("cancelable").Bool() {
 				ev.Call("preventDefault")
 			}
 			id := ev.Get("pointerId").Int()
-			if phase == touchBegin {
+			switch phase {
+			case touchBegin:
+				down[id] = true
 				// Keep receiving this contact's moves and its end even when the
 				// finger leaves the canvas.
 				canvas.Call("setPointerCapture", id)
+			case touchEnd, touchCancel:
+				delete(down, id)
 			}
 			dpr := js.Global().Get("devicePixelRatio").Float()
-			x := ev.Get("clientX").Float() * dpr // same space as glfw-js's mouse positions
-			y := ev.Get("clientY").Float() * dpr
+			left, top := w.pageOrigin()
+			x := (ev.Get("clientX").Float() - left) * dpr // same space as glfw-js's mouse positions
+			y := (ev.Get("clientY").Float() - top) * dpr
 			at := domEventTime(ev)
 			runOnMainAsync(func() {
 				pos := geo.NewPos(
@@ -63,13 +75,17 @@ func (w *window) listenForTouches(canvas js.Value) {
 				w.ensureTouchHandler()
 				w.touch.WithEventTime(at, func() { w.handleTouch(id, phase, pos) })
 			})
-			return nil
-		}), map[string]any{"passive": false})
+		}, map[string]any{"passive": false})
 	}
 	listen("pointerdown", touchBegin)
 	listen("pointermove", touchMove)
 	listen("pointerup", touchEnd)
 	listen("pointercancel", touchCancel)
+	return func() {
+		for id := range down {
+			w.handleTouch(id, touchCancel, geo.Position{})
+		}
+	}
 }
 
 // cancelFingerMouseEvents cancels a finger's touchend. Safari on iOS sends the
@@ -77,16 +93,14 @@ func (w *window) listenForTouches(canvas js.Value) {
 // press lands where the mouse last was, and takes the focus from the field just
 // tapped. A pen's touchend is left alone: those mouse events are how its taps
 // reach the app.
-func cancelFingerMouseEvents(canvas js.Value) {
+func (w *window) cancelFingerMouseEvents(canvas js.Value) {
 	finger := false
-	canvas.Call("addEventListener", "pointerdown", js.FuncOf(func(_ js.Value, args []js.Value) any {
-		finger = args[0].Get("pointerType").String() == "touch"
-		return nil
-	}))
-	canvas.Call("addEventListener", "touchend", js.FuncOf(func(_ js.Value, args []js.Value) any {
-		if finger && args[0].Get("cancelable").Bool() {
-			args[0].Call("preventDefault")
+	w.listen(canvas, "pointerdown", func(ev js.Value) {
+		finger = ev.Get("pointerType").String() == "touch"
+	})
+	w.listen(canvas, "touchend", func(ev js.Value) {
+		if finger && ev.Get("cancelable").Bool() {
+			ev.Call("preventDefault")
 		}
-		return nil
-	}), map[string]any{"passive": false})
+	}, map[string]any{"passive": false})
 }

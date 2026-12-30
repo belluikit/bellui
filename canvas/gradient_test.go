@@ -6,9 +6,9 @@ import (
 	"image/draw"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	internalTest "github.com/belluikit/bellui/internal/test"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	internalTest "github.com/belluikit/bellui/v2/internal/test"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -40,7 +40,7 @@ func TestNewHorizontalGradient(t *testing.T) {
 
 func TestNewHorizontalGradient_Flipped(t *testing.T) {
 	horizontal := canvas.NewHorizontalGradient(color.Black, color.Transparent)
-	horizontal.Angle -= 180
+	horizontal.SetAngle(horizontal.Angle() - 180)
 
 	smallImg := horizontal.Generate(5, 5)
 	expectedAlphaValues := [][]uint8{
@@ -91,7 +91,7 @@ func TestNewVerticalGradient(t *testing.T) {
 
 func TestNewVerticalGradient_Flipped(t *testing.T) {
 	vertical := canvas.NewVerticalGradient(color.Black, color.Transparent)
-	vertical.Angle += 180
+	vertical.SetAngle(vertical.Angle() + 180)
 
 	smallImg := vertical.Generate(5, 5)
 	expectedAlphaValues := [][]uint8{
@@ -279,8 +279,8 @@ func TestNewRadialGradient(t *testing.T) {
 	assert.Equal(t, color.NRGBA{0, 0, 0, 0x4a}, imgCircle.At(1, 5))
 	assert.Equal(t, color.NRGBA{0, 0, 0, 0x18}, imgCircle.At(0, 5))
 
-	circle.CenterOffsetX = 0.1
-	circle.CenterOffsetY = 0.1
+	circle.SetCenterOffsetX(0.1)
+	circle.SetCenterOffsetY(0.1)
 	imgCircleOffset := circle.Generate(10, 10)
 	assert.Equal(t, color.NRGBA{0, 0, 0, 0xe1}, imgCircleOffset.At(5, 5))
 	assert.Equal(t, color.NRGBA{0, 0, 0, 0xbc}, imgCircleOffset.At(4, 5))
@@ -288,8 +288,8 @@ func TestNewRadialGradient(t *testing.T) {
 	assert.Equal(t, color.NRGBA{0, 0, 0, 0x69}, imgCircleOffset.At(2, 5))
 	assert.Equal(t, color.NRGBA{0, 0, 0, 0x3e}, imgCircleOffset.At(1, 5))
 
-	circle.CenterOffsetX = -0.1
-	circle.CenterOffsetY = -0.1
+	circle.SetCenterOffsetX(-0.1)
+	circle.SetCenterOffsetY(-0.1)
 	imgCircleOffset = circle.Generate(10, 10)
 	assert.Equal(t, color.NRGBA{0, 0, 0, 0xa5}, imgCircleOffset.At(5, 5))
 	assert.Equal(t, color.NRGBA{0, 0, 0, 0xbc}, imgCircleOffset.At(4, 5))
@@ -300,18 +300,18 @@ func TestNewRadialGradient(t *testing.T) {
 
 func TestGradient_MultiStopUnsorted(t *testing.T) {
 	// Stops given in reverse order — should produce the same image as sorted.
-	sorted := &canvas.LinearGradient{Angle: 90}
-	sorted.Stops = []canvas.GradientStop{
+	sorted := canvas.NewLinearGradient(nil, nil, 90)
+	sorted.SetStops([]canvas.GradientStop{
 		{Color: color.NRGBA{R: 255, A: 255}, Position: 0.0},
 		{Color: color.NRGBA{G: 255, A: 255}, Position: 0.5},
 		{Color: color.NRGBA{B: 255, A: 255}, Position: 1.0},
-	}
-	unsorted := &canvas.LinearGradient{Angle: 90}
-	unsorted.Stops = []canvas.GradientStop{
+	})
+	unsorted := canvas.NewLinearGradient(nil, nil, 90)
+	unsorted.SetStops([]canvas.GradientStop{
 		{Color: color.NRGBA{B: 255, A: 255}, Position: 1.0},
 		{Color: color.NRGBA{R: 255, A: 255}, Position: 0.0},
 		{Color: color.NRGBA{G: 255, A: 255}, Position: 0.5},
-	}
+	})
 
 	imgSorted := sorted.Generate(10, 1)
 	imgUnsorted := unsorted.Generate(10, 1)
@@ -323,11 +323,11 @@ func TestGradient_MultiStopUnsorted(t *testing.T) {
 
 func TestGradient_MultiStopOutOfRange(t *testing.T) {
 	// Positions outside [0,1] should be clamped.
-	g := &canvas.LinearGradient{Angle: 90}
-	g.Stops = []canvas.GradientStop{
+	g := canvas.NewLinearGradient(nil, nil, 90)
+	g.SetStops([]canvas.GradientStop{
 		{Color: color.NRGBA{R: 255, A: 255}, Position: -0.5},
 		{Color: color.NRGBA{B: 255, A: 255}, Position: 1.5},
-	}
+	})
 
 	img := g.Generate(10, 1)
 	// First pixel should be the clamped start color (red).

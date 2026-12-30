@@ -1,12 +1,16 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"slices"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // BottomAppBarAction is an action icon in the bottom app bar.
@@ -31,8 +35,8 @@ func (b *BottomAppBar) AccessibleLabel() string { return "" }
 // app disabled itself stays disabled.
 type BottomAppBar struct {
 	DisableableWidget
-	Actions []*BottomAppBarAction
-	FAB     *FAB // optional, positioned at right
+	actions []*BottomAppBarAction
+	fab     *FAB
 
 	// fabDisabled is the FAB this bar disabled, which it enables again when
 	// the bar is enabled or the FAB leaves it (#1214).
@@ -41,9 +45,51 @@ type BottomAppBar struct {
 
 // NewBottomAppBar creates a bottom app bar.
 func NewBottomAppBar(actions []*BottomAppBarAction, fab *FAB) *BottomAppBar {
-	b := &BottomAppBar{Actions: actions, FAB: fab}
+	b := &BottomAppBar{actions: slices.Clone(actions), fab: fab}
 	b.ExtendBaseWidget(b)
 	return b
+}
+
+// Actions is the list of the actions on the bar. It is a copy.
+//
+// Since: 2.0
+func (b *BottomAppBar) Actions() []*BottomAppBarAction {
+	own.Check()
+	return slices.Clone(b.actions)
+}
+
+// SetActions replaces the actions on the bar. The actions stay the app's own:
+// after changing one in place, call Refresh.
+//
+// Since: 2.0
+func (b *BottomAppBar) SetActions(actions []*BottomAppBarAction) {
+	own.Check()
+	if slices.Equal(b.actions, actions) {
+		return
+	}
+	b.actions = slices.Clone(actions)
+	b.stateChanged(tree.Layout)
+}
+
+// FAB is the floating action button on the bar, or nil if there is none.
+//
+// Since: 2.0
+func (b *BottomAppBar) FAB() *FAB {
+	own.Check()
+	return b.fab
+}
+
+// SetFAB sets the floating action button at the end of the bar, or none with nil.
+//
+// Since: 2.0
+func (b *BottomAppBar) SetFAB(fab *FAB) {
+	own.Check()
+	if b.fab == fab {
+		return
+	}
+	b.fab = fab
+	b.syncFAB()
+	b.stateChanged(tree.Layout)
 }
 
 // Disable disables the bar, its action buttons and its FAB.
@@ -64,11 +110,11 @@ func (b *BottomAppBar) Enable() {
 // FAB.Disable is not undone by the bar's Enable. A FAB replaced or removed
 // while the bar is disabled is enabled again as it leaves.
 func (b *BottomAppBar) syncFAB() {
-	if held := b.fabDisabled; held != nil && (held != b.FAB || !b.Disabled()) {
+	if held := b.fabDisabled; held != nil && (held != b.fab || !b.Disabled()) {
 		b.fabDisabled = nil
 		held.Enable()
 	}
-	if fab := b.FAB; fab != nil && b.Disabled() && b.fabDisabled != fab && !fab.Disabled() {
+	if fab := b.fab; fab != nil && b.Disabled() && b.fabDisabled != fab && !fab.Disabled() {
 		fab.ExtendBaseWidget(fab)
 		b.fabDisabled = fab
 		fab.Disable()
@@ -80,6 +126,14 @@ func (b *BottomAppBar) MinSize() geo.Size {
 	return b.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (b *BottomAppBar) HeightForWidth(width float32) float32 {
+	b.ExtendBaseWidget(b)
+	return b.BaseWidget.HeightForWidth(width)
+}
+
 func (b *BottomAppBar) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
 	bg := canvas.NewRectangle(nil)
@@ -89,7 +143,7 @@ func (b *BottomAppBar) CreateRenderer() core.WidgetRenderer {
 		bg:           bg,
 		bar:          b,
 	}
-	r.Refresh() // populates the buttons and FAB from the public fields
+	r.Refresh() // populates the buttons and FAB from the bar
 	return r
 }
 
@@ -117,10 +171,10 @@ func (r *bottomAppBarRenderer) Layout(size geo.Size) {
 		btn.Resize(geo.NewSize(btnSize, btnSize))
 		x += stride
 	}
-	if r.bar.FAB != nil {
-		fabSize := r.bar.FAB.MinSize()
-		r.bar.FAB.Move(geo.NewPos(size.Width-fabSize.Width-padding, (size.Height-fabSize.Height)/2))
-		r.bar.FAB.Resize(fabSize)
+	if r.bar.fab != nil {
+		fabSize := r.bar.fab.MinSize()
+		r.bar.fab.Move(geo.NewPos(size.Width-fabSize.Width-padding, (size.Height-fabSize.Height)/2))
+		r.bar.fab.Resize(fabSize)
 	}
 
 	// Under RTL the action icons mirror to the trailing (right) edge and the FAB
@@ -132,24 +186,22 @@ func (r *bottomAppBarRenderer) Refresh() {
 	r.updateActions()
 	th := r.bar.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerMedium, v)
+	r.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerMedium, v))
 	r.bg.Refresh()
 	r.Layout(r.bar.Size())
 	canvas.Refresh(r.bar.super())
 }
 
 // updateActions re-syncs the drawn objects with the bar's current Actions and
-// FAB, the radioGroupRenderer.updateItems pattern (#203, #234): both are
-// public fields, so they can be appended to, replaced or truncated at any
-// time. Surviving buttons are reused with their icon and handler re-synced in
+// FAB (#203, #234), which can change at any time. Surviving buttons are reused with their icon and handler re-synced in
 // place. A FAB that arrives after construction is extended here, since only
 // its own constructor does that at build time.
 func (r *bottomAppBarRenderer) updateActions() {
-	if len(r.actionBtns) > len(r.bar.Actions) {
-		clear(r.actionBtns[len(r.bar.Actions):]) // drop the tail's references too
-		r.actionBtns = r.actionBtns[:len(r.bar.Actions)]
+	if len(r.actionBtns) > len(r.bar.actions) {
+		clear(r.actionBtns[len(r.bar.actions):]) // drop the tail's references too
+		r.actionBtns = r.actionBtns[:len(r.bar.actions)]
 	}
-	for i, a := range r.bar.Actions {
+	for i, a := range r.bar.actions {
 		if i == len(r.actionBtns) {
 			btn := NewIconButton(a.Icon, a.OnTapped)
 			btn.disabled = r.bar.Disabled() // the buttons are the bar's own parts (#1214)
@@ -157,8 +209,8 @@ func (r *bottomAppBarRenderer) updateActions() {
 			continue
 		}
 		btn := r.actionBtns[i]
-		btn.Icon = a.Icon
-		btn.OnTapped = a.OnTapped
+		btn.icon = a.Icon
+		btn.onTapped = a.OnTapped
 		btn.disabled = r.bar.Disabled()
 		btn.Refresh()
 	}
@@ -169,7 +221,7 @@ func (r *bottomAppBarRenderer) updateActions() {
 	for _, btn := range r.actionBtns {
 		objects = append(objects, btn)
 	}
-	if fab := r.bar.FAB; fab != nil {
+	if fab := r.bar.fab; fab != nil {
 		fab.ExtendBaseWidget(fab)
 		objects = append(objects, fab)
 	}

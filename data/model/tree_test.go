@@ -4,7 +4,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/belluikit/bellui/data/binding"
+	"github.com/belluikit/bellui/v2/data/binding"
 
 	"github.com/stretchr/testify/assert"
 )

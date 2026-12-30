@@ -17,17 +17,17 @@ import (
 	"log"
 	"os"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // dragBox is a Draggable that starts a native drag-out on the first Dragged
@@ -99,7 +99,7 @@ func (b *dragBox) DragEnd() { b.started = false }
 // core.CanvasObject the toolkit software-renders to the native drag image.
 func dragGhost() core.CanvasObject {
 	bg := canvas.NewRectangle(theme.Color(theme.ColorNameSecondary))
-	bg.CornerRadius = 8
+	bg.SetCornerRadius(8)
 	bg.Resize(geo.NewSize(120, 40))
 	txt := canvas.NewText("  dragging  ", theme.Color(theme.ColorNameForegroundOnPrimary))
 	txt.Move(geo.NewPos(8, 10))
@@ -110,9 +110,9 @@ func dragGhost() core.CanvasObject {
 
 func (b *dragBox) CreateRenderer() core.WidgetRenderer {
 	bg := canvas.NewRectangle(theme.Color(theme.ColorNamePrimary))
-	bg.CornerRadius = 12
+	bg.SetCornerRadius(12)
 	label := canvas.NewText("  drag me out  ", theme.Color(theme.ColorNameForegroundOnPrimary))
-	label.Alignment = bellui.TextAlignCenter
+	label.SetAlignment(bellui.TextAlignCenter)
 	return &dragBoxRenderer{bg: bg, label: label, objects: []core.CanvasObject{bg, label}}
 }
 

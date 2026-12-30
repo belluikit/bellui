@@ -59,20 +59,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func page(name string, c color.Color) core.CanvasObject {
 	bg := canvas.NewRectangle(c)
 	t := canvas.NewText(name, color.White)
-	t.TextSize = 36
-	t.Alignment = bellui.TextAlignCenter
+	t.SetTextSize(36)
+	t.SetAlignment(bellui.TextAlignCenter)
 	return container.NewStack(bg, container.NewCenter(t))
 }
 
@@ -94,22 +94,22 @@ func main() {
 		page("two", color.NRGBA{R: 0x1e, G: 0x6b, B: 0xb3, A: 0xff}),
 		page("three", color.NRGBA{R: 0x2e, G: 0x7d, B: 0x32, A: 0xff}),
 	)
-	car.OnChanged = func(i int) { logf("decideprobe carousel changed cur=%d t=%d\n", i, ms()) }
+	car.SetOnChanged(func(i int) { logf("decideprobe carousel changed cur=%d t=%d\n", i, ms()) })
 
 	slider := widget.NewSlider(0, 100)
-	slider.OnChanged = func(v float64) { logf("decideprobe slider v=%.1f t=%d\n", v, ms()) }
-	slider.OnChangeEnded = func(v float64) { logf("decideprobe slider ended v=%.1f t=%d\n", v, ms()) }
+	slider.SetOnChanged(func(v float64) { logf("decideprobe slider v=%.1f t=%d\n", v, ms()) })
+	slider.SetOnChangeEnded(func(v float64) { logf("decideprobe slider ended v=%.1f t=%d\n", v, ms()) })
 
 	inner := widget.NewSlider(0, 100)
-	inner.OnChanged = func(v float64) { logf("decideprobe inner v=%.1f t=%d\n", v, ms()) }
-	inner.OnChangeEnded = func(v float64) { logf("decideprobe inner ended v=%.1f t=%d\n", v, ms()) }
+	inner.SetOnChanged(func(v float64) { logf("decideprobe inner v=%.1f t=%d\n", v, ms()) })
+	inner.SetOnChangeEnded(func(v float64) { logf("decideprobe inner ended v=%.1f t=%d\n", v, ms()) })
 
 	rows := []core.CanvasObject{inner}
 	for i := range 40 {
 		rows = append(rows, widget.NewLabel(fmt.Sprintf("row %d: drag up or down to scroll", i)))
 	}
 	list := container.NewVScroll(container.NewVBox(rows...))
-	list.OnScrolled = func(o geo.Position) { logf("decideprobe scroll y=%.0f t=%d\n", o.Y, ms()) }
+	list.SetOnScrolled(func(o geo.Position) { logf("decideprobe scroll y=%.0f t=%d\n", o.Y, ms()) })
 
 	top := container.NewVBox(sized(car, 200), slider)
 	w.SetContent(container.NewBorder(top, nil, nil, nil, list))
@@ -133,15 +133,15 @@ func main() {
 		defer tick.Stop()
 		for range tick.C {
 			bellui.Do(func() {
-				xs := make([]string, len(car.Items))
-				for i, it := range car.Items {
+				xs := make([]string, len(car.Items()))
+				for i, it := range car.Items() {
 					if it.Visible() {
 						xs[i] = fmt.Sprintf("%.0f", it.Position().X)
 					} else {
 						xs[i] = "off"
 					}
 				}
-				line := fmt.Sprintf("cur=%d x=[%s]", car.CurrentItem, strings.Join(xs, " "))
+				line := fmt.Sprintf("cur=%d x=[%s]", car.CurrentItem(), strings.Join(xs, " "))
 				if line != last {
 					last = line
 					logf("decideprobe carousel pos t=%d %s\n", ms(), line)

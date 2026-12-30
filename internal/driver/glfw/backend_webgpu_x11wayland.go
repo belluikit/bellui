@@ -5,7 +5,7 @@ package glfw
 import (
 	"unsafe"
 
-	"github.com/belluikit/bellui/internal/build"
+	"github.com/belluikit/bellui/v2/internal/build"
 
 	"github.com/belluikit/glfw"
 	"github.com/belluikit/webgpu/wgpu"

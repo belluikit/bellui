@@ -6,8 +6,8 @@ import (
 	"github.com/belluikit/typesetting/language"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // TestResolveLanguage checks the per-text language override resolves to the

@@ -6,14 +6,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // The two pop-ups measured one status bar off on a phone (#1555, pixel143):
@@ -26,9 +25,9 @@ import (
 func TestSlider_ValueIndicatorSitsAboveTheThumbOnTheCanvas(t *testing.T) {
 	test.NewTempApp(t)
 	s := NewSlider(0, 100)
-	s.ShowValueIndicator = true
+	s.showValueIndicator = true
 	s.SetValue(50)
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{NewLabel("above"), s}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), NewLabel("above"), s))
 	w.Resize(geo.NewSize(300, 200))
 	c := w.Canvas()
 	inset, _ := c.InteractiveArea()
@@ -53,8 +52,8 @@ func TestSlider_ValueIndicatorSitsAboveTheThumbOnTheCanvas(t *testing.T) {
 func TestSelectable_CopyMenuOpensAtThePress(t *testing.T) {
 	test.NewTempApp(t)
 	l := NewLabel("press and hold")
-	l.Selectable = true
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{NewLabel("above"), l}})
+	l.selectable = true
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), NewLabel("above"), l))
 	w.Resize(geo.NewSize(300, 200))
 	c := w.Canvas()
 	inset, _ := c.InteractiveArea()

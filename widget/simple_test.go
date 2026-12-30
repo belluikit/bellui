@@ -4,10 +4,10 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func TestSimpleWidget_Basic(t *testing.T) {
@@ -87,14 +87,14 @@ func TestSimpleWidget_RefreshFunc(t *testing.T) {
 		nil,
 	).SetRefreshFunc(func() {
 		refreshed = true
-		label.Text = "updated"
+		label.SetText("updated")
 	})
 
 	w.Refresh()
 	if !refreshed {
 		t.Error("refresh function should have been called")
 	}
-	if label.Text != "updated" {
+	if label.Text() != "updated" {
 		t.Error("label text should be 'updated'")
 	}
 }

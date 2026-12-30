@@ -9,7 +9,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/belluikit/bellui/internal/render"
+	"github.com/belluikit/bellui/v2/internal/render"
 	"github.com/belluikit/typesetting/font"
 	"github.com/belluikit/typesetting/shaping"
 

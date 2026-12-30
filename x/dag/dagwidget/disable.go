@@ -3,9 +3,9 @@ package dagwidget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var _ core.Disableable = (*DAGCanvas)(nil)
@@ -80,7 +80,7 @@ func (c *DAGCanvas) caps() Capabilities {
 	if c.inert() {
 		return Capabilities{}
 	}
-	return c.Capabilities
+	return c.capabilities
 }
 
 // cancelConnections ends a port, group or link connection drag the way a

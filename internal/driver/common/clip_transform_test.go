@@ -6,9 +6,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
 )
 
 // A rectangle clip that its world transform turns or skews is also a stencil
@@ -16,8 +16,10 @@ import (
 // around the turned rectangle; a move or a scale keeps it a scissor clip only
 // (#1003). A rounded clip keeps its radius under any transform.
 func TestPaintClips_RotatedRectangleClipUsesStencil(t *testing.T) {
-	rect := &bellui.Container{ClipToBounds: true}
-	rounded := &bellui.Container{ClipToBounds: true, ClipCornerRadius: 12}
+	rect, rounded := &bellui.Container{}, &bellui.Container{}
+	rect.SetClipToBounds(true)
+	rounded.SetClipToBounds(true)
+	rounded.SetClipCornerRadius(12)
 	plain := &bellui.Container{}
 	for name, tc := range map[string]struct {
 		obj  *bellui.Container

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // repositoryTable stores the mapping of schemes to Repository implementations.

@@ -8,11 +8,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Content that leaves the canvas must not stay reachable from it. nodeMap
@@ -45,6 +46,7 @@ func TestCanvas_nodeMapForgetsRemovedContent(t *testing.T) {
 
 	w := weak.Make(old)
 	old = nil
+	tree.Settle() // as the frame's layout pass does
 	runtime.GC()
 	runtime.GC()
 	assert.Nil(t, w.Value(), "removed object is still reachable after GC")
@@ -54,6 +56,7 @@ func TestCanvas_nodeMapForgetsRemovedContent(t *testing.T) {
 // sizedCanvas gives Canvas the SizeableCanvas it needs for the spatial index.
 type sizedCanvas struct{ core.Canvas }
 
-func (sizedCanvas) Resize(geo.Size)   {}
-func (sizedCanvas) MinSize() geo.Size { return geo.NewSize(0, 0) }
-func (sizedCanvas) Size() geo.Size    { return geo.NewSize(100, 100) }
+func (sizedCanvas) Resize(geo.Size)                  {}
+func (sizedCanvas) MinSize() geo.Size                { return geo.NewSize(0, 0) }
+func (c sizedCanvas) HeightForWidth(float32) float32 { return c.MinSize().Height }
+func (sizedCanvas) Size() geo.Size                   { return geo.NewSize(100, 100) }

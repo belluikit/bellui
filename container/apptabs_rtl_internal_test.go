@@ -6,11 +6,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // In a right-to-left layout the overflow button comes first and moves the tab
@@ -31,10 +31,10 @@ func TestAppTabs_IndicatorRTLWithOverflow(t *testing.T) {
 	w.Resize(geo.NewSize(400, 300))
 	r := cache.Renderer(tabs).(*appTabsRenderer)
 	require.True(t, r.action.Visible(), "tabs overflow")
-	buttons := r.bar.Objects[0]
+	buttons := r.bar.Objects()[0]
 	require.Greater(t, buttons.Position().X, float32(0), "the overflow button is before the tabs")
 
-	first := buttons.(*bellui.Container).Objects[0]
+	first := buttons.(*bellui.Container).Objects()[0]
 	assert.Equal(t, r.bar.Position().X+buttons.Position().X+first.Position().X, r.indicator.Position().X)
 	assert.Equal(t, first.Size().Width, r.indicator.Size().Width)
 }

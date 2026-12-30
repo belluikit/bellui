@@ -5,13 +5,13 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // An unstretched wrapping or truncating label beside a button keeps its text
@@ -28,12 +28,12 @@ func TestLabel_FitWidthBesideAButton(t *testing.T) {
 		for _, truncate := range []bool{false, true} {
 			lbl := widget.NewLabel("Your code: K7Q-42X · Friends: 2")
 			if truncate {
-				lbl.Truncation = bellui.TextTruncateEllipsis
+				lbl.SetTruncation(bellui.TextTruncateEllipsis)
 			} else {
-				lbl.Wrapping = bellui.TextWrapWord
+				lbl.SetWrapping(bellui.TextWrapWord)
 			}
 			btn := widget.NewButtonWithIcon("", theme.ContentCopyIcon(), nil)
-			row := &bellui.Container{Layout: newLayout(), Objects: []core.CanvasObject{lbl, btn}}
+			row := bellui.NewContainer(newLayout(), lbl, btn)
 			w := test.NewTempWindow(t, row)
 			w.SetPadded(false)
 
@@ -85,12 +85,12 @@ func TestLabel_FitWidthInCenterAndColumns(t *testing.T) {
 			lbl := widget.NewLabel("Your code: K7Q-42X · Friends: 2")
 			msg := name
 			if truncate {
-				lbl.Truncation = bellui.TextTruncateEllipsis
+				lbl.SetTruncation(bellui.TextTruncateEllipsis)
 				msg += " truncating"
 			} else {
-				lbl.Wrapping = bellui.TextWrapWord
+				lbl.SetWrapping(bellui.TextWrapWord)
 			}
-			box := &bellui.Container{Layout: newLayout(), Objects: []core.CanvasObject{lbl}}
+			box := bellui.NewContainer(newLayout(), lbl)
 			w := test.NewTempWindow(t, box)
 			w.SetPadded(false)
 
@@ -119,10 +119,10 @@ func TestLabel_FitWidthInCenterAndColumns(t *testing.T) {
 func TestLabel_FitWidthInRowWrap(t *testing.T) {
 	test.NewTempApp(t)
 	lbl := widget.NewLabel("Filters apply to every playlist you open")
-	lbl.Wrapping = bellui.TextWrapWord
+	lbl.SetWrapping(bellui.TextWrapWord)
 	before := widget.NewButton("Rock", nil)
 	after := widget.NewButton("Jazz", nil)
-	flow := &bellui.Container{Layout: layout.NewRowWrapLayout(), Objects: []core.CanvasObject{before, lbl, after}}
+	flow := bellui.NewContainer(layout.NewRowWrapLayout(), before, lbl, after)
 	w := test.NewTempWindow(t, flow)
 	w.SetPadded(false)
 
@@ -150,13 +150,13 @@ func TestLabel_FitWidthInFormLabelColumn(t *testing.T) {
 		lbl := widget.NewLabel("Your code: K7Q-42X · Friends: 2")
 		msg := "wrapping"
 		if truncate {
-			lbl.Truncation = bellui.TextTruncateEllipsis
+			lbl.SetTruncation(bellui.TextTruncateEllipsis)
 			msg = "truncating"
 		} else {
-			lbl.Wrapping = bellui.TextWrapWord
+			lbl.SetWrapping(bellui.TextWrapWord)
 		}
 		field := widget.NewEntry()
-		form := &bellui.Container{Layout: layout.NewFormLayout(), Objects: []core.CanvasObject{lbl, field, widget.NewLabel("Name"), widget.NewEntry()}}
+		form := bellui.NewContainer(layout.NewFormLayout(), lbl, field, widget.NewLabel("Name"), widget.NewEntry())
 		w := test.NewTempWindow(t, form)
 		w.SetPadded(false)
 

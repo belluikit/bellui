@@ -3,8 +3,8 @@
 package webview
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // newPlatformHost selects the composited offscreen host: on Linux the engine

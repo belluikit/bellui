@@ -1,9 +1,9 @@
 package dialog
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // FormDialog is a simple dialog window for displaying FormItems inside a form.
@@ -50,16 +50,10 @@ func NewForm(title, confirm, dismiss string, items []*widget.FormItem, callback 
 	form := widget.NewForm(items...)
 
 	d := &dialog{content: form, callback: callback, title: title, parent: parent, windowed: true}
-	d.dismiss = &widget.Button{
-		Text: dismiss, Icon: theme.CancelIcon(),
-		OnTapped: d.Hide,
-	}
-	d.dismiss.ExtendBaseWidget(d.dismiss)
-	confirmBtn := &widget.Button{
-		Text: confirm, Icon: theme.ConfirmIcon(), Importance: widget.HighImportance,
-		OnTapped: func() { d.hideWithResponse(true) },
-	}
-	confirmBtn.ExtendBaseWidget(confirmBtn)
+	d.dismiss = widget.NewButtonWithIcon(dismiss, theme.CancelIcon(), d.Hide)
+	confirmBtn := bellui.With(widget.NewButtonWithIcon(confirm, theme.ConfirmIcon(), func() { d.hideWithResponse(true) }), func(b *widget.Button) {
+		b.SetImportance(widget.HighImportance)
+	})
 	formDialog := &FormDialog{
 		dialog:  d,
 		items:   items,

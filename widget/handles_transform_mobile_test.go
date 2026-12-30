@@ -9,11 +9,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // rotatedHandlesEntry shows a focused Entry turned a quarter turn about its
@@ -23,7 +23,7 @@ func rotatedHandlesEntry(t *testing.T) (*Entry, core.Canvas) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
 	box := newShiftBox(geo.NewRotationAround(math.Pi/2, 100, 50), e)
-	w := test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{box}})
+	w := test.NewTempWindow(t, bellui.NewContainer(nil, box))
 	w.Resize(geo.NewSize(400, 400))
 	box.Move(geo.NewPos(100, 150))
 	box.Resize(geo.NewSize(200, 100))
@@ -37,7 +37,7 @@ func rotatedHandlesEntry(t *testing.T) (*Entry, core.Canvas) {
 // from, in canvas-absolute coordinates: the caret's foot, as the entry draws it.
 func handleFoot(e *Entry, row, col int) geo.Position {
 	r := e.caretRect(row, col, true)
-	return hostPointAbsolute(e, r.Pos.Subtract(e.scroll.Offset).AddXY(0, r.Size.Height))
+	return hostPointAbsolute(e, r.Pos.Subtract(e.scroller.Offset()).AddXY(0, r.Size.Height))
 }
 
 // TestEntry_SelectionHandles_FollowRotation pins #1008: the handles of a
@@ -83,7 +83,7 @@ func TestEntry_SelectionHandles_FollowRotation(t *testing.T) {
 // its drag.
 func TestEntry_CaretHandle_FollowsRotation(t *testing.T) {
 	e, _ := rotatedHandlesEntry(t)
-	e.CursorRow, e.CursorColumn = 0, 5
+	e.cursorRow, e.cursorColumn = 0, 5
 	e.showCaretHandle()
 	require.NotNil(t, e.caretHandle)
 	require.True(t, e.caretHandle.grab.Visible())
@@ -98,7 +98,7 @@ func TestEntry_CaretHandle_FollowsRotation(t *testing.T) {
 	grab.grabY = off
 	grab.Dragged(&event.DragEvent{PointEvent: event.PointEvent{AbsolutePosition: handleFoot(e, 0, 11).AddXY(0, off)}})
 	grab.DragEnd()
-	assert.Equal(t, 11, e.CursorColumn, "dragging the caret handle along the turned text moves the caret")
+	assert.Equal(t, 11, e.cursorColumn, "dragging the caret handle along the turned text moves the caret")
 }
 
 // TestEntry_Loupe_FollowsRotation pins #1008 for the loupe: its caret marker
@@ -114,7 +114,7 @@ func TestEntry_Loupe_FollowsRotation(t *testing.T) {
 	l := e.selHandles.loupe
 	require.True(t, l.Visible(), "loupe shown while the handle drag is active")
 
-	top := hostPointAbsolute(e, e.caretRect(0, 11, true).Pos.Subtract(e.scroll.Offset)).Subtract(e.selHandles.Position())
+	top := hostPointAbsolute(e, e.caretRect(0, 11, true).Pos.Subtract(e.scroller.Offset())).Subtract(e.selHandles.Position())
 	marker := l.Position().X + l.caret.Position().X + l.caret.Size().Width/2
 	assert.InDelta(t, top.X, marker, 0.5, "the loupe's caret marker rides over the turned caret")
 	end.DragEnd()
@@ -129,7 +129,7 @@ func TestRichEntry_CaretHandle_FollowsRotation(t *testing.T) {
 		&TextSegment{Style: RichTextStyleInline, Text: "hello world this is a test\nsecond line of text here"},
 	})
 	box := newShiftBox(geo.NewRotationAround(math.Pi/2, 125, 60), e)
-	w := test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{box}})
+	w := test.NewTempWindow(t, bellui.NewContainer(nil, box))
 	w.Resize(geo.NewSize(400, 400))
 	box.Move(geo.NewPos(80, 140))
 	box.Resize(geo.NewSize(250, 120))

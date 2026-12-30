@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 func BenchmarkRunnerAllocs(b *testing.B) {

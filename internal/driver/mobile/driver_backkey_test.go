@@ -7,12 +7,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Android's Back button carries the Escape meaning (#259): it backs out of
@@ -26,10 +26,10 @@ func Test_driver_BackDismissesInnermostOverlay(t *testing.T) {
 
 	dismissed := 0
 	pop := widget.NewModalPopUp(widget.NewLabel("dialog"), c)
-	pop.OnDismissed = func() {
+	pop.SetOnDismissed(func() {
 		dismissed++
 		pop.Hide()
-	}
+	})
 	pop.Show()
 
 	d.typeDownCanvas(c, 0, key.CodeBackButton, 0)
@@ -53,7 +53,7 @@ func Test_driver_BackReachesEscapeHandlerAsEscape(t *testing.T) {
 	c := newCanvas(bellui.CurrentDevice()).(*canvas)
 	entry := widget.NewEntry()
 	escaped := 0
-	entry.OnEscape = func() { escaped++ }
+	entry.SetOnEscape(func() { escaped++ })
 	c.SetContent(entry)
 	c.Resize(geo.NewSize(200, 200))
 	c.Focus(entry)

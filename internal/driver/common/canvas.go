@@ -6,26 +6,28 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal"
-	"github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/dirhook"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/gpu"
-	"github.com/belluikit/bellui/internal/layoutgen"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/paintgen"
-	"github.com/belluikit/bellui/internal/theme"
-	"github.com/belluikit/bellui/internal/uidir"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal"
+	"github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/theme"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/internal/uidir"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
 )
 
 // SizeableCanvas defines a canvas with size related functions.
@@ -133,12 +135,10 @@ type Canvas struct {
 	// direction stack around this canvas' layout and paint.
 	layoutDir bellui.Direction
 
-	// measuredGen, measuredScale and measuredEpoch are the theme cache
-	// generation, scale and cache.MinSizeEpoch EnsureMinSize last measured
-	// under; a change re-measures everything.
+	// measuredGen and measuredScale are the theme cache generation and the
+	// scale EnsureMinSize last measured under; a change re-measures everything.
 	measuredGen   uint64
 	measuredScale float32
-	measuredEpoch uint64
 
 	// dirtyNodes are the nodes refreshed since the last min-size pass, queued
 	// from any goroutine (MarkMinSizeDirty); the pass marks them and their
@@ -173,16 +173,6 @@ type Canvas struct {
 	// region walks everything.
 	foreignParents map[*RenderCacheNode]struct{}
 	foreignRoot    bool
-	// hiddenUnder maps each hidden object a walk skipped under a visible one
-	// to the node it was skipped under, so that showing it by its Hidden
-	// field, which reports nothing, has a node to report from (#619).
-	hiddenUnder async.Map[core.CanvasObject, hiddenAt]
-	// offscreenTops maps each hidden object a walk found out of sight to the
-	// full-walk generation that recorded its subtree, and offscreen maps every
-	// object under one, it included, to it: a refresh of those asks for no
-	// frame (#1061).
-	offscreenTops async.Map[core.CanvasObject, uint64]
-	offscreen     async.Map[core.CanvasObject, *offscreenAt]
 	// replaced says a tree was replaced, or the app dropped content
 	// (ReleaseDropped, #1083), since the last full walk, for it to release
 	// what the replaced one held (releaseReplaced, #1075). Like the trees, it
@@ -209,18 +199,18 @@ func (c *Canvas) DrawDebugOverlay(obj core.CanvasObject, pos geo.Position, size 
 	switch obj.(type) {
 	case core.Widget:
 		r := canvas.NewRectangle(color.Transparent)
-		r.StrokeColor = color.NRGBA{R: 0xcc, G: 0x33, B: 0x33, A: 0xff}
-		r.StrokeWidth = 1
+		r.SetStrokeColor(color.NRGBA{R: 0xcc, G: 0x33, B: 0x33, A: 0xff})
+		r.SetStrokeWidth(1)
 		r.Resize(obj.Size())
 		c.Painter().Paint(r, pos, size)
 
-		t := canvas.NewText(reflect.ValueOf(obj).Elem().Type().Name(), r.StrokeColor)
-		t.TextSize = 10
+		t := canvas.NewText(reflect.ValueOf(obj).Elem().Type().Name(), r.StrokeColor())
+		t.SetTextSize(10)
 		c.Painter().Paint(t, pos.AddXY(2, 2), size)
 	case *bellui.Container:
 		r := canvas.NewRectangle(color.Transparent)
-		r.StrokeColor = color.NRGBA{R: 0x33, G: 0x33, B: 0xcc, A: 0xff}
-		r.StrokeWidth = 1
+		r.SetStrokeColor(color.NRGBA{R: 0x33, G: 0x33, B: 0xcc, A: 0xff})
+		r.SetStrokeWidth(1)
 		r.Resize(obj.Size())
 		c.Painter().Paint(r, pos, size)
 	}
@@ -231,11 +221,15 @@ func (c *Canvas) DrawDebugOverlay(obj core.CanvasObject, pos geo.Position, size 
 // This function uses lock.
 func (c *Canvas) EnsureMinSize() bool {
 	if c.impl.Content() == nil {
+		tree.Settle() // let go of the content there was
+		if c.minSizeFull.Swap(false) && c.contentTree != nil {
+			c.WalkTrees(func(*RenderCacheNode, geo.Position) {}, func(*RenderCacheNode, geo.Position) {})
+		}
 		return false
 	}
-	// A frame starts here: the direction cache is rebuilt on its next use,
-	// since a renderer may have moved objects between scopes (#749).
-	dirhook.Changed()
+	// What came to this canvas, or to another theme, since the last frame is
+	// refreshed before it is measured.
+	tree.Settle()
 	windowNeedsMinSizeUpdate := false
 	csize := c.impl.Size()
 	min := c.impl.MinSize()
@@ -243,9 +237,12 @@ func (c *Canvas) EnsureMinSize() bool {
 	// A theme or scale change can change any min size: ask every object.
 	// Otherwise only objects that were refreshed, resized, or whose children's
 	// min sizes changed are asked again; the rest report what they did (#464).
-	gen, scale, epoch := cache.ThemeCacheGeneration(), c.impl.Scale(), layoutgen.Epoch()
-	measureAll := gen != c.measuredGen || scale != c.measuredScale || epoch != c.measuredEpoch
-	c.measuredGen, c.measuredScale, c.measuredEpoch = gen, scale, epoch
+	gen, scale := cache.ThemeCacheGeneration(), c.impl.Scale()
+	measureAll := gen != c.measuredGen || scale != c.measuredScale
+	if scale != c.measuredScale {
+		tree.ResetHeights()
+	}
+	c.measuredGen, c.measuredScale = gen, scale
 
 	c.minSizeVisits = 0
 	setup := func(node *RenderCacheNode, pos geo.Position) {
@@ -255,18 +252,14 @@ func (c *Canvas) EnsureMinSize() bool {
 			return
 		}
 		if th, ok := node.Obj().(*container.ThemeOverride); ok {
-			theme.PushRenderingTheme(th.Theme)
+			theme.PushRenderingTheme(th.ContentTheme())
 		}
 		driver.PushDirectionScope(node.Obj()) // a scope, or an overlay that inherited one (#749)
 	}
 	ensureMinSize := func(node *RenderCacheNode, pos geo.Position) {
 		obj := node.obj
-		if !node.canvasReg.Current(c.impl) {
-			node.canvasReg = cache.RegisterCanvasForObject(obj, c.impl, func() {
-				if img, ok := obj.(*canvas.Image); ok {
-					img.Refresh() // this may now have a different texScale
-				}
-			})
+		if img, ok := obj.(*canvas.Image); ok && !tree.Ready(img, c.impl) {
+			img.Refresh() // this may now have a different texScale
 		}
 
 		childChanged := node.minSizeChanged
@@ -280,14 +273,17 @@ func (c *Canvas) EnsureMinSize() bool {
 		}
 		minSize := node.minSize
 		size := obj.Size()
+		refreshed := childChanged || node.minSizeDirty.Load()
 		if needsMeasure(node, obj, size, measureAll, childChanged) {
 			minSize = obj.MinSize()
+			noteWish(node, size, refreshed)
 			node.measured, node.measuredSize = true, size
 		}
 
 		minSizeChanged := node.minSize != minSize
 		if minSizeChanged {
 			node.minSize = minSize
+			tree.Remeasured(obj)
 			if node.parent != nil {
 				// Flag the parent for re-layout when the post-order walk
 				// reaches it. Per-node, so changes reported from several
@@ -320,8 +316,13 @@ func (c *Canvas) EnsureMinSize() bool {
 	defer uidir.Restore(uidir.Mark())
 	rootDir := driver.RootDirection(c.layoutDir)
 	uidir.Push(rootDir)
-	c.walkForMinSize(measureAll, setup, ensureMinSize)
+	func() {
+		tree.Begin()
+		defer tree.End()
+		c.walkForMinSize(measureAll, setup, ensureMinSize)
+	}()
 	uidir.Pop(rootDir)
+	tree.Settle()
 
 	shouldResize := !c.FixedSize && windowNeedsMinSizeUpdate && (csize.Width < min.Width || csize.Height < min.Height)
 	if shouldResize {
@@ -413,6 +414,20 @@ func (c *Canvas) FocusLost() {
 	mgr.FocusLost()
 }
 
+// FocusChain returns what Tab visits on the canvas now, in order.
+func (c *Canvas) FocusChain() []event.Focusable {
+	mgr := c.focusManager()
+	if mgr == nil {
+		return nil
+	}
+	entries := mgr.Chain()
+	chain := make([]event.Focusable, len(entries))
+	for i, e := range entries {
+		chain[i] = e.Focusable
+	}
+	return chain
+}
+
 // FocusNext focuses the next focusable item.
 func (c *Canvas) FocusNext() {
 	if c.stepBand(1) {
@@ -465,6 +480,7 @@ func (c *Canvas) FreeDirtyTextures() uint64 {
 	c.dirtyRegion.Reset()
 	var inSight uint64
 	for object := c.refreshQueue.Out(); object != nil; object = c.refreshQueue.Out() {
+		shapes.Taken(object)
 		c.freeObject(object)
 		if !c.isOffscreen(object) {
 			inSight++
@@ -830,7 +846,7 @@ func (c *Canvas) Refresh(obj core.CanvasObject) {
 		// refresh made stale.
 		return
 	}
-	async.EnsureMain(c.SetDirty)
+	async.EnsureMainOn(c, (*Canvas).SetDirty)
 }
 
 // MarkMinSizeDirty records that obj may report a different min size, so the
@@ -838,15 +854,18 @@ func (c *Canvas) Refresh(obj core.CanvasObject) {
 // calls it for the widget itself, whose renderer may refresh only its parts.
 // Safe from any goroutine.
 func (c *Canvas) MarkMinSizeDirty(obj core.CanvasObject) {
+	if tree.Painting() {
+		return // no size changes with it
+	}
 	node, ok := c.nodeMap.Load(obj)
 	if !ok {
-		// A widget refresh asks this of the widget itself, which may have
-		// been shown by its Hidden field (#619).
+		// A widget refresh asks this of the widget itself, which may be of a
+		// type that is shown without a report (#619).
 		c.noteShown(obj)
 		// An object no walk has placed in the tree takes no part in layout
 		// yet. It joins the tree through a container or widget that was
-		// refreshed (marking that path), resized, or shown (counted by
-		// layoutgen), or with new content or overlays, which walk everything;
+		// refreshed (marking that path), resized, or shown (which marks what
+		// holds it, Remeasure), or with new content or overlays, which walk everything;
 		// so its own refresh needs no walk. A List or GridWrap that assigns
 		// its container's children marks the container (childrenReplaced in
 		// package widget, #1175). A tiles screen refreshes ~200
@@ -854,9 +873,37 @@ func (c *Canvas) MarkMinSizeDirty(obj core.CanvasObject) {
 		// a full walk.
 		return
 	}
+	c.measureAgain(node)
+}
+
+func (c *Canvas) measureAgain(node *RenderCacheNode) {
 	node.minSizeDirty.Store(true)
 	node.cullGen.Store(0)
 	c.dirtyNodes.add(node, &node.queued)
+}
+
+// Remeasure makes the next min-size pass measure obj and what holds it. Its
+// smallest size changed, or it was shown or hidden, and no refresh says so. A
+// hidden object has no node, or loses it in that pass without its parent being
+// told, so the nearest one above is asked too, and lays out what it holds.
+func (c *Canvas) Remeasure(obj core.CanvasObject) {
+	if node, ok := c.nodeMap.Load(obj); ok {
+		c.measureAgain(node)
+	}
+	if above := c.nodeAbove(obj); above != nil {
+		above.minSizeChanged = true
+		c.measureAgain(above)
+	}
+}
+
+// nodeAbove returns the node of the nearest object above obj that has one.
+func (c *Canvas) nodeAbove(obj core.CanvasObject) *RenderCacheNode {
+	for p := tree.Parent(obj); p != nil; p = tree.Parent(p) {
+		if node, ok := c.nodeMap.Load(p); ok {
+			return node
+		}
+	}
+	return nil
 }
 
 // MinSizeVisits reports how many nodes the last EnsureMinSize visited.
@@ -877,6 +924,26 @@ func (c *Canvas) markDirtyPaths() {
 			p.descDirty = true
 		}
 		taken[i] = nil
+	}
+}
+
+// noteWish has the layout around node run again when its object, now of size,
+// would like another width than that layout knew of (#2161). The width is no part
+// of the object's MinSize, so nothing else tells. refreshed says that the object,
+// or something in it, changed since node was measured last.
+func noteWish(node *RenderCacheNode, size geo.Size, refreshed bool) {
+	wish := float32(0)
+	if f, ok := node.obj.(core.WidthForHeighter); ok {
+		wish = f.WidthForHeight(size.Height)
+	}
+	changed := wish != node.wish
+	if size.Height != node.measuredSize.Height {
+		// It was asked anew for this height, but maybe before it changed.
+		changed = refreshed && (wish > 0 || node.wish > 0)
+	}
+	node.wish = wish
+	if node.measured && changed && node.parent != nil {
+		node.parent.minSizeChanged = true
 	}
 }
 
@@ -943,8 +1010,8 @@ func (c *Canvas) RemoveShortcut(shortcut core.Shortcut) {
 }
 
 // Direction returns the per-canvas user-interface direction set by
-// [Canvas.SetDirection]. The default [github.com/belluikit/bellui.DirectionAuto]
-// defers to the process-global [github.com/belluikit/bellui.SetLayoutDirection].
+// [Canvas.SetDirection]. The default [github.com/belluikit/bellui/v2.DirectionAuto]
+// defers to the process-global [github.com/belluikit/bellui/v2.SetLayoutDirection].
 func (c *Canvas) Direction() bellui.Direction {
 	return c.layoutDir
 }
@@ -952,7 +1019,7 @@ func (c *Canvas) Direction() bellui.Direction {
 // SetDirection overrides the user-interface direction for this canvas' whole
 // content, regardless of the process-global setting, so one window can flow
 // left-to-right inside a right-to-left application (or vice versa). Passing
-// [github.com/belluikit/bellui.DirectionAuto] restores the global setting.
+// [github.com/belluikit/bellui/v2.DirectionAuto] restores the global setting.
 // The content is re-laid-out and repainted to apply the change.
 func (c *Canvas) SetDirection(d bellui.Direction) {
 	d = uidir.Layout(d)
@@ -963,7 +1030,6 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 	if d != bellui.DirectionAuto {
 		uidir.NoteDirectedCanvas()
 	}
-	dirhook.Changed()
 	if c.impl != nil {
 		if content := c.impl.Content(); content != nil {
 			// The refresh re-lays-out outside the layout walk, so it must
@@ -975,15 +1041,15 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 			}()
 		}
 	}
-	async.EnsureMain(c.SetDirty)
+	async.EnsureMainOn(c, (*Canvas).SetDirty)
 }
 
 // SetContentTreeAndFocusMgr sets content tree and focus manager.
 //
 // This function does not use the canvas lock.
 func (c *Canvas) SetContentTreeAndFocusMgr(content core.CanvasObject) {
-	dirhook.Changed() // the content may enter or leave a scope (#749)
 	c.noteReplaced(c.contentTree, content)
+	c.replaceRoot(c.contentTree, content)
 	c.contentTree = &renderCacheTree{root: &RenderCacheNode{obj: content}}
 	c.minSizeFull.Store(true)
 	c.placeAll.Store(true)
@@ -1029,6 +1095,7 @@ func (c *Canvas) IsDirty() bool {
 // This function does not use the canvas lock.
 func (c *Canvas) SetMenuTreeAndFocusMgr(menu core.CanvasObject) {
 	c.noteReplaced(c.menuTree, menu)
+	c.replaceRoot(c.menuTree, menu)
 	c.menuTree = &renderCacheTree{root: &RenderCacheNode{obj: menu}}
 	c.placeAll.Store(true)
 	if menu != nil {
@@ -1043,6 +1110,7 @@ func (c *Canvas) SetMenuTreeAndFocusMgr(menu core.CanvasObject) {
 // This function does not use the canvas lock.
 func (c *Canvas) SetMobileWindowHeadTree(head core.CanvasObject) {
 	c.noteReplaced(c.mWindowHeadTree, head)
+	c.replaceRoot(c.mWindowHeadTree, head)
 	c.mWindowHeadTree = &renderCacheTree{root: &RenderCacheNode{obj: head}}
 	c.placeAll.Store(true)
 }
@@ -1084,13 +1152,6 @@ func (c *Canvas) WalkTrees(
 		}
 		return true
 	})
-	c.hiddenUnder.Range(func(obj core.CanvasObject, at hiddenAt) bool {
-		if at.walkGen != gen {
-			c.hiddenUnder.Delete(obj) // shown, or no longer in the tree
-		}
-		return true
-	})
-	c.sweepOffscreen(gen)
 	c.focusLeft = false
 	c.unfocusLeft() // a full walk placed everything the trees hold (#1089)
 	c.releaseReplaced()
@@ -1125,7 +1186,9 @@ func (c *Canvas) walkContentTrees(
 	beforeChildren func(*RenderCacheNode, geo.Position),
 	afterChildren func(*RenderCacheNode, geo.Position),
 ) {
-	c.walkTree(c.contentTree, cull, nodeCull, beforeChildren, afterChildren)
+	if c.contentTree.root.obj != nil {
+		c.walkTree(c.contentTree, cull, nodeCull, beforeChildren, afterChildren)
+	}
 	if c.mWindowHeadTree != nil && c.mWindowHeadTree.root.obj != nil {
 		c.walkTree(c.mWindowHeadTree, cull, nodeCull, beforeChildren, afterChildren)
 	}
@@ -1246,8 +1309,12 @@ func (c *Canvas) focusManager() *app.FocusManager {
 func (c *Canvas) freeObject(object core.CanvasObject) {
 	// Streaming rasters keep their GPU texture alive for in-place updates; the
 	// GL and WebGPU painters both refresh it from drawRaster (#34).
-	if rast, ok := object.(*canvas.Raster); ok && rast.Streaming {
-		return
+	if rast, ok := object.(*canvas.Raster); ok && rast.Streaming() {
+		stream := shapes.StreamOf(rast)
+		if !stream.Remake {
+			return
+		}
+		stream.Remake = false
 	}
 	// Image.Refresh will trigger a refresh specific to the object,
 	// while recursing on parent widget would just lead to a double texture upload.
@@ -1414,27 +1481,14 @@ func (c *Canvas) walkTreeFrom(
 	driver.WalkVisibleSubtreeCulled(start.obj, parentObj, offset, clipPos, clipSize, start.walkXf(), cull, hidden, bc, ac)
 }
 
-// walkHidden is what a walk does with a hidden child it skips under *parent,
-// the node it is visiting: it records the child as out of sight (#1061), and
-// where it is for the partial-repaint region.
+// walkHidden is what a region walk does with a hidden child it skips under
+// *parent, the node it is visiting. One that does not report placement would
+// not report being shown either: its parent is walked every region (#599).
 func (c *Canvas) walkHidden(region bool, parent **RenderCacheNode) func(obj, _ core.CanvasObject) {
-	switch {
-	case region:
-		// A hidden child that does not report placement would not report
-		// being shown either: its parent is walked every region (#599).
-		return func(obj, parentObj core.CanvasObject) {
-			noteHiddenChild(*parent, obj)
-			c.noteOffscreen(obj, parentObj)
-		}
-	case build.PartialRepaint:
-		// Nor does one shown by its Hidden field: the other walks, the paint
-		// walk among them, record where it is (#619).
-		return func(obj, parentObj core.CanvasObject) {
-			c.noteHidden(*parent, obj)
-			c.noteOffscreen(obj, parentObj)
-		}
+	if !region {
+		return nil
 	}
-	return func(obj, parentObj core.CanvasObject) { c.noteOffscreen(obj, parentObj) }
+	return func(obj, _ core.CanvasObject) { noteHiddenChild(*parent, obj) }
 }
 
 // addChild adds a node for obj to parent, after prev or first.
@@ -1557,13 +1611,6 @@ func (c *Canvas) forget(n *RenderCacheNode, focused core.CanvasObject) {
 		if cur, ok := c.nodeMap.Load(n.obj); ok && cur == n {
 			c.nodeMap.Delete(n.obj)
 		}
-		if !n.obj.Visible() {
-			var parent core.CanvasObject
-			if n.parent != nil {
-				parent = n.parent.obj
-			}
-			c.noteOffscreen(n.obj, parent) // as an unselected tab's content leaves
-		}
 		if build.PartialRepaint && n.lastPaintSet {
 			c.leftRegion.Union(padRect(n.lastPaintPos, n.lastPaintSize))
 		}
@@ -1578,9 +1625,9 @@ type activatableMenu interface {
 func (c *Canvas) updateLayout(objToLayout core.CanvasObject) {
 	switch cont := objToLayout.(type) {
 	case *bellui.Container:
-		if cont.Layout != nil {
-			layout := cont.Layout
-			objects := cont.Objects
+		if cont.Layout() != nil {
+			layout := cont.Layout()
+			objects := kids.Of(cont)
 			layout.Layout(objects, cont.Size())
 		}
 	case core.Widget:

@@ -1,6 +1,6 @@
 package widget
 
-import "github.com/belluikit/bellui/core"
+import "github.com/belluikit/bellui/v2/core"
 
 // The widgets here draw their own disabled look, so the paint walk does not dim
 // them again (core.DisabledLook, #1223). Every walk dims a disabled widget's

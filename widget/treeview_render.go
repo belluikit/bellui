@@ -3,19 +3,19 @@ package widget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/svg"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/svg"
+	objtree "github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // === Layer 1: treeViewRenderer ===
@@ -39,7 +39,7 @@ func (r *treeViewRenderer) MinSize() (min geo.Size) {
 func (r *treeViewRenderer) Layout(size geo.Size) {
 	r.content.viewport = size
 	r.scroller.Resize(size)
-	r.tree.offsetUpdated(r.scroller.Offset)
+	r.tree.offsetUpdated(r.scroller.Offset())
 }
 
 func (r *treeViewRenderer) Refresh() {
@@ -56,7 +56,7 @@ func (r *treeViewRenderer) Refresh() {
 }
 
 func (r *treeViewRenderer) updateMinSizes() {
-	if f := r.tree.CreateNode; f != nil {
+	if f := r.tree.createNode; f != nil {
 		branch := createItemAndApplyThemeScope(func() core.CanvasObject { return f(true) }, r.tree)
 		r.tree.branchMinSize = measureTemplate(newTreeViewItem(r.tree, branch, true))
 
@@ -124,7 +124,8 @@ type treeViewContentRenderer struct {
 	guideLines  []core.CanvasObject
 	objects     []core.CanvasObject
 	items       map[TreeViewNodeID]*treeViewItem
-	itemPool    async.Pool[core.CanvasObject]
+	// CreateNode makes the rows of branches and leaves apart.
+	branchPool, leafPool rowPool[*treeViewItem]
 
 	wasVisible         []TreeViewNodeID
 	visible            []TreeViewNodeID
@@ -192,8 +193,8 @@ func (r *treeViewContentRenderer) Layout(size geo.Size) {
 		contentWidth:   size.Width,
 		separatorSize:  geo.NewSize(width, separatorThickness),
 		separatorOff:   (pad + separatorThickness) / 2,
-		hideSeparators: tree.HideSeparators,
-		showGuideLines: tree.ShowGuideLines,
+		hideSeparators: tree.hideSeparators,
+		showGuideLines: tree.showGuideLines,
 		iconSize:       iconSize,
 		indentWidth:    iconSize + pad,
 	}
@@ -223,8 +224,8 @@ func (r *treeViewContentRenderer) Layout(size geo.Size) {
 			// for the same id — the node deleted and re-added, or its row
 			// scrolled back into view — it would reopen the editor unasked.
 			item.renaming = false
-			unfocusInside(item)
-			r.itemPool.Put(item)
+			unfocusInside(r.treeContent.tree.super(), item)
+			r.poolOf(item.isBranch).put(item, r.treeContent)
 		}
 	}
 	r.items = st.newItems
@@ -241,6 +242,7 @@ func (r *treeViewContentRenderer) Layout(size geo.Size) {
 	// does. It keeps waiting across further layouts while the node is still
 	// there, since bringing a row into view can take more than one pass.
 	if uid := tree.takePendingRename(); uid != "" {
+		objtree.Mark(r.treeContent) // the rename looks for the row in the tree now
 		if item, ok := r.items[uid]; ok {
 			item.startRename()
 		} else if _, stillThere := tree.GetNode(uid); stillThere {
@@ -285,11 +287,19 @@ func (r *treeViewContentRenderer) layoutRow(st *treeViewLayoutState, uid TreeVie
 
 	// Get or create item
 	item, exists := r.items[uid]
+	if exists && item.isBranch != isBranch && tree.createNode != nil {
+		// It got its first node, or lost its last: it needs the other object.
+		item.renaming = false
+		unfocusInside(tree.super(), item)
+		r.poolOf(item.isBranch).put(item, r.treeContent)
+		exists = false
+	}
 	if !exists {
 		item = r.getItem(isBranch)
 	}
 	item.update(uid, depth, isBranch)
-	if f := tree.UpdateNode; f != nil {
+	if f := tree.updateNode; f != nil {
+		item.nodeIcon = nil
 		f(uid, isBranch, item.content)
 	} else {
 		// Default: update label text and icon
@@ -331,7 +341,7 @@ func (r *treeViewContentRenderer) layoutSeparator(st *treeViewLayoutState, addSe
 		separator = matchThemeScope(r.separators[st.separatorCount], r.treeContent.tree)
 		separator.Show()
 	} else {
-		separator = matchThemeScope(NewSeparator(), r.treeContent.tree)
+		separator = keptBy(matchThemeScope(NewSeparator(), r.treeContent.tree), r.treeContent)
 		r.separators = append(r.separators, separator)
 	}
 	separator.Move(geo.NewPos(0, st.y-st.separatorOff))
@@ -379,12 +389,10 @@ func (r *treeViewContentRenderer) layoutLoadMoreIndicators(st *treeViewLayoutSta
 
 		// Trigger load if not already loading
 		tree.mu.Lock()
-		if !tree.loadingInProgress[entry.parentID] {
-			tree.loadingInProgress[entry.parentID] = true
+		if !tree.loadingInProgress[entry.parentID] && tree.loadsMore() {
+			tree.markLoading(entry.parentID)
 			tree.mu.Unlock()
-			if f := tree.OnLoadMore; f != nil {
-				f(entry.parentID)
-			}
+			tree.fireLoadMore(entry.parentID)
 		} else {
 			tree.mu.Unlock()
 		}
@@ -436,7 +444,7 @@ func (r *treeViewContentRenderer) layoutGuideLines(st *treeViewLayoutState, size
 			line = canvas.NewRectangle(guideColor)
 			r.guideLines = append(r.guideLines, line)
 		}
-		line.FillColor = guideColor
+		line.SetFillColor(guideColor)
 		line.Move(geo.NewPos(x, 0))
 		line.Resize(geo.NewSize(guideThickness, size.Height))
 		mirrorIfRTL([]core.CanvasObject{line}, st.contentWidth) // with the rows' indent (#779)
@@ -506,7 +514,7 @@ func (r *treeViewContentRenderer) Objects() []core.CanvasObject {
 // destroy walk would not reach them (#722). Every shown child, including the
 // load-more Activity widgets, whose own renderer.Destroy stops their
 // animation, is reachable via Objects and torn down by that walk. The
-// indicator maps are plain memory. Items in the itemPool keep their cached
+// indicator maps are plain memory. Items in the pools keep their cached
 // renderers, which nothing here can reach (#740).
 func (r *treeViewContentRenderer) Destroy() {
 	for _, s := range r.separators {
@@ -528,7 +536,7 @@ func (r *treeViewContentRenderer) showDropIndicator(drop dropPosition, tree *Tre
 		if item, ok := r.items[drop.targetID]; ok {
 			if ir := cache.Renderer(item); ir != nil {
 				tir := ir.(*treeViewItemRenderer)
-				tir.bg.FillColor = th.Color(theme.ColorNameSecondaryContainer, v)
+				tir.bg.SetFillColor(th.Color(theme.ColorNameSecondaryContainer, v))
 				tir.bg.Refresh()
 			}
 		}
@@ -541,9 +549,9 @@ func (r *treeViewContentRenderer) showDropIndicator(drop dropPosition, tree *Tre
 	// Before/After: show insertion line
 	if r.dropIndicator == nil {
 		r.dropIndicator = canvas.NewRectangle(th.Color(theme.ColorNamePrimary, v))
-		r.dropIndicator.CornerRadius = 1
+		r.dropIndicator.SetCornerRadius(1)
 	}
-	r.dropIndicator.FillColor = th.Color(theme.ColorNamePrimary, v)
+	r.dropIndicator.SetFillColor(th.Color(theme.ColorNamePrimary, v))
 
 	// Find Y position of the target node
 	y := float32(0)
@@ -606,14 +614,21 @@ func (r *treeViewContentRenderer) getLoadMoreIndicator(parentID TreeViewNodeID) 
 	return a
 }
 
+func (r *treeViewContentRenderer) poolOf(branch bool) *rowPool[*treeViewItem] {
+	if branch {
+		return &r.branchPool
+	}
+	return &r.leafPool
+}
+
 func (r *treeViewContentRenderer) getItem(isBranch bool) *treeViewItem {
-	if obj := r.itemPool.Get(); obj != nil {
-		return matchThemeScope(obj.(*treeViewItem), r.treeContent.tree)
+	if item, ok := r.poolOf(isBranch).get(); ok {
+		return matchThemeScope(item, r.treeContent.tree)
 	}
 
 	tree := r.treeContent.tree
 	var content core.CanvasObject
-	if f := tree.CreateNode; f != nil {
+	if f := tree.createNode; f != nil {
 		content = createItemAndApplyThemeScope(func() core.CanvasObject { return f(isBranch) }, tree)
 	} else {
 		content = NewLabel("") // default
@@ -710,7 +725,7 @@ func (ti *treeViewItem) DoubleTapped(*event.PointEvent) {
 	if ti.tree.Disabled() {
 		return
 	}
-	if ti.tree.AllowRename {
+	if ti.tree.allowRename {
 		ti.startRename()
 		return
 	}
@@ -739,18 +754,18 @@ func (ti *treeViewItem) TappedSecondary(e *event.PointEvent) {
 // this node. An empty result means no menu is worth showing.
 func (ti *treeViewItem) contextMenuItems() []*bellui.MenuItem {
 	var items []*bellui.MenuItem
-	if ti.tree.AllowRename {
+	if ti.tree.allowRename {
 		items = append(items, bellui.NewMenuItem(lang.L("Rename"), func() {
 			ti.startRename()
 		}))
 	}
-	if ti.tree.AllowDelete {
+	if ti.tree.allowDelete {
 		items = append(items, bellui.NewMenuItem(lang.L("Delete"), func() {
 			ti.tree.DeleteNode(ti.uid)
 		}))
 	}
 
-	f := ti.tree.ContextActions
+	f := ti.tree.contextActions
 	if f == nil {
 		return items
 	}
@@ -827,7 +842,7 @@ func (ti *treeViewItem) AccessibleRole() core.AccessibleRole { return core.RoleT
 // AccessibleLabel returns the node's text; custom CreateNode content
 // provides its own semantics as child nodes instead.
 func (ti *treeViewItem) AccessibleLabel() string {
-	if ti.tree.CreateNode != nil {
+	if ti.tree.createNode != nil {
 		return ""
 	}
 	ti.tree.mu.RLock()
@@ -868,10 +883,10 @@ func (ti *treeViewItem) AccessibleActions() []core.AccessibleAction {
 			actions = append(actions, core.AccessibleAction{Name: core.ActionExpand, Description: "Expand this branch"})
 		}
 	}
-	if ti.tree.AllowRename {
+	if ti.tree.allowRename {
 		actions = append(actions, core.AccessibleAction{Name: core.ActionRename, Description: "Rename this item"})
 	}
-	if ti.tree.AllowDelete {
+	if ti.tree.allowDelete {
 		actions = append(actions, core.AccessibleAction{Name: core.ActionDelete, Description: "Delete this item"})
 	}
 	return actions
@@ -897,11 +912,11 @@ func (ti *treeViewItem) PerformAccessibleAction(name string) {
 			ti.tree.CloseBranch(ti.uid)
 		}
 	case core.ActionRename:
-		if ti.tree.AllowRename && !ti.renaming {
+		if ti.tree.allowRename && !ti.renaming {
 			ti.startRename()
 		}
 	case core.ActionDelete:
-		if ti.tree.AllowDelete {
+		if ti.tree.allowDelete {
 			ti.tree.DeleteNode(ti.uid)
 		}
 	}
@@ -943,8 +958,8 @@ type rowHoverButton struct {
 
 func newRowHoverButton(icon bellui.Resource, row *treeViewItem, tapped func()) *rowHoverButton {
 	b := &rowHoverButton{row: row}
-	b.Icon = icon
-	b.OnTapped = tapped
+	b.icon = icon
+	b.onTapped = tapped
 	b.ExtendBaseWidget(b)
 	return b
 }
@@ -972,7 +987,7 @@ func (b *rowHoverButton) HoverOut() {
 }
 
 func (ti *treeViewItem) Dragged(e *event.DragEvent) {
-	if ti.tree.Disabled() || (!ti.tree.AllowReorder && !ti.tree.AllowReparent) {
+	if ti.tree.Disabled() || (!ti.tree.allowReorder && !ti.tree.allowReparent) {
 		return
 	}
 	widget.CancelPress(&ti.pressTarget) // a row being moved is not being tapped
@@ -1015,7 +1030,7 @@ func (ti *treeViewItem) LongPressed(ev *event.PointEvent) {
 }
 
 func (ti *treeViewItem) DragEnd() {
-	if ti.tree.Disabled() || (!ti.tree.AllowReorder && !ti.tree.AllowReparent) {
+	if ti.tree.Disabled() || (!ti.tree.allowReorder && !ti.tree.allowReparent) {
 		return
 	}
 	ti.tree.finalizeDrag()
@@ -1026,7 +1041,7 @@ func (ti *treeViewItem) CreateRenderer() core.WidgetRenderer {
 	th := ti.Theme()
 
 	bg := canvas.NewRectangle(color.Transparent)
-	bg.CornerRadius = th.Size(theme.SizeNameShapeSmall)
+	bg.SetCornerRadius(th.Size(theme.SizeNameShapeSmall))
 
 	chevron := newRowHoverButton(theme.NavigateNextIcon(), ti, func() {
 		ti.tree.ToggleBranch(ti.uid)
@@ -1035,12 +1050,12 @@ func (ti *treeViewItem) CreateRenderer() core.WidgetRenderer {
 	var icon *canvas.Image
 	if ti.nodeIcon != nil {
 		icon = canvas.NewImageFromResource(ti.iconResource())
-		icon.FillMode = canvas.ImageFillContain
+		icon.SetFillMode(canvas.ImageFillContain)
 	}
 
 	// Rename entry (created once, shown/hidden as needed)
 	renameEntry := NewEntry()
-	renameEntry.OnSubmitted = func(text string) {
+	renameEntry.onSubmitted = func(text string) {
 		ti.commitRename(text)
 	}
 	// Clicking or tabbing away ends the rename. Layout used to end it as a side
@@ -1132,7 +1147,7 @@ func (r *treeViewItemRenderer) Layout(size geo.Size) {
 	// Node icon
 	if r.icon != nil && r.item.nodeIcon != nil {
 		r.icon.Show()
-		r.icon.Resource = r.item.iconResource()
+		r.icon.SetResource(r.item.iconResource())
 		r.icon.Move(geo.NewPos(x, (size.Height-iconSize)/2))
 		r.icon.Resize(geo.NewSize(iconSize, iconSize))
 		x += iconSize + pad
@@ -1144,7 +1159,7 @@ func (r *treeViewItemRenderer) Layout(size geo.Size) {
 	rightX := size.Width - pad
 	btnSize := iconSize
 	if r.item.hovered && !r.item.renaming {
-		if r.item.tree.AllowDelete {
+		if r.item.tree.allowDelete {
 			rightX -= btnSize
 			r.deleteBtn.Show()
 			r.deleteBtn.Move(geo.NewPos(rightX, (size.Height-btnSize)/2))
@@ -1153,7 +1168,7 @@ func (r *treeViewItemRenderer) Layout(size geo.Size) {
 		} else {
 			r.deleteBtn.Hide()
 		}
-		if r.item.tree.AllowRename {
+		if r.item.tree.allowRename {
 			rightX -= btnSize
 			r.renameBtn.Show()
 			r.renameBtn.Move(geo.NewPos(rightX, (size.Height-btnSize)/2))
@@ -1208,21 +1223,21 @@ func (r *treeViewItemRenderer) Refresh() {
 	hovered := r.item.hovered
 
 	if selected && disabled {
-		r.bg.FillColor = th.Color(theme.ColorNameDisabledButton, v)
+		r.bg.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
 	} else if selected && hovered {
 		base := th.Color(theme.ColorNameSecondaryContainer, v)
 		overlay := theme.StateLayerHover(th.Color(theme.ColorNameOnSecondaryContainer, v))
-		r.bg.FillColor = blendColor(base, overlay)
+		r.bg.SetFillColor(blendColor(base, overlay))
 	} else if selected {
-		r.bg.FillColor = th.Color(theme.ColorNameSecondaryContainer, v)
+		r.bg.SetFillColor(th.Color(theme.ColorNameSecondaryContainer, v))
 	} else if hovered {
-		r.bg.FillColor = theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v))
+		r.bg.SetFillColor(theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v)))
 	} else if focused {
-		r.bg.FillColor = theme.StateLayerFocus(th.Color(theme.ColorNameOnSurface, v))
+		r.bg.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNameOnSurface, v)))
 	} else {
-		r.bg.FillColor = color.Transparent
+		r.bg.SetFillColor(color.Transparent)
 	}
-	r.bg.CornerRadius = th.Size(theme.SizeNameShapeSmall)
+	r.bg.SetCornerRadius(th.Size(theme.SizeNameShapeSmall))
 	r.bg.Refresh()
 
 	// The row's own buttons go with the tree: a disabled one draws disabled,
@@ -1234,10 +1249,10 @@ func (r *treeViewItemRenderer) Refresh() {
 	// Chevron icon
 	if r.item.isBranch {
 		if r.item.tree.IsBranchOpen(r.item.uid) {
-			r.chevron.Icon = theme.MoveDownIcon()
+			r.chevron.icon = theme.MoveDownIcon()
 			r.chevron.SetAccessibilityLabel(lang.L("Collapse"))
 		} else {
-			r.chevron.Icon = theme.NavigateNextIcon()
+			r.chevron.icon = theme.NavigateNextIcon()
 			r.chevron.SetAccessibilityLabel(lang.L("Expand"))
 		}
 		r.chevron.Refresh()
@@ -1247,9 +1262,9 @@ func (r *treeViewItemRenderer) Refresh() {
 	if r.item.nodeIcon != nil {
 		if r.icon == nil {
 			r.icon = canvas.NewImageFromResource(r.item.iconResource())
-			r.icon.FillMode = canvas.ImageFillContain
+			r.icon.SetFillMode(canvas.ImageFillContain)
 		} else {
-			r.icon.Resource = r.item.iconResource()
+			r.icon.SetResource(r.item.iconResource())
 			r.icon.Refresh()
 		}
 	}
@@ -1258,11 +1273,11 @@ func (r *treeViewItemRenderer) Refresh() {
 	if r.content != r.item.content {
 		r.content = r.item.content
 	}
-	if lbl, ok := r.content.(*Label); ok && r.item.tree.CreateNode == nil {
+	if lbl, ok := r.content.(*Label); ok && r.item.tree.createNode == nil {
 		// The default label is the tree's own; CreateNode's content is the app's.
-		lbl.Importance = MediumImportance
+		lbl.importance = MediumImportance
 		if disabled {
-			lbl.Importance = LowImportance
+			lbl.importance = LowImportance
 		}
 	}
 	r.content.Refresh()

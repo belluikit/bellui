@@ -3,7 +3,7 @@ package dag
 import (
 	"testing"
 
-	pb "github.com/belluikit/bellui/x/dag/dag/dagpb"
+	pb "github.com/belluikit/bellui/x/dag/v2/dag/dagpb"
 )
 
 func TestGraphProtoRoundtrip(t *testing.T) {

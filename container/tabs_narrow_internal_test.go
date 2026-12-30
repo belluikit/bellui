@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -32,12 +32,13 @@ func makeTabItems(n int) []*TabItem {
 	return items
 }
 
-// buttonsIn returns the tab buttons laid out in a bar container, with their
-// positions and sizes as the renderer left them.
+// buttonsIn returns the tab buttons shown in a bar container, with their
+// positions and sizes as the renderer left them. AppTabs lists the ones in its
+// overflow menu too, hidden.
 func buttonsIn(group *bellui.Container) []core.CanvasObject {
-	out := make([]core.CanvasObject, 0, len(group.Objects))
-	for _, o := range group.Objects {
-		if _, ok := o.(*tabButton); ok {
+	out := make([]core.CanvasObject, 0, len(group.Objects()))
+	for _, o := range group.Objects() {
+		if _, ok := o.(*tabButton); ok && o.Visible() {
 			out = append(out, o)
 		}
 	}
@@ -82,7 +83,7 @@ func TestAppTabs_NarrowBar_EveryTabStaysReachable(t *testing.T) {
 			c.Resize(geo.NewSize(width, 300))
 
 			r := cache.Renderer(tabs).(*appTabsRenderer)
-			group, ok := r.bar.Objects[0].(*bellui.Container)
+			group, ok := r.bar.Objects()[0].(*bellui.Container)
 			require.True(t, ok, "the AppTabs bar holds its buttons in a plain container")
 
 			fitted := buttonsIn(group)
@@ -144,7 +145,7 @@ func TestDocTabs_NarrowBar_ButtonsNeverOverlap(t *testing.T) {
 			c.Resize(geo.NewSize(width, 300))
 
 			r := cache.Renderer(tabs).(*docTabsRenderer)
-			group, ok := r.scroller.Content.(*bellui.Container)
+			group, ok := r.scroller.Content().(*bellui.Container)
 			require.True(t, ok, "the DocTabs bar scrolls a plain container of buttons")
 
 			buttons := buttonsIn(group)

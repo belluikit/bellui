@@ -3,14 +3,14 @@ package series
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/internal/barlayout"
-	"github.com/belluikit/bellui/x/charts/internal/decal"
-	"github.com/belluikit/bellui/x/charts/internal/mathutil"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/internal/barlayout"
+	"github.com/belluikit/bellui/x/charts/v2/internal/decal"
+	"github.com/belluikit/bellui/x/charts/v2/internal/mathutil"
 )
 
 // BarSeries configures a bar chart series. Its bars stand on the X axis, one
@@ -214,10 +214,10 @@ func (r *barRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			rect.Move(geo.NewPos(bar.X, bar.Y))
 			rect.Resize(geo.NewSize(bar.W, bar.H))
 		}
-		rect.CornerRadius = bs.CornerRadius
+		rect.SetCornerRadius(bs.CornerRadius)
 		if bs.BorderColor != nil {
-			rect.StrokeColor = bs.BorderColor
-			rect.StrokeWidth = bs.BorderWidth
+			rect.SetStrokeColor(bs.BorderColor)
+			rect.SetStrokeWidth(bs.BorderWidth)
 		}
 		objects = append(objects, rect)
 	}
@@ -235,7 +235,7 @@ func withDecals(ctx RenderContext, bars []core.CanvasObject) []core.CanvasObject
 	for _, o := range bars {
 		out = append(out, o)
 		rect := o.(*canvas.Rectangle)
-		if over := decal.Rect(pattern, rect.Position(), rect.Size(), rect.CornerRadius, decal.Over(rect.FillColor)); over != nil {
+		if over := decal.Rect(pattern, rect.Position(), rect.Size(), rect.CornerRadius(), decal.Over(rect.FillColor())); over != nil {
 			out = append(out, over)
 		}
 	}

@@ -1,10 +1,10 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
 )
 
 // mirrorIfRTL reflects each child horizontally within width when the layout

@@ -6,11 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // benchLine is the ~62-byte line the large-document benchmarks are built from.
@@ -54,7 +55,8 @@ func newBenchEntry(b *testing.B, lines int) (*Entry, bellui.Window) {
 // their renderers, and whatever they hold, for its minute after a test window
 // closes, and a benchmark that builds a large widget on every run (a 30 MB
 // document, a million-cell grid) piled them up: over a package run that held
-// gigabytes, more than a CI runner has (#508).
+// gigabytes, more than a CI runner has (#508). The object tree holds what is on
+// no canvas too, until a frame settles it, and a benchmark may draw none.
 func releaseNewRenderers() func() {
 	before := cache.RenderedWidgets()
 	return func() {
@@ -63,6 +65,7 @@ func releaseNewRenderers() func() {
 				cache.DestroyRenderer(wid)
 			}
 		}
+		tree.Settle()
 	}
 }
 
@@ -82,7 +85,7 @@ func (w *benchWindow) Close() {
 // single-segment document, at the document head and at the tail (the tail
 // variant pins position independence — the pre-rope backing paid O(cursor
 // position) per keystroke). The per-keystroke floor is the single mandated
-// document materialization for the exported Entry.Text field (pre-rebrand tracker #382).
+// document materialization for the text of the entry (pre-rebrand tracker #382).
 func BenchmarkEntryTypeBigDoc(b *testing.B) {
 	for _, size := range benchDocSizes {
 		for _, pos := range []string{"head", "tail"} {
@@ -90,9 +93,9 @@ func BenchmarkEntryTypeBigDoc(b *testing.B) {
 				e, w := newBenchEntry(b, size.lines)
 				defer w.Close()
 				if pos == "head" {
-					e.CursorRow, e.CursorColumn = 0, 0
+					e.cursorRow, e.cursorColumn = 0, 0
 				} else {
-					e.CursorRow, e.CursorColumn = size.lines-1, 10
+					e.cursorRow, e.cursorColumn = size.lines-1, 10
 				}
 
 				b.ReportAllocs()
@@ -115,12 +118,12 @@ func BenchmarkEntryTypeBigDocDeferred(b *testing.B) {
 			b.Run(size.name+"/"+pos, func(b *testing.B) {
 				e, w := newBenchEntry(b, size.lines)
 				defer w.Close()
-				e.DeferTextSync = true
+				e.deferTextSync = true
 				e.Refresh() // push the mode to the provider (syncSegments)
 				if pos == "head" {
-					e.CursorRow, e.CursorColumn = 0, 0
+					e.cursorRow, e.cursorColumn = 0, 0
 				} else {
-					e.CursorRow, e.CursorColumn = size.lines-1, 10
+					e.cursorRow, e.cursorColumn = size.lines-1, 10
 				}
 
 				b.ReportAllocs()
@@ -143,7 +146,7 @@ func BenchmarkEntrySetTextBigDoc(b *testing.B) {
 			doc := benchEntryDoc(size.lines)
 			release := releaseNewRenderers()
 			e := NewMultiLineEntry()
-			e.LineHighlighter = func(line string, state int) ([]StyleRun, int) {
+			e.lineHighlighter = func(line string, state int) ([]StyleRun, int) {
 				return []StyleRun{{Text: line}}, state
 			}
 			w := &benchWindow{Window: test.NewWindow(e), release: release}
@@ -169,7 +172,7 @@ func BenchmarkEntryUndoRedoBigDoc(b *testing.B) {
 		b.Run(size.name, func(b *testing.B) {
 			e, w := newBenchEntry(b, size.lines)
 			defer w.Close()
-			e.CursorRow, e.CursorColumn = 5, 3
+			e.cursorRow, e.cursorColumn = 5, 3
 			e.TypedRune('x')
 
 			b.ReportAllocs()
@@ -190,7 +193,7 @@ func BenchmarkEntryComposeBigDoc(b *testing.B) {
 		b.Run(size.name, func(b *testing.B) {
 			e, w := newBenchEntry(b, size.lines)
 			defer w.Close()
-			e.CursorRow, e.CursorColumn = 5, 3
+			e.cursorRow, e.cursorColumn = 5, 3
 
 			preedits := [...]string{"に", "にほ", "にほん"}
 			b.ReportAllocs()
@@ -206,7 +209,7 @@ func BenchmarkEntryComposeBigDoc(b *testing.B) {
 
 // TestEntryTypeFlatLatency is the pre-rebrand tracker #382 Tier 2 acceptance gate: per-keystroke
 // cost must scale with the single mandated document materialization (one
-// alloc + memcpy for the exported Entry.Text field) and nothing else. It
+// alloc + memcpy for the text of the entry) and nothing else. It
 // asserts allocated bytes/op at 500k lines stay within ~12× of 50k lines
 // (10× the document size plus slack) and the alloc COUNT stays flat — the
 // stable, hardware-independent formulation of "flat latency". Wall-clock
@@ -220,7 +223,7 @@ func TestEntryTypeFlatLatency(t *testing.T) {
 		return testing.Benchmark(func(b *testing.B) {
 			e, w := newBenchEntry(b, lines)
 			defer w.Close()
-			e.CursorRow, e.CursorColumn = lines-1, 10 // tail: the position-dependence worst case
+			e.cursorRow, e.cursorColumn = lines-1, 10 // tail: the position-dependence worst case
 
 			b.ReportAllocs()
 			b.ResetTimer()
@@ -268,9 +271,9 @@ func TestEntryTypeFlatLatencyDeferred(t *testing.T) {
 		return testing.Benchmark(func(b *testing.B) {
 			e, w := newBenchEntry(b, lines)
 			defer w.Close()
-			e.DeferTextSync = true
+			e.deferTextSync = true
 			e.Refresh()                               // push the mode to the provider (syncSegments)
-			e.CursorRow, e.CursorColumn = lines-1, 10 // tail: the position-dependence worst case
+			e.cursorRow, e.cursorColumn = lines-1, 10 // tail: the position-dependence worst case
 
 			backspace := &event.KeyEvent{Name: event.KeyBackspace}
 			b.ReportAllocs()

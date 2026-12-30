@@ -3,12 +3,12 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -21,7 +21,7 @@ func TestFABMenu_New(t *testing.T) {
 	}
 	menu := widget.NewFABMenu(theme.ContentAddIcon(), items)
 	assert.NotNil(t, menu)
-	assert.Len(t, menu.Items, 2)
+	assert.Len(t, menu.Items(), 2)
 	assert.False(t, menu.IsOpen())
 }
 
@@ -49,11 +49,11 @@ func showFABMenuAt(t *testing.T, pos geo.Position) (geo.Position, geo.Size, core
 		{Label: "Photo", Icon: theme.FileImageIcon()},
 		{Label: "Voice memo", Icon: theme.MediaRecordIcon()},
 	})
-	menu.Show(c, pos)
+	menu.ShowOn(c, pos)
 	t.Cleanup(menu.Hide)
 	pop, ok := c.Overlays().Top().(*widget.PopUp)
 	require.True(t, ok, "the menu is the top overlay")
-	return pop.Content.Position(), pop.Content.Size(), c
+	return pop.Content().Position(), pop.Content().Size(), c
 }
 
 // assertInArea checks the menu is inside the canvas's interactive area, which

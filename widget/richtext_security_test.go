@@ -7,9 +7,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestRichText_AllowRemoteContentGate verifies that an image segment is only
@@ -27,26 +27,26 @@ func TestRichText_AllowRemoteContentGate(t *testing.T) {
 
 		vis := rt.cachedSegmentVisual(seg, 0).(*richImage)
 		assert.False(t, seg.allowRemote)
-		assert.Empty(t, vis.img.File, "must not reference a file when not allowed")
-		assert.NotNil(t, vis.img.Resource, "should fall back to placeholder resource")
+		assert.Empty(t, vis.img.File(), "must not reference a file when not allowed")
+		assert.NotNil(t, vis.img.Resource(), "should fall back to placeholder resource")
 	})
 
 	t.Run("loaded when opted in", func(t *testing.T) {
 		seg := &ImageSegment{Source: fileURI}
-		rt := &RichText{Segments: []RichTextSegment{seg}, AllowRemoteContent: true}
+		rt := &RichText{segments: []RichTextSegment{seg}, allowRemoteContent: true}
 
 		vis := rt.cachedSegmentVisual(seg, 0).(*richImage)
 		assert.True(t, seg.allowRemote)
-		assert.Equal(t, "/tmp/bellui-security-test.png", vis.img.File)
+		assert.Equal(t, "/tmp/bellui-security-test.png", vis.img.File())
 	})
 
 	t.Run("nil source renders placeholder", func(t *testing.T) {
 		seg := &ImageSegment{Source: nil}
-		rt := &RichText{Segments: []RichTextSegment{seg}, AllowRemoteContent: true}
+		rt := &RichText{segments: []RichTextSegment{seg}, allowRemoteContent: true}
 
 		vis := rt.cachedSegmentVisual(seg, 0).(*richImage)
-		assert.Empty(t, vis.img.File)
-		assert.NotNil(t, vis.img.Resource)
+		assert.Empty(t, vis.img.File())
+		assert.NotNil(t, vis.img.Resource())
 	})
 }
 
@@ -124,7 +124,7 @@ func TestRichText_UntrustedLinkTapNeverReachesOpenURL(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			rec.opened = nil
 			links := 0
-			for i, seg := range rt.Segments {
+			for i, seg := range rt.segments {
 				links += tapLinks(t, rt, seg, i)
 			}
 			require.Equal(t, len(hostile)+len(safe), links, "every link must be parsed as a link")
@@ -140,7 +140,7 @@ func tapLinks(t *testing.T, rt *RichText, seg RichTextSegment, offset int) int {
 	switch s := seg.(type) {
 	case *HyperlinkSegment:
 		box := rt.cachedSegmentVisual(s, offset).(*bellui.Container)
-		box.Objects[0].(*Hyperlink).invokeAction()
+		box.Objects()[0].(*Hyperlink).fireTapped()
 		return 1
 	case *ParagraphSegment:
 		n := 0

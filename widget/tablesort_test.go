@@ -5,11 +5,11 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/model"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/model"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -184,8 +184,8 @@ func TestTableSorter_HeaderClickSortsViaWidget(t *testing.T) {
 	proxy, table, sorter := newSortFixture()
 
 	// Build a header cell and bind it to column 0 (name) via the Table's hooks.
-	hdr := table.CreateHeader()
-	table.UpdateHeader(widget.TableCellID{Row: -1, Col: 0}, hdr)
+	hdr := table.CreateHeader()()
+	table.UpdateHeader()(widget.TableCellID{Row: -1, Col: 0}, hdr)
 
 	tappable, ok := hdr.(event.Tappable)
 	assert.True(t, ok, "sort header must be Tappable so it receives header clicks")
@@ -199,8 +199,8 @@ func TestTableSorter_HeaderClickSortsViaWidget(t *testing.T) {
 	assert.Equal(t, []string{"Cy", "Bo", "Ada"}, displayNames(proxy))
 
 	// A header not bound to a sortable column (row-number header) is inert.
-	rowHdr := table.CreateHeader()
-	table.UpdateHeader(widget.TableCellID{Row: 3, Col: -1}, rowHdr)
+	rowHdr := table.CreateHeader()()
+	table.UpdateHeader()(widget.TableCellID{Row: 3, Col: -1}, rowHdr)
 	test.Tap(rowHdr.(event.Tappable))
 	assert.Equal(t, widget.SortDescending, sorter.DirectionOf(0), "unrelated header tap must not change sort")
 }

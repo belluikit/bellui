@@ -17,12 +17,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/model"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/model"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const rowCount = 100_000
@@ -50,10 +51,10 @@ func main() {
 		func(item string, o core.CanvasObject) {
 			lbl := o.(*widget.Label)
 			if sel.IsSelected(item) { // app-driven multi-select highlight
-				lbl.TextStyle.Bold = true
+				lbl.SetTextStyle(bellui.TextStyle{Bold: true})
 				lbl.SetText("● " + item)
 			} else {
-				lbl.TextStyle.Bold = false
+				lbl.SetTextStyle(bellui.TextStyle{Bold: false})
 				lbl.SetText(item)
 			}
 		},
@@ -68,10 +69,10 @@ func main() {
 	sorted.AddListener(listenerFunc(updateStatus))
 
 	// Tap toggles selection; we paint our own highlight so drop the built-in one.
-	list.OnSelected = func(id widget.ListItemID) {
+	list.SetOnSelected(func(id widget.ListItemID) {
 		list.Unselect(id)
 		sel.ToggleIndex(id)
-	}
+	})
 
 	applyFilter := func(q string) {
 		if q == "" {
@@ -84,11 +85,11 @@ func main() {
 		})
 	}
 	search := widget.NewSearchField(applyFilter)
-	search.OnChanged = applyFilter // live filter as the user types
+	search.SetOnChanged(applyFilter) // live filter as the user types
 
 	ascending := false
 	sortBtn := widget.NewButton("Sort: off", nil)
-	sortBtn.OnTapped = func() {
+	sortBtn.SetOnTapped(func() {
 		ascending = !ascending
 		if ascending {
 			sorted.SetLess(model.StringLess)
@@ -97,7 +98,7 @@ func main() {
 			sorted.SetLess(nil)
 			sortBtn.SetText("Sort: off")
 		}
-	}
+	})
 
 	clearSel := widget.NewButton("Clear selection", func() { sel.Clear() })
 

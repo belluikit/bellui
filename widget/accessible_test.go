@@ -6,11 +6,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // --- Button ---
@@ -67,16 +67,16 @@ func TestCheck_AccessibleState(t *testing.T) {
 
 func TestCheck_AccessibleState_Partial(t *testing.T) {
 	c := NewCheck("Mixed", nil)
-	c.Partial = true
+	c.partial = true
 	assert.True(t, c.AccessibleState().Has(core.StatePartial))
 }
 
 func TestCheck_PerformAccessibleAction(t *testing.T) {
 	c := NewCheck("Toggle", nil)
 	c.PerformAccessibleAction(core.ActionToggle)
-	assert.True(t, c.Checked)
+	assert.True(t, c.checked)
 	c.PerformAccessibleAction(core.ActionToggle)
-	assert.False(t, c.Checked)
+	assert.False(t, c.checked)
 }
 
 // --- Entry ---
@@ -85,17 +85,17 @@ func TestEntry_AccessibleRole(t *testing.T) {
 	e := NewEntry()
 	assert.Equal(t, core.RoleTextBox, e.AccessibleRole())
 
-	e.Password = true
+	e.password = true
 	assert.Equal(t, core.RolePasswordField, e.AccessibleRole())
 
-	e.Password = false
-	e.MultiLine = true
+	e.password = false
+	e.multiLine = true
 	assert.Equal(t, core.RoleMultiLineTextBox, e.AccessibleRole())
 }
 
 func TestEntry_AccessibleLabel(t *testing.T) {
 	e := NewEntry()
-	e.PlaceHolder = "Enter name"
+	e.placeHolder = "Enter name"
 	assert.Equal(t, "Enter name", e.AccessibleLabel())
 }
 
@@ -119,11 +119,11 @@ func TestEntry_AccessibleActions_UndoRedo(t *testing.T) {
 	assert.Equal(t, []string{core.ActionUndo}, a11yActionNames(e.AccessibleActions()))
 
 	e.PerformAccessibleAction(core.ActionUndo)
-	assert.Equal(t, "", e.Text)
+	assert.Equal(t, "", e.text)
 	assert.Equal(t, []string{core.ActionRedo}, a11yActionNames(e.AccessibleActions()))
 
 	e.PerformAccessibleAction(core.ActionRedo)
-	assert.Equal(t, "hello", e.Text)
+	assert.Equal(t, "hello", e.text)
 	assert.Equal(t, []string{core.ActionUndo}, a11yActionNames(e.AccessibleActions()))
 }
 
@@ -132,9 +132,9 @@ func TestEntry_AccessibleActions_Gated(t *testing.T) {
 	e.InsertText("hello")
 	assert.NotEmpty(t, e.AccessibleActions())
 
-	e.ReadOnly = true
+	e.readOnly = true
 	assert.Empty(t, e.AccessibleActions(), "read-only entries offer no undo/redo")
-	e.ReadOnly = false
+	e.readOnly = false
 
 	e.Disable()
 	assert.Empty(t, e.AccessibleActions(), "disabled entries offer no undo/redo")
@@ -154,11 +154,11 @@ func TestEntry_PerformAccessibleAction_UndoCancelsComposition(t *testing.T) {
 	e.Compose(&event.PreeditEvent{Text: "x", CursorPos: 1})
 
 	e.PerformAccessibleAction(core.ActionUndo)
-	assert.Equal(t, "", e.Text, "undo applied to the document")
+	assert.Equal(t, "", e.text, "undo applied to the document")
 	assert.NotContains(t, e.textProvider().String(), "x", "the preedit was cancelled, not committed")
 
 	e.PerformAccessibleAction(core.ActionRedo)
-	assert.Equal(t, "hello", e.Text, "no orphaned preedit leaked into history replay")
+	assert.Equal(t, "hello", e.text, "no orphaned preedit leaked into history replay")
 }
 
 func TestRichEntry_PerformAccessibleAction_UndoCancelsComposition(t *testing.T) {
@@ -177,7 +177,7 @@ func TestEntry_PerformAccessibleAction_UnknownIsNoOp(t *testing.T) {
 	e := NewEntry()
 	e.InsertText("hello")
 	e.PerformAccessibleAction("sparkle")
-	assert.Equal(t, "hello", e.Text)
+	assert.Equal(t, "hello", e.text)
 }
 
 func TestRichEntry_AccessibleActions_UndoRedo(t *testing.T) {
@@ -204,7 +204,7 @@ func TestEntry_AccessibleState(t *testing.T) {
 	assert.True(t, e.AccessibleState().Has(core.StateDisabled))
 
 	e.Enable()
-	e.ReadOnly = true
+	e.readOnly = true
 	assert.True(t, e.AccessibleState().Has(core.StateReadOnly))
 }
 
@@ -227,24 +227,24 @@ func TestSlider_AccessibleRange(t *testing.T) {
 
 func TestSlider_AccessibleValue(t *testing.T) {
 	s := NewSlider(0, 100)
-	s.Step = 1
+	s.step = 1
 	s.SetValue(42)
 	assert.Equal(t, "42", s.AccessibleValue())
 
-	s.Step = 0.5
+	s.step = 0.5
 	assert.Equal(t, "42.0", s.AccessibleValue())
 }
 
 func TestSlider_PerformAccessibleAction(t *testing.T) {
 	s := NewSlider(0, 10)
-	s.Step = 1
+	s.step = 1
 	s.SetValue(5)
 
 	s.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 6.0, s.Value)
+	assert.Equal(t, 6.0, s.value)
 
 	s.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 5.0, s.Value)
+	assert.Equal(t, 5.0, s.value)
 }
 
 // --- RangeSlider ---
@@ -283,25 +283,25 @@ func TestRangeSliderThumb_AccessibleRoleAndActions(t *testing.T) {
 
 func TestRangeSliderThumb_AdjustIndependently(t *testing.T) {
 	s := NewRangeSlider(0, 100)
-	s.Step = 5
+	s.step = 5
 	s.SetValues(20, 80)
 	low := &rangeSliderThumb{slider: s, high: false}
 	high := &rangeSliderThumb{slider: s, high: true}
 
 	// The low thumb adjusts the low value only.
 	low.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 25.0, s.LowValue)
-	assert.Equal(t, 80.0, s.HighValue)
+	assert.Equal(t, 25.0, s.lowValue)
+	assert.Equal(t, 80.0, s.highValue)
 
 	// The high thumb adjusts the high value only — directly, with no mode switch.
 	high.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 75.0, s.HighValue)
-	assert.Equal(t, 25.0, s.LowValue, "adjusting the high thumb must not move the low thumb")
+	assert.Equal(t, 75.0, s.highValue)
+	assert.Equal(t, 25.0, s.lowValue, "adjusting the high thumb must not move the low thumb")
 }
 
 func TestRangeSliderThumb_ClampsToOtherThumb(t *testing.T) {
 	s := NewRangeSlider(0, 100)
-	s.Step = 10
+	s.step = 10
 	s.SetValues(50, 60)
 	low := &rangeSliderThumb{slider: s, high: false}
 
@@ -309,8 +309,8 @@ func TestRangeSliderThumb_ClampsToOtherThumb(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		low.PerformAccessibleAction(core.ActionIncrement)
 	}
-	assert.Equal(t, 60.0, s.LowValue)
-	assert.Equal(t, 60.0, s.HighValue)
+	assert.Equal(t, 60.0, s.lowValue)
+	assert.Equal(t, 60.0, s.highValue)
 }
 
 // A disabled RangeSlider must reach a screen reader. The thumb proxies are the
@@ -337,17 +337,17 @@ func TestRangeSliderThumb_AccessibleState_Disabled(t *testing.T) {
 // performing it must not move a thumb.
 func TestRangeSliderThumb_Disabled_ActionDoesNothing(t *testing.T) {
 	s := NewRangeSlider(0, 100)
-	s.Step = 10
+	s.step = 10
 	s.SetValuesSilently(20, 80)
 	s.Disable()
 
 	changed := 0
-	s.OnChanged = func(float64, float64) { changed++ }
+	s.onChanged = func(float64, float64) { changed++ }
 
 	(&rangeSliderThumb{slider: s, high: false}).PerformAccessibleAction(core.ActionIncrement)
 	(&rangeSliderThumb{slider: s, high: true}).PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 20.0, s.LowValue)
-	assert.Equal(t, 80.0, s.HighValue)
+	assert.Equal(t, 20.0, s.lowValue)
+	assert.Equal(t, 80.0, s.highValue)
 	assert.Zero(t, changed)
 }
 
@@ -355,30 +355,30 @@ func TestRangeSliderThumb_DefaultStep(t *testing.T) {
 	s := NewRangeSlider(0, 100) // Step unset -> a11yStep is (max-min)/100 = 1
 	s.SetValues(20, 80)
 	(&rangeSliderThumb{slider: s, high: false}).PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 21.0, s.LowValue)
+	assert.Equal(t, 21.0, s.lowValue)
 }
 
 // A screen-reader adjustment is a complete interaction, so it reports the
 // change as settled — previously asserted only to move a thumb, not to report it.
 func TestRangeSliderThumb_ReportsChange(t *testing.T) {
 	s := NewRangeSlider(0, 100)
-	s.Step = 5
+	s.step = 5
 	s.SetValuesSilently(20, 80)
 	low := &rangeSliderThumb{slider: s, high: false}
 
 	changed, ended := 0, 0
-	s.OnChanged = func(float64, float64) { changed++ }
-	s.OnChangeEnded = func(float64, float64) { ended++ }
+	s.onChanged = func(float64, float64) { changed++ }
+	s.onChangeEnded = func(float64, float64) { ended++ }
 
 	low.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 25.0, s.LowValue)
+	assert.Equal(t, 25.0, s.lowValue)
 	assert.Equal(t, 1, changed)
 	assert.Equal(t, 1, ended)
 
 	// An adjustment blocked by the other thumb moves nothing and reports nothing.
 	s.SetValuesSilently(80, 80)
 	low.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 80.0, s.LowValue)
+	assert.Equal(t, 80.0, s.lowValue)
 	assert.Equal(t, 1, changed)
 	assert.Equal(t, 1, ended)
 }
@@ -449,14 +449,14 @@ func TestTimePicker_HeaderAdjust_ChangesTime(t *testing.T) {
 	r := TempWidgetRendererTimePicker(t, tp)
 
 	r.hourBtn.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 11, tp.Hour)
+	assert.Equal(t, 11, tp.hour)
 	r.hourBtn.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 10, tp.Hour)
+	assert.Equal(t, 10, tp.hour)
 
 	r.minuteBtn.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 31, tp.Minute)
+	assert.Equal(t, 31, tp.minute)
 	r.minuteBtn.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 30, tp.Minute)
+	assert.Equal(t, 30, tp.minute)
 }
 
 func TestTimePicker_HeaderAdjust_Wraps(t *testing.T) {
@@ -465,9 +465,9 @@ func TestTimePicker_HeaderAdjust_Wraps(t *testing.T) {
 	r := TempWidgetRendererTimePicker(t, tp)
 
 	r.hourBtn.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 0, tp.Hour, "hour wraps 23 -> 0")
+	assert.Equal(t, 0, tp.hour, "hour wraps 23 -> 0")
 	r.minuteBtn.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 59, tp.Minute, "minute wraps 0 -> 59")
+	assert.Equal(t, 59, tp.minute, "minute wraps 0 -> 59")
 }
 
 func TempWidgetRendererTimePicker(t *testing.T, tp *TimePicker) *timePickerRenderer {
@@ -498,7 +498,7 @@ func TestSelect_AccessibleRole(t *testing.T) {
 
 func TestSelect_AccessibleLabel(t *testing.T) {
 	s := NewSelect([]string{"A", "B"}, nil)
-	s.PlaceHolder = "Choose"
+	s.placeHolder = "Choose"
 	assert.Equal(t, "Choose", s.AccessibleLabel())
 
 	s.SetSelected("A")
@@ -516,14 +516,14 @@ func TestSwitch_AccessibleState(t *testing.T) {
 	s := NewSwitch(nil)
 	assert.False(t, s.AccessibleState().Has(core.StateChecked))
 
-	s.On = true
+	s.on = true
 	assert.True(t, s.AccessibleState().Has(core.StateChecked))
 }
 
 func TestSwitch_PerformAccessibleAction(t *testing.T) {
 	s := NewSwitch(nil)
 	s.PerformAccessibleAction(core.ActionToggle)
-	assert.True(t, s.On)
+	assert.True(t, s.on)
 }
 
 // --- ProgressBar ---
@@ -568,9 +568,9 @@ func TestSpinBox_PerformAccessibleAction(t *testing.T) {
 	s := NewSpinBox(0, 10, 1)
 	s.SetValue(5)
 	s.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 6.0, s.Value)
+	assert.Equal(t, 6.0, s.value)
 	s.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 5.0, s.Value)
+	assert.Equal(t, 5.0, s.value)
 }
 
 // --- Hyperlink ---
@@ -653,7 +653,7 @@ func TestTable_AccessibleGridDimensions(t *testing.T) {
 	assert.Equal(t, 40, node.GridRows)
 	assert.Equal(t, 7, node.GridCols)
 
-	tb.Length = nil
+	tb.length = nil
 	rows, cols = tb.AccessibleGridDimensions()
 	assert.Zero(t, rows)
 	assert.Zero(t, cols)
@@ -762,7 +762,7 @@ func TestMenuItem_Accessible(t *testing.T) {
 	belluiItem := bellui.NewMenuItem("Copy", func() { triggered = true })
 	belluiItem.Checked = true
 	parent := NewMenu(bellui.NewMenu("", belluiItem))
-	item := parent.Items[0].(*menuItem)
+	item := parent.items[0].(*menuItem)
 
 	assert.Equal(t, core.RoleMenuItem, item.AccessibleRole())
 	assert.Equal(t, "Copy", item.AccessibleLabel())
@@ -918,19 +918,19 @@ func TestPasswordRevealer_Accessible(t *testing.T) {
 	test.NewTempApp(t)
 	entry := NewPasswordEntry()
 	entry.SetText("secret")
-	pr := entry.ActionItem.(*passwordRevealer)
+	pr := entry.actionItem.(*passwordRevealer)
 
 	assert.Equal(t, core.RoleButton, pr.AccessibleRole())
 	assert.Equal(t, "Show password", pr.AccessibleLabel())
 
 	pr.PerformAccessibleAction(core.ActionPress)
-	assert.False(t, entry.Password, "press must reveal the password")
+	assert.False(t, entry.password, "press must reveal the password")
 	assert.Equal(t, "Hide password", pr.AccessibleLabel())
 
 	entry.Disable()
 	assert.True(t, pr.AccessibleState().Has(core.StateDisabled))
 	pr.PerformAccessibleAction(core.ActionPress)
-	assert.False(t, entry.Password, "press must stay inert while disabled")
+	assert.False(t, entry.password, "press must stay inert while disabled")
 }
 
 // --- TreeView rows (pre-rebrand tracker #532) ---
@@ -983,7 +983,7 @@ func TestTreeViewItem_Accessible(t *testing.T) {
 func TestTreeViewItem_AccessibleLabel_CustomContent(t *testing.T) {
 	test.NewTempApp(t)
 	tv := NewTreeView()
-	tv.CreateNode = func(branch bool) core.CanvasObject { return NewLabel("custom") }
+	tv.createNode = func(branch bool) core.CanvasObject { return NewLabel("custom") }
 	tv.SetChildren("", []TreeViewNode{{ID: "a", Text: "Node A"}})
 
 	item := newTreeViewItem(tv, NewLabel("custom"), false)

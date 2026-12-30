@@ -5,13 +5,13 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,7 +24,7 @@ func rtlTable() *Table {
 		func() (int, int) { return 40, 12 },
 		func() core.CanvasObject { return NewLabel("cell") },
 		func(id TableCellID, o core.CanvasObject) { o.(*Label).SetText(fmt.Sprintf("%d,%d", id.Row, id.Col)) })
-	tb.StickyColumnCount = 1
+	tb.stickyColumnCount = 1
 	return tb
 }
 
@@ -50,6 +50,7 @@ func tableDirections(t *testing.T, f func(t *testing.T, rtl bool, w bellui.Windo
 				w.Canvas().(interface{ SetDirection(bellui.Direction) }).SetDirection(bellui.DirectionRTL)
 			}
 			w.Resize(geo.NewSize(420, 300))
+			w.Canvas().Capture() // the header and sticky strips get their renderers
 			f(t, c.name != "ltr", w, tb)
 		})
 	}

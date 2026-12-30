@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package bellui.settings.v1;
 
-option go_package = "github.com/belluikit/bellui/internal/settings/settingspb;settingspb";
+option go_package = "github.com/belluikit/bellui/v2/internal/settings/settingspb;settingspb";
 
 // Settings is the wire schema for the global bellui settings store, encoded in the
 // textual PXF format (settings.pxf, replacing the legacy settings.json). It

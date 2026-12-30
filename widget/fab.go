@@ -3,13 +3,16 @@ package widget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // FABStyle determines the color scheme of a FAB.
@@ -39,7 +42,7 @@ var (
 func (f *FAB) AccessibleRole() core.AccessibleRole { return core.RoleButton }
 
 // AccessibleLabel returns the FAB text (empty for icon-only FABs).
-func (f *FAB) AccessibleLabel() string { return f.Text }
+func (f *FAB) AccessibleLabel() string { return f.text }
 
 // AccessibleActions returns the "press" action.
 func (f *FAB) AccessibleActions() []core.AccessibleAction {
@@ -48,46 +51,149 @@ func (f *FAB) AccessibleActions() []core.AccessibleAction {
 
 // PerformAccessibleAction invokes the FAB's tap handler.
 func (f *FAB) PerformAccessibleAction(name string) {
-	if name == core.ActionPress && !f.Disabled() && f.OnTapped != nil {
+	if name == core.ActionPress && !f.Disabled() && f.hears() {
 		internalWidget.TapPress(&f.pressTarget, nil)
-		f.OnTapped()
+		f.fireTapped()
 	}
 }
 
 // FAB is a Material Design 3 Floating Action Button.
-// Set Text for an Extended FAB (icon + label), leave empty for a standard FAB (icon only).
+// With a text it is an Extended FAB (icon + label), without one a standard FAB (icon only).
 type FAB struct {
 	DisableableWidget
 	pressTarget
-	Icon     bellui.Resource
-	Text     string // empty = regular FAB, non-empty = Extended FAB
-	Style    FABStyle
-	OnTapped func() `json:"-"`
+	icon  bellui.Resource
+	text  string // empty = regular FAB, non-empty = Extended FAB
+	style FABStyle
+
+	onTapped        func()
+	tappedListeners listen.List[func()]
 
 	hovered bool
 }
 
 // NewFAB creates a standard (icon-only) FAB.
 func NewFAB(icon bellui.Resource, tapped func()) *FAB {
-	f := &FAB{Icon: icon, OnTapped: tapped}
+	f := &FAB{icon: icon, onTapped: tapped}
 	f.ExtendBaseWidget(f)
 	return f
 }
 
 // NewExtendedFAB creates an extended FAB with icon and label.
 func NewExtendedFAB(text string, icon bellui.Resource, tapped func()) *FAB {
-	f := &FAB{Text: text, Icon: icon, OnTapped: tapped}
+	f := &FAB{text: text, icon: icon, onTapped: tapped}
 	f.ExtendBaseWidget(f)
 	return f
+}
+
+// Icon is the icon of the FAB, or nil if there is none.
+//
+// Since: 2.0
+func (f *FAB) Icon() bellui.Resource {
+	own.Check()
+	return f.icon
+}
+
+// SetIcon sets the icon, or none with nil.
+//
+// Since: 2.0
+func (f *FAB) SetIcon(icon bellui.Resource) {
+	own.Check()
+	if sameResource(f.icon, icon) {
+		return
+	}
+	f.icon = icon
+	f.stateChanged(tree.Paint)
+}
+
+// Text is the label of an extended FAB, or empty for a standard one.
+//
+// Since: 2.0
+func (f *FAB) Text() string {
+	own.Check()
+	return f.text
+}
+
+// SetText sets the label. With one, the FAB is an extended FAB. Without, it is a
+// standard one that shows only the icon.
+//
+// Since: 2.0
+func (f *FAB) SetText(text string) {
+	own.Check()
+	if f.text == text {
+		return
+	}
+	f.text = text
+	f.stateChanged(tree.Layout)
+}
+
+// Style is the color scheme of the FAB.
+//
+// Since: 2.0
+func (f *FAB) Style() FABStyle {
+	own.Check()
+	return f.style
+}
+
+// SetStyle sets the color scheme.
+//
+// Since: 2.0
+func (f *FAB) SetStyle(style FABStyle) {
+	own.Check()
+	if f.style == style {
+		return
+	}
+	f.style = style
+	f.stateChanged(tree.Paint)
+}
+
+// OnTapped is the handler [FAB.SetOnTapped] set, or nil.
+//
+// Since: 2.0
+func (f *FAB) OnTapped() func() {
+	own.Check()
+	return f.onTapped
+}
+
+// SetOnTapped sets the one function to call when the FAB is tapped, in place of
+// the one it had. It belongs to whoever makes the widget; other code uses
+// [FAB.AddTappedListener].
+//
+// Since: 2.0
+func (f *FAB) SetOnTapped(tapped func()) {
+	own.Check()
+	f.onTapped = tapped
+}
+
+// AddTappedListener adds a function to call when the FAB is tapped, after the
+// handler and the listeners added before. The function it returns removes it.
+//
+// Since: 2.0
+func (f *FAB) AddTappedListener(tapped func()) (remove func()) {
+	own.Check()
+	return f.tappedListeners.Add(tapped)
+}
+
+// fireTapped tells the handler and then the listeners.
+func (f *FAB) fireTapped() {
+	if f := f.onTapped; f != nil {
+		f()
+	}
+	f.tappedListeners.Each(func(tapped func()) { tapped() })
+}
+
+// hears reports whether a tap does anything.
+func (f *FAB) hears() bool {
+	return f.onTapped != nil || !f.tappedListeners.Empty()
 }
 
 func (f *FAB) Tapped(ev *event.PointEvent) {
 	if f.Disabled() {
 		return
 	}
-	if f.OnTapped != nil {
+	if f.hears() {
 		internalWidget.TapPress(&f.pressTarget, ev)
-		f.OnTapped()
+		f.fireTapped()
 	}
 }
 
@@ -102,7 +208,7 @@ func (f *FAB) HoverOut() {
 
 // pressShape is the whole FAB, in its icon's colour (#1091).
 func (f *FAB) pressShape() (internalWidget.PressShape, bool) {
-	if f.Disabled() || f.OnTapped == nil {
+	if f.Disabled() || !f.hears() {
 		return internalWidget.PressShape{}, false
 	}
 	th := f.Theme()
@@ -115,7 +221,7 @@ func (f *FAB) pressShape() (internalWidget.PressShape, bool) {
 
 // contentColorName is the colour of the FAB's icon and label for its style.
 func (f *FAB) contentColorName() bellui.ThemeColorName {
-	switch f.Style {
+	switch f.style {
 	case FABStyleSurface:
 		return theme.ColorNamePrimary
 	case FABStyleSecondary:
@@ -132,20 +238,30 @@ func (f *FAB) MinSize() geo.Size {
 	return f.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (f *FAB) HeightForWidth(width float32) float32 {
+	f.ExtendBaseWidget(f)
+	return f.BaseWidget.HeightForWidth(width)
+}
+
 func (f *FAB) CreateRenderer() core.WidgetRenderer {
 	f.ExtendBaseWidget(f)
 	bg := canvas.NewRectangle(color.Transparent)
-	icon := canvas.NewImageFromResource(f.Icon)
-	icon.FillMode = canvas.ImageFillContain
+	icon := canvas.NewImageFromResource(f.icon)
+	icon.SetFillMode(canvas.ImageFillContain)
 
 	ripple := internalWidget.AttachPress(&f.pressTarget, f.pressShape)
 	objects := []core.CanvasObject{bg, ripple, icon}
 	var label *canvas.Text
-	if f.Text != "" {
+	if f.text != "" {
 		th := f.Theme()
 		v := bellui.CurrentApp().Settings().ThemeVariant()
-		label = canvas.NewText(f.Text, th.Color(theme.ColorNameOnPrimaryContainer, v))
-		label.TextStyle.Bold = true
+		label = canvas.NewText(f.text, th.Color(theme.ColorNameOnPrimaryContainer, v))
+		style := label.TextStyle()
+		style.Bold = true
+		label.SetTextStyle(style)
 		objects = append(objects, label)
 	}
 
@@ -174,10 +290,10 @@ func (r *fabRenderer) MinSize() geo.Size {
 	th := r.fab.Theme()
 	fabSize := th.Size(theme.SizeNameFABSize)
 	iconSize := th.Size(theme.SizeNameIconSize)
-	if r.fab.Text != "" {
+	if r.fab.text != "" {
 		// Extended FAB: icon + padding + text + padding
 		labelSize := th.Size(theme.SizeNameLabelLarge)
-		textWidth := bellui.MeasureText(r.fab.Text, labelSize, bellui.TextStyle{Bold: true}).Width
+		textWidth := bellui.MeasureText(r.fab.text, labelSize, bellui.TextStyle{Bold: true}).Width
 		return geo.NewSize(fabExtendedPadLeading+iconSize+fabExtendedIconTextGap+textWidth+fabExtendedPadTrailing, fabSize)
 	}
 	return geo.NewSize(fabSize, fabSize) // Standard FAB
@@ -188,7 +304,7 @@ func (r *fabRenderer) Layout(size geo.Size) {
 	th := r.fab.Theme()
 	iconSize := th.Size(theme.SizeNameIconSize)
 
-	if r.fab.Text != "" {
+	if r.fab.text != "" {
 		// Extended: icon leading, label after it
 		r.icon.Resize(geo.NewSize(iconSize, iconSize))
 		r.icon.Move(geo.NewPos(fabExtendedPadLeading, (size.Height-iconSize)/2))
@@ -217,7 +333,7 @@ func (r *fabRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	var bgColor, fgColor bellui.ThemeColorName
-	switch r.fab.Style {
+	switch r.fab.style {
 	case FABStyleSurface:
 		bgColor, fgColor = theme.ColorNameSurfaceContainerHigh, theme.ColorNamePrimary
 	case FABStyleSecondary:
@@ -239,30 +355,29 @@ func (r *fabRenderer) Refresh() {
 		bg = blendColor(bg, theme.StateLayerHover(th.Color(fgColor, v)))
 	}
 
-	r.bg.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	r.bg.SetCornerRadius(th.Size(theme.SizeNameShapeLarge))
 
-	r.bg.FillColor = bg
+	r.bg.SetFillColor(bg)
 	r.bg.Refresh()
 
-	if r.fab.Icon != nil {
-		r.icon.Resource = theme.NewColoredResource(r.fab.Icon, fgColor)
-		r.icon.Refresh()
-	}
+	setColoredIcon(r.icon, r.fab.icon, fgColor)
 
-	if r.fab.Text != "" && r.label == nil {
+	if r.fab.text != "" && r.label == nil {
 		// Text was set after creation; create the label now.
-		r.label = canvas.NewText(r.fab.Text, th.Color(fgColor, v))
-		r.label.TextStyle.Bold = true
+		r.label = canvas.NewText(r.fab.text, th.Color(fgColor, v))
+		style := r.label.TextStyle()
+		style.Bold = true
+		r.label.SetTextStyle(style)
 		r.SetObjects(append(r.Objects(), r.label))
-	} else if r.fab.Text == "" && r.label != nil {
+	} else if r.fab.text == "" && r.label != nil {
 		// Text was cleared; remove the label, keeping the press ripple (#1225).
 		r.label = nil
 		r.SetObjects([]core.CanvasObject{r.bg, r.ripple, r.icon})
 	}
 	if r.label != nil {
-		r.label.Text = r.fab.Text
-		r.label.Color = th.Color(fgColor, v)
-		r.label.TextSize = th.Size(theme.SizeNameLabelLarge)
+		r.label.SetText(r.fab.text)
+		r.label.SetColor(th.Color(fgColor, v))
+		r.label.SetTextSize(th.Size(theme.SizeNameLabelLarge))
 		r.label.Refresh()
 	}
 

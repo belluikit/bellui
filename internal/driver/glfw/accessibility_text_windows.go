@@ -11,10 +11,10 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/internal/textinput"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/textinput"
 )
 
 // This file is the Go half of the UIA Text pattern (pre-rebrand tracker #487): Narrator/NVDA

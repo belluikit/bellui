@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	. "github.com/belluikit/bellui/internal/oksvg"
-	. "github.com/belluikit/bellui/internal/rasterx"
+	. "github.com/belluikit/bellui/v2/internal/oksvg"
+	. "github.com/belluikit/bellui/v2/internal/rasterx"
 )
 
 // drawTransformed draws a full-size 24×24 square inside a group carrying the

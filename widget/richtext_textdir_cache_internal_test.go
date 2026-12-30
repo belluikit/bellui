@@ -6,13 +6,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/uidir"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/uidir"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // refreshIn refreshes rt with s ambient, as BaseWidget.Refresh does in the
@@ -24,7 +24,7 @@ func refreshIn(t *testing.T, rt *RichText, s uidir.Scope) float32 {
 	rt.Refresh()
 	r := cache.Renderer(rt)
 	for _, o := range r.Objects() {
-		if txt, ok := o.(*canvas.Text); ok && txt.Text != "" {
+		if txt, ok := o.(*canvas.Text); ok && txt.Text() != "" {
 			return txt.Position().X
 		}
 	}

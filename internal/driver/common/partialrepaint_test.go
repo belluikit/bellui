@@ -6,16 +6,18 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // fakeSizeable is a minimal SizeableCanvas: PartialDirtyRegion only needs
@@ -34,6 +36,7 @@ func (f *fakeSizeable) Size() geo.Size { return f.size }
 func (f *fakeSizeable) MarkPlacementDirty(o core.CanvasObject) { f.c.MarkPlacementDirty(o) }
 
 func (f *fakeSizeable) MarkMinSizeDirty(o core.CanvasObject) { f.c.MarkMinSizeDirty(o) }
+func (f *fakeSizeable) Remeasure(o core.CanvasObject)        { f.c.Remeasure(o) }
 
 func (f *fakeSizeable) SetDirty() {}
 
@@ -225,6 +228,56 @@ func TestPartialDirtyRegion_KeepsWalkGeneration(t *testing.T) {
 	assert.Equal(t, gen, c.walkGen)
 }
 
+// TestPartialDirtyRegion_ClipChanged pins that a clip that comes or goes, or
+// gets other corners, repaints all that a container holds: also what sticks out
+// of it, which has moved nowhere.
+func TestPartialDirtyRegion_ClipChanged(t *testing.T) {
+	test.NewTempApp(t)
+
+	deep := canvas.NewRectangle(color.White)
+	deep.Resize(geo.NewSize(20, 20))
+	deep.Move(geo.NewPos(100, 100))
+	inner := container.NewWithoutLayout(deep)
+	inner.Resize(geo.NewSize(10, 10))
+	// A clip of its own, so far out that no walk goes into it under owner's clip.
+	far := container.NewWithoutLayout(canvas.NewRectangle(color.White))
+	far.SetClipToBounds(true)
+	far.Objects()[0].Resize(geo.NewSize(20, 20))
+	far.Resize(geo.NewSize(20, 20))
+	far.Move(geo.NewPos(300, 300))
+	owner := container.NewWithoutLayout(inner, far)
+	owner.Resize(geo.NewSize(30, 30))
+	owner.Move(geo.NewPos(40, 40))
+	content := container.NewWithoutLayout(owner)
+	content.Resize(geo.NewSize(400, 400))
+	c := newPartialCanvas(content, geo.NewSize(400, 400))
+	c.PartialDirtyRegion()
+
+	covers := func(what string, x1, y1, x2, y2 float32) {
+		t.Helper()
+		tree.Settle()
+		pos, sz, set := c.PartialDirtyRegion()
+		require.True(t, set, what)
+		assert.True(t, pos.X <= x1 && pos.Y <= y1 && pos.X+sz.Width >= x2 && pos.Y+sz.Height >= y2,
+			"%s: the region is %v %v", what, pos, sz)
+		_, _, set = c.PartialDirtyRegion()
+		assert.False(t, set, "%s: a second frame has something to draw", what)
+	}
+	owner.SetClipToBounds(true)
+	covers("clip on", 40, 40, 360, 360)
+	node, ok := c.NodeFor(far)
+	require.True(t, ok)
+	require.True(t, node.childrenCulled, "the case proves nothing: the far one is walked")
+	owner.SetClipCornerRadius(8)
+	covers("rounder", 40, 40, 70, 70)
+	owner.SetClipToBounds(false)
+	covers("clip off", 40, 40, 360, 360)
+
+	owner.SetClipCornerRadius(12)
+	_, _, set := c.PartialDirtyRegion()
+	assert.False(t, set, "a radius without a clip changes nothing")
+}
+
 // TestPartialDirtyRegion_CulledClipOwner pins that the walk culls what the
 // paint walk culls (#496) and still clears what a culled subtree drew: the
 // children of a clip-owner that leaves its clip may draw outside it (shadows
@@ -238,11 +291,11 @@ func TestPartialDirtyRegion_CulledClipOwner(t *testing.T) {
 	child.Resize(geo.NewSize(50, 50))
 	child.Move(geo.NewPos(-10, -10))
 	owner := container.NewWithoutLayout(child)
-	owner.ClipToBounds = true
+	owner.SetClipToBounds(true)
 	owner.Resize(geo.NewSize(30, 30))
 	owner.Move(geo.NewPos(40, 40))
 	clip := container.NewWithoutLayout(owner)
-	clip.ClipToBounds = true
+	clip.SetClipToBounds(true)
 	clip.Resize(geo.NewSize(200, 200))
 	content := container.NewWithoutLayout(clip)
 	content.Resize(geo.NewSize(400, 400))
@@ -276,7 +329,7 @@ func TestPartialDirtyRegion_BoxShadowReach(t *testing.T) {
 	test.NewTempApp(t)
 
 	shadow := canvas.NewBoxShadow(color.Black, 5) // drawn 10 past each side
-	shadow.OffsetY = 4
+	shadow.SetOffsetY(4)
 	shadow.Resize(geo.NewSize(20, 20))
 	shadow.Move(geo.NewPos(50, 50))
 	content := container.NewWithoutLayout(shadow)
@@ -315,6 +368,7 @@ func TestPartialDirtyRegion_LeftTree(t *testing.T) {
 			c.PartialDirtyRegion()
 
 			leave(content, label)
+			tree.Settle()
 			pos, sz, set := c.PartialDirtyRegion()
 			require.True(t, set, "the object's pixels must be cleared")
 			assert.LessOrEqual(t, pos.X, float32(200))
@@ -364,7 +418,7 @@ func TestPartialDirtyRegion_TextOutsideItsBox(t *testing.T) {
 	c := newPartialCanvas(content, geo.NewSize(400, 400))
 	c.PartialDirtyRegion()
 
-	text.Text = "Files"
+	text.SetText("Files")
 	text.Refresh()
 	min := canvas.NewText("File Transfer", color.White).MinSize()
 	pos, sz, set := c.PartialDirtyRegion()

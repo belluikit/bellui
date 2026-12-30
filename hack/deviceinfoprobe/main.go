@@ -43,11 +43,11 @@ import (
 
 	locale "github.com/jeandeaual/go-locale"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -56,7 +56,7 @@ func main() {
 
 	scaleLabel := widget.NewLabel("scale: collecting…")
 	localeLabel := widget.NewLabel("locales: collecting…")
-	localeLabel.Wrapping = bellui.TextWrapWord
+	localeLabel.SetWrapping(bellui.TextWrapWord)
 	var report func(trigger string)
 	// Mirrored, "first" is at the right edge (#1912).
 	first := widget.NewLabel("first")

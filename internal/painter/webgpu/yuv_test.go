@@ -11,10 +11,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/ycbcr/ycbcrtest"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/ycbcr/ycbcrtest"
 )
 
 const yuvBarW, yuvBarH = 8, 8
@@ -27,7 +27,7 @@ func TestYCbCrRasterDrawsTheColourBars(t *testing.T) {
 	w := len(ycbcrtest.BT601Limited) * yuvBarW
 	o := newOffscreenPainterSized(t, w, yuvBarH)
 	rast := canvas.NewRaster(nil)
-	rast.Streaming = true
+	rast.SetStreaming(true)
 	rast.Resize(geo.NewSize(float32(w), yuvBarH))
 	t.Cleanup(func() { cache.DeleteTexture(rast) })
 	frame := geo.NewSize(float32(w), yuvBarH)

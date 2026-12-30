@@ -1,4 +1,4 @@
-//go:build (linux || darwin || freebsd || openbsd || netbsd) && !android && !ios && !wasm
+//go:build (linux || darwin || freebsd || openbsd || netbsd) && !android && !ios && !wasm && !tinygo && !noos && !tamago
 
 package app
 
@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // singleInstanceBind implements the Unix (Linux/BSD/macOS) transport.

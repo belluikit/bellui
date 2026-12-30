@@ -5,15 +5,15 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // assertCircleShape checks that a press at at shows on circle, the control's
@@ -28,9 +28,9 @@ func assertCircleShape(t *testing.T, target pressEvents, t0 *widget.PressTarget,
 	}
 	assert.Equal(t, circle.Position(), r.Position(), "the pressed state is not on the control's circle")
 	assert.Equal(t, circle.Size(), r.Size())
-	assert.Equal(t, circle.Size().Width/2, r.CornerRadius, "the pressed state is not a circle")
-	assert.Equal(t, geo.NewPos(circle.Size().Width/2, circle.Size().Height/2), r.Center, "the ripple does not spread from the circle's centre")
-	assertSameRGB(t, test.Theme().Color(want, bellui.CurrentApp().Settings().ThemeVariant()), r.Color)
+	assert.Equal(t, circle.Size().Width/2, r.CornerRadius(), "the pressed state is not a circle")
+	assert.Equal(t, geo.NewPos(circle.Size().Width/2, circle.Size().Height/2), r.Center(), "the ripple does not spread from the circle's centre")
+	assertSameRGB(t, test.Theme().Color(want, bellui.CurrentApp().Settings().ThemeVariant()), r.Color())
 }
 
 func TestCheck_PressFeedback(t *testing.T) {
@@ -78,7 +78,7 @@ func TestSwitch_PressFeedback(t *testing.T) {
 	assertPressCycle(t, s, &s.pressTarget, s.HoverOut)
 	halo := cache.Renderer(s).(*switchRenderer).focusIndicator
 	assertCircleShape(t, s, &s.pressTarget, geo.NewPos(40, 5), halo, theme.ColorNameOnSurface)
-	s.On = true
+	s.on = true
 	s.Refresh()
 	assertCircleShape(t, s, &s.pressTarget, geo.NewPos(2, 5), halo, theme.ColorNamePrimary)
 	assertTapFromCode(t, &s.pressTarget, func() { s.TypedKey(&event.KeyEvent{Name: event.KeySpace}) })
@@ -92,7 +92,7 @@ func TestDateDayCell_PressFeedback(t *testing.T) {
 	test.NewTempApp(t)
 	c := newDateDayCell(func(*dateDayCell) {})
 	c.day, c.month, c.year = 3, 4, 2026
-	c.label.Color = test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant())
+	c.label.SetColor(test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()))
 	c.Resize(geo.NewSquareSize(40))
 	assertPressCycle(t, c, &c.pressTarget, c.HoverOut)
 	assertCircleShape(t, c, &c.pressTarget, geo.NewPos(1, 1), c.bg, theme.ColorNameOnSurface)

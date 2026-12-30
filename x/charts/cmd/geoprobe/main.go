@@ -22,16 +22,16 @@ import (
 	"sort"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 
-	"github.com/belluikit/bellui/x/charts/chart"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/chart"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 const countriesURL = "https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson"
@@ -170,7 +170,7 @@ func reportRasterCost() bool {
 	}
 
 	start := time.Now()
-	first := rast.Generator(900, 600)
+	first := rast.Generator()(900, 600)
 	firstCost := time.Since(start)
 	if first == nil {
 		return false
@@ -178,7 +178,7 @@ func reportRasterCost() bool {
 
 	start = time.Now()
 	for i := 0; i < 10; i++ {
-		rast.Generator(900, 600)
+		rast.Generator()(900, 600)
 	}
 	repaintCost := time.Since(start) / 10
 

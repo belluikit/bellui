@@ -8,14 +8,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/driver/embedded"
-	"github.com/belluikit/bellui/geo"
-	intNoos "github.com/belluikit/bellui/internal/driver/embedded"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/driver/embedded"
+	"github.com/belluikit/bellui/v2/geo"
+	intNoos "github.com/belluikit/bellui/v2/internal/driver/embedded"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // driverApp is the test app running on the driver under test.
@@ -123,6 +123,7 @@ func TestNoOSDriver_ThemeChangeReachesOpenWindows(t *testing.T) {
 		close(events)
 		<-stopped
 	}()
+	waitForLoop(d)
 
 	for _, step := range []struct {
 		name               string
@@ -167,6 +168,7 @@ func TestNoOSDriver_ThemeChangeWithoutWindows(t *testing.T) {
 		d.Run()
 		close(stopped)
 	}()
+	waitForLoop(d)
 	d.DoFromGoroutine(func() { settings.SetTheme(theme.DefaultTheme()) }, true)
 	close(events)
 	<-stopped

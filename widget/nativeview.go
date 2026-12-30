@@ -4,11 +4,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/layoutgen"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // NativeViewHost embeds an OS-owned view — a web view, a native video surface,
@@ -199,11 +198,19 @@ func (h *NativeViewHost) MinSize() geo.Size {
 	return h.min
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (h *NativeViewHost) HeightForWidth(width float32) float32 {
+	h.ExtendBaseWidget(h)
+	return h.BaseWidget.HeightForWidth(width)
+}
+
 // SetMinSize sets the smallest size this host should be laid out at. Use
 // device-independent points, not pixels, as with any other widget size.
 func (h *NativeViewHost) SetMinSize(min geo.Size) {
 	if h.min != min {
-		layoutgen.Changed()
+		h.node.Remeasure()
 	}
 	h.min = min
 }

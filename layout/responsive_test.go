@@ -7,15 +7,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/software"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/software"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func TestResponsiveLayout_SingleObjectFullWidth(t *testing.T) {
@@ -23,7 +23,7 @@ func TestResponsiveLayout_SingleObjectFullWidth(t *testing.T) {
 	c := layout.NewResponsiveLayout(obj) // no ratios: full row in every class
 	c.Resize(geo.NewSize(500, 300))
 
-	wrap := c.Objects[0]
+	wrap := c.Objects()[0]
 	assert.Equal(t, geo.NewPos(0, 0), wrap.Position())
 	assert.Equal(t, float32(500), wrap.Size().Width)
 	assert.Equal(t, float32(50), wrap.Size().Height, "row height follows the child's min height")
@@ -45,7 +45,7 @@ func TestResponsiveLayout_SizeClasses(t *testing.T) {
 		{1800, .1, "extra-large >=1600"},
 	} {
 		c.Resize(geo.NewSize(tt.width, 300))
-		assert.Equal(t, tt.ratio*tt.width, c.Objects[0].Size().Width, tt.name)
+		assert.Equal(t, tt.ratio*tt.width, c.Objects()[0].Size().Width, tt.name)
 	}
 }
 
@@ -54,9 +54,9 @@ func TestResponsiveLayout_RatioInheritance(t *testing.T) {
 	c := layout.NewResponsiveLayout(layout.Responsive(obj, 1, .5)) // expanded+ inherit .5
 
 	c.Resize(geo.NewSize(1000, 300))
-	assert.Equal(t, float32(500), c.Objects[0].Size().Width)
+	assert.Equal(t, float32(500), c.Objects()[0].Size().Width)
 	c.Resize(geo.NewSize(1800, 300))
-	assert.Equal(t, float32(900), c.Objects[0].Size().Width)
+	assert.Equal(t, float32(900), c.Objects()[0].Size().Width)
 }
 
 func TestResponsiveLayout_RowSharingAndWrap(t *testing.T) {
@@ -74,7 +74,7 @@ func TestResponsiveLayout_RowSharingAndWrap(t *testing.T) {
 
 	// Row 1: two halves share the width minus the padding between them.
 	half := (W - pad) / 2
-	w1, w2, w3 := c.Objects[0], c.Objects[1], c.Objects[2]
+	w1, w2, w3 := c.Objects()[0], c.Objects()[1], c.Objects()[2]
 	assert.Equal(t, geo.NewPos(0, 0), w1.Position())
 	assert.Equal(t, half, w1.Size().Width)
 	assert.Equal(t, geo.NewPos(half+pad, 0), w2.Position())
@@ -103,11 +103,11 @@ func TestResponsiveLayout_ThirdsFillRow(t *testing.T) {
 	c.Resize(geo.NewSize(W, 300))
 
 	// Float error in 3*(1/3) must not push the third object to a new row.
-	assert.Equal(t, float32(0), c.Objects[0].Position().Y)
-	assert.Equal(t, float32(0), c.Objects[1].Position().Y)
-	assert.Equal(t, float32(0), c.Objects[2].Position().Y)
+	assert.Equal(t, float32(0), c.Objects()[0].Position().Y)
+	assert.Equal(t, float32(0), c.Objects()[1].Position().Y)
+	assert.Equal(t, float32(0), c.Objects()[2].Position().Y)
 
-	end := c.Objects[2].Position().X + c.Objects[2].Size().Width
+	end := c.Objects()[2].Position().X + c.Objects()[2].Size().Width
 	assert.InDelta(t, W, end, 0.01, "thirds fill the row exactly")
 	_ = pad
 }
@@ -119,10 +119,10 @@ func TestResponsiveLayout_HiddenSkipped(t *testing.T) {
 		layout.Responsive(obj1, .5),
 		layout.Responsive(obj2, .5),
 	)
-	c.Objects[0].Hide()
+	c.Objects()[0].Hide()
 	c.Resize(geo.NewSize(400, 300))
 
-	assert.Equal(t, geo.NewPos(0, 0), c.Objects[1].Position(),
+	assert.Equal(t, geo.NewPos(0, 0), c.Objects()[1].Position(),
 		"hidden object leaves no gap")
 }
 
@@ -140,7 +140,7 @@ func TestResponsiveLayout_RTLMirrors(t *testing.T) {
 		c.Resize(geo.NewSize(W, 300))
 
 		content := W - pad
-		w1, w2 := c.Objects[0], c.Objects[1]
+		w1, w2 := c.Objects()[0], c.Objects()[1]
 		// First object hugs the right edge, second sits to its left;
 		// the leftover quarter of the row is at the left edge.
 		assert.Equal(t, geo.NewPos(W-content*.5, 0), w1.Position())
@@ -152,10 +152,10 @@ func TestResponsiveLayout_RTLMirrors(t *testing.T) {
 func TestResponsiveLayout_CustomBreakpoints(t *testing.T) {
 	obj := NewMinSizeRect(geo.NewSize(10, 10))
 	l := &layout.ResponsiveLayout{Breakpoints: []float32{576, 768, 992, 1200}} // Bootstrap
-	c := &bellui.Container{Layout: l, Objects: []core.CanvasObject{layout.Responsive(obj, 1, .5, .25)}}
+	c := bellui.NewContainer(l, layout.Responsive(obj, 1, .5, .25))
 
 	c.Resize(geo.NewSize(590, 300)) // < 768: second class under Bootstrap, first under MD3
-	assert.Equal(t, float32(295), c.Objects[0].Size().Width)
+	assert.Equal(t, float32(295), c.Objects()[0].Size().Width)
 }
 
 func TestResponsiveLayout_MinSize(t *testing.T) {

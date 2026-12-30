@@ -3,12 +3,12 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A switch on and off, enabled and disabled, in both variants of the default
@@ -26,7 +26,7 @@ func TestSwitch_DisabledLook(t *testing.T) {
 
 			sw := func(on, disabled bool) *widget.Switch {
 				s := widget.NewSwitch(nil)
-				s.On = on
+				s.SetOnSilently(on)
 				if disabled {
 					s.Disable()
 				}

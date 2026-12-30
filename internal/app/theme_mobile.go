@@ -3,7 +3,7 @@
 package app
 
 import (
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // SystemTheme contains the system’s theme variant.

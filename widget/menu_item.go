@@ -4,14 +4,14 @@ import (
 	"image/color"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/svg"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/svg"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var (
@@ -78,7 +78,7 @@ func (i *menuItem) Child() *Menu {
 	if i.Item.ChildMenu != nil && i.child == nil {
 		child := NewMenu(i.Item.ChildMenu)
 		child.Hide()
-		child.OnDismiss = i.parent.Dismiss
+		child.dismissHook = i.parent.Dismiss
 		i.child = child
 	}
 	return i.child
@@ -90,10 +90,10 @@ func (i *menuItem) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameHover, v))
-	background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	background.Hide()
 	text := canvas.NewText(i.Item.Label, th.Color(theme.ColorNameForeground, v))
-	text.Alignment = i.alignment
+	text.SetAlignment(i.alignment)
 	ripple := widget.AttachPress(&i.pressTarget, i.pressShape)
 	objects := []core.CanvasObject{background, ripple, text}
 	var expandIcon *canvas.Image
@@ -371,17 +371,17 @@ func (r *menuItemRenderer) MinSize() geo.Size {
 func (r *menuItemRenderer) updateVisuals() {
 	th := r.i.parent.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.background.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
+	r.background.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
 	if bellui.CurrentDevice().IsMobile() && !r.i.parent.keyed {
 		r.background.Hide()
 	} else if r.i.isActive() {
-		r.background.FillColor = theme.StateLayerFocus(th.Color(theme.ColorNameOnSurface, v))
+		r.background.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNameOnSurface, v)))
 		r.background.Show()
 	} else {
 		r.background.Hide()
 	}
 	r.background.Refresh()
-	r.text.Alignment = r.i.alignment
+	r.text.SetAlignment(r.i.alignment)
 	r.refreshText(r.text, false)
 	for _, text := range r.shortcutTexts {
 		r.refreshText(text, true)
@@ -419,7 +419,7 @@ func (r *menuItemRenderer) minSizeUnchanged() bool {
 	th := r.i.parent.Theme()
 
 	return !r.minSize.IsZero() &&
-		r.text.TextSize == th.Size(theme.SizeNameText) &&
+		r.text.TextSize() == th.Size(theme.SizeNameText) &&
 		(r.expandIcon == nil || r.expandIcon.Size().Width == th.Size(theme.SizeNameInlineIcon)) &&
 		r.lastThemePadding == th.Size(theme.SizeNameInnerPadding)
 }
@@ -429,9 +429,9 @@ func (r *menuItemRenderer) updateIcon(img *canvas.Image, rsc bellui.Resource) {
 		return
 	}
 	if r.i.Item.Disabled && svg.IsResourceSVG(rsc) {
-		img.Resource = theme.NewDisabledResource(rsc)
+		img.SetResource(theme.NewDisabledResource(rsc))
 	} else {
-		img.Resource = rsc
+		img.SetResource(rsc)
 	}
 }
 
@@ -439,14 +439,14 @@ func (r *menuItemRenderer) refreshText(text *canvas.Text, shortcut bool) {
 	th := r.i.parent.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	text.TextSize = th.Size(theme.SizeNameText)
+	text.SetTextSize(th.Size(theme.SizeNameText))
 	if r.i.Item.Disabled {
-		text.Color = th.Color(theme.ColorNameDisabled, v)
+		text.SetColor(th.Color(theme.ColorNameDisabled, v))
 	} else {
 		if shortcut {
-			text.Color = shortcutColor(th)
+			text.SetColor(shortcutColor(th))
 		} else {
-			text.Color = th.Color(theme.ColorNameOnSurface, v)
+			text.SetColor(th.Color(theme.ColorNameOnSurface, v))
 		}
 	}
 	text.Refresh()
@@ -478,7 +478,7 @@ func textsForShortcut(sc bellui.KeyboardShortcut, th bellui.Theme) (texts []*can
 	shortColor := shortcutColor(th)
 	if b.Len() > 0 {
 		t := canvas.NewText(b.String(), shortColor)
-		t.TextStyle = styleModifiers
+		t.SetTextStyle(styleModifiers)
 		texts = append(texts, t)
 	}
 	// add key
@@ -490,7 +490,7 @@ func textsForShortcut(sc bellui.KeyboardShortcut, th bellui.Theme) (texts []*can
 		style = bellui.TextStyle{Symbol: true}
 	}
 	t := canvas.NewText(s, shortColor)
-	t.TextStyle = style
+	t.SetTextStyle(style)
 	texts = append(texts, t)
 	return texts
 }

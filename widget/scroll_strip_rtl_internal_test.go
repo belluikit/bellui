@@ -5,13 +5,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	iwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	iwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,9 +26,9 @@ func drawnBoxes(w bellui.Window) map[string][2]float32 {
 		var key string
 		switch v := o.(type) {
 		case *Label:
-			key = "label " + v.Text
+			key = "label " + v.text
 		case *canvas.Text:
-			key = "text " + v.Text
+			key = "text " + v.Text()
 		case *listItem, *leaf, *branch, *treeViewItem:
 			key = fmt.Sprintf("row %T", o)
 		case *Separator:
@@ -82,14 +82,14 @@ func TestScrollingWidgets_RTLMirrorAcrossBarStrip(t *testing.T) {
 					panic(err)
 				}
 			}
-			tv.ShowGuideLines = true
+			tv.showGuideLines = true
 			tv.OpenBranch("a")
 			return tv
 		}},
 		{"RichText", func() core.CanvasObject {
 			rt := NewRichTextWithText(long)
-			rt.Wrapping = bellui.TextWrapWord
-			rt.Scroll = iwidget.ScrollVerticalOnly
+			rt.wrapping = bellui.TextWrapWord
+			rt.scroll = iwidget.ScrollVerticalOnly
 			return rt
 		}},
 	}
@@ -130,7 +130,7 @@ func TestTreeView_RTLChromeMirrorsAcrossBarStrip(t *testing.T) {
 			id := TreeViewNodeID(fmt.Sprintf("a%d", i))
 			require.NoError(t, tv.AddNode("a", TreeViewNode{ID: id, Text: string(id)}))
 		}
-		tv.ShowGuideLines = true
+		tv.showGuideLines = true
 		tv.SetHasMore("a", true)
 		tv.OpenBranch("a")
 		w := show(tv)

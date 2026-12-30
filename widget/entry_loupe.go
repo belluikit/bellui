@@ -3,11 +3,11 @@ package widget
 import (
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Mobile magnifier/loupe (pre-rebrand tracker #942, a pre-rebrand tracker #758 follow-up): while a finger drags a
@@ -106,9 +106,9 @@ func newEntryLoupe(owner loupeOwner) *entryLoupe {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	l.bg = canvas.NewRectangle(th.Color(theme.ColorNameInputBackground, v))
-	l.bg.StrokeColor = th.Color(theme.ColorNameInputBorder, v)
-	l.bg.StrokeWidth = th.Size(theme.SizeNameInputBorder)
-	l.bg.CornerRadius = th.Size(theme.SizeNameShapeMedium)
+	l.bg.SetStrokeColor(th.Color(theme.ColorNameInputBorder, v))
+	l.bg.SetStrokeWidth(th.Size(theme.SizeNameInputBorder))
+	l.bg.SetCornerRadius(th.Size(theme.SizeNameShapeMedium))
 
 	l.highlight = canvas.NewRectangle(th.Color(theme.ColorNameSelection, v))
 
@@ -231,7 +231,7 @@ func (l *entryLoupe) place(row, col int, lineHeight float32, caretTop geo.Positi
 		// own zoomed size, so mixed bold/heading rows keep their drawn widths.
 		if rowText != l.lastText || row != l.lastRow || !l.styled.Visible() {
 			l.lastText, l.lastRow = rowText, row
-			l.styled.Runs = runs
+			l.styled.SetRuns(runs)
 			l.styled.Refresh()
 		}
 		l.text.Hide()
@@ -242,11 +242,11 @@ func (l *entryLoupe) place(row, col int, lineHeight float32, caretTop geo.Positi
 		style := host.loupeTextStyle()
 		zoomedSize := th.Size(theme.SizeNameText) * loupeZoom
 		if rowText != l.lastText || row != l.lastRow ||
-			l.text.TextSize != zoomedSize || l.text.TextStyle != style {
+			l.text.TextSize() != zoomedSize || l.text.TextStyle() != style {
 			l.lastText, l.lastRow = rowText, row
-			l.text.Text = rowText
-			l.text.TextSize = zoomedSize
-			l.text.TextStyle = style
+			l.text.SetText(rowText)
+			l.text.SetTextSize(zoomedSize)
+			l.text.SetTextStyle(style)
 			l.text.Refresh()
 		}
 		l.styled.Hide()
@@ -328,7 +328,7 @@ func (r *entryLoupeRenderer) IsClip() {}
 // RoundedClipCornerRadius rounds that clip to the bubble's corners where the
 // painter supports stencil clipping (the Card/Entry seam).
 func (r *entryLoupeRenderer) RoundedClipCornerRadius() float32 {
-	return r.l.bg.CornerRadius
+	return r.l.bg.CornerRadius()
 }
 
 func (r *entryLoupeRenderer) Layout(size geo.Size) {
@@ -348,14 +348,14 @@ func (r *entryLoupeRenderer) Refresh() {
 	l := r.l
 	th := l.owner.loupeHost().Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	l.bg.FillColor = th.Color(theme.ColorNameInputBackground, v)
-	l.bg.StrokeColor = th.Color(theme.ColorNameInputBorder, v)
-	l.bg.StrokeWidth = th.Size(theme.SizeNameInputBorder)
-	l.bg.CornerRadius = th.Size(theme.SizeNameShapeMedium)
-	l.highlight.FillColor = th.Color(theme.ColorNameSelection, v)
-	l.text.Color = th.Color(theme.ColorNameForeground, v)
-	l.styled.Color = th.Color(theme.ColorNameForeground, v)
-	l.caret.FillColor = th.Color(theme.ColorNamePrimary, v)
+	l.bg.SetFillColor(th.Color(theme.ColorNameInputBackground, v))
+	l.bg.SetStrokeColor(th.Color(theme.ColorNameInputBorder, v))
+	l.bg.SetStrokeWidth(th.Size(theme.SizeNameInputBorder))
+	l.bg.SetCornerRadius(th.Size(theme.SizeNameShapeMedium))
+	l.highlight.SetFillColor(th.Color(theme.ColorNameSelection, v))
+	l.text.SetColor(th.Color(theme.ColorNameForeground, v))
+	l.styled.SetColor(th.Color(theme.ColorNameForeground, v))
+	l.caret.SetFillColor(th.Color(theme.ColorNamePrimary, v))
 	l.bg.Refresh()
 	l.highlight.Refresh()
 	l.text.Refresh()
@@ -385,7 +385,7 @@ func (e *Entry) loupeRowVisualX(row, col int) float32 {
 }
 
 func (e *Entry) loupeTextStyle() bellui.TextStyle {
-	return e.TextStyle
+	return e.textStyle
 }
 
 // Shared provider-backed loupe geometry for the RichText-hosted surfaces (the

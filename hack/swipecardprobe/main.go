@@ -26,15 +26,15 @@ import (
 	"os"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/painter/software"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -59,12 +59,12 @@ func main() {
 		n++
 		status.SetText(fmt.Sprintf("swiped %s (%d)", d, n))
 	})
-	area.Follow = true
-	area.OnSwipeProgress = func(d widget.SwipeDirection, p float32) {
+	area.SetFollow(true)
+	area.SetOnSwipeProgress(func(d widget.SwipeDirection, p float32) {
 		if p > 0 {
 			status.SetText(fmt.Sprintf("%s %.0f%%", d, p*100))
 		}
-	}
+	})
 	// The card sits in the middle third of the window, with room to tilt.
 	card := container.NewGridWrap(geo.NewSize(300, 300), area)
 	w.SetContent(container.NewBorder(status, nil, nil, nil, container.NewCenter(card)))

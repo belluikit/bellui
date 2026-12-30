@@ -5,13 +5,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -36,7 +36,7 @@ func TestTopAppBar_Layout_LTR(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	bar := widget.NewTopAppBar("Title", theme.NavigateBackIcon(), nil)
-	bar.Actions = []widget.TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: func() {}}}
+	bar.SetActions([]widget.TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: func() {}}})
 	r := test.TempWidgetRenderer(t, bar)
 	bar.Resize(geo.NewSize(400, 64))
 
@@ -61,7 +61,7 @@ func TestTopAppBar_Layout_RTL(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	bar := widget.NewTopAppBar("Title", theme.NavigateBackIcon(), nil)
-	bar.Actions = []widget.TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: func() {}}}
+	bar.SetActions([]widget.TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: func() {}}})
 	r := test.TempWidgetRenderer(t, bar)
 	bar.Resize(geo.NewSize(400, 64))
 
@@ -94,7 +94,7 @@ func TestTopAppBar_TitleNeverUnderAnAction(t *testing.T) {
 			bellui.SetLayoutDirection(dir)
 			bar := widget.NewTopAppBar(title, theme.NavigateBackIcon(), nil)
 			for range actions {
-				bar.Actions = append(bar.Actions, widget.TopAppBarAction{Icon: theme.SearchIcon(), OnTapped: func() {}})
+				bar.SetActions(append(bar.Actions(), widget.TopAppBarAction{Icon: theme.SearchIcon(), OnTapped: func() {}}))
 			}
 			r := test.TempWidgetRenderer(t, bar)
 
@@ -103,12 +103,12 @@ func TestTopAppBar_TitleNeverUnderAnAction(t *testing.T) {
 				text, buttons := barObjects(r)
 				nav, acts := buttons[0], buttons[1:]
 				name := func(what string) string {
-					return fmt.Sprintf("%s (dir %v, %d actions, width %v, shown %q)", what, dir, actions, width, text.Text)
+					return fmt.Sprintf("%s (dir %v, %d actions, width %v, shown %q)", what, dir, actions, width, text.Text())
 				}
 
 				// What is drawn is the title, or a prefix of it and an ellipsis.
-				if text.Text != title {
-					shown := []rune(text.Text)
+				if text.Text() != title {
+					shown := []rune(text.Text())
 					if len(shown) > 0 {
 						assert.Equal(t, '…', shown[len(shown)-1], name("a cut title ends in an ellipsis"))
 						assert.True(t, strings.HasPrefix(title, string(shown[:len(shown)-1])), name("a cut title is a prefix"))
@@ -116,7 +116,7 @@ func TestTopAppBar_TitleNeverUnderAnAction(t *testing.T) {
 				}
 				assert.LessOrEqual(t, text.Size().Width, text.MinSize().Width+0.01, name("box matches the glyphs"))
 
-				if text.Text == "" {
+				if text.Text() == "" {
 					// Not even the ellipsis fits, so nothing is drawn. The
 					// actions may then reach past the nav button: that is
 					// the overflow menu's to solve (#1456), not the title's.
@@ -145,7 +145,7 @@ func TestTopAppBar_TitleNeverUnderAnAction(t *testing.T) {
 			// last resize (back to 360) must have cut or kept it as before.
 			bar.Resize(geo.NewSize(600, 64))
 			text, _ := barObjects(r)
-			assert.Equal(t, title, text.Text, "the whole title once there is room")
+			assert.Equal(t, title, text.Text(), "the whole title once there is room")
 			bellui.SetLayoutDirection(bellui.DirectionAuto)
 		}
 	}
@@ -161,15 +161,15 @@ func TestTopAppBar_TitleTruncatesAtGalleryWidth(t *testing.T) {
 
 	bar := widget.NewTopAppBar("Communication", theme.NavigateBackIcon(), nil)
 	for range 5 {
-		bar.Actions = append(bar.Actions, widget.TopAppBarAction{Icon: theme.SearchIcon(), OnTapped: func() {}})
+		bar.SetActions(append(bar.Actions(), widget.TopAppBarAction{Icon: theme.SearchIcon(), OnTapped: func() {}}))
 	}
 	r := test.TempWidgetRenderer(t, bar)
 	bar.Resize(geo.NewSize(360, 64))
 
 	text, buttons := barObjects(r)
-	assert.NotEqual(t, "Communication", text.Text)
-	assert.True(t, strings.HasSuffix(text.Text, "…"), "got %q", text.Text)
-	assert.Greater(t, len([]rune(text.Text)), 1, "72 dp holds more than the ellipsis")
+	assert.NotEqual(t, "Communication", text.Text())
+	assert.True(t, strings.HasSuffix(text.Text(), "…"), "got %q", text.Text())
+	assert.Greater(t, len([]rune(text.Text())), 1, "72 dp holds more than the ellipsis")
 	assert.LessOrEqual(t, text.Position().X+text.Size().Width, buttons[1].Position().X)
 	assert.Equal(t, "Communication", bar.AccessibleLabel(), "the accessible name keeps the whole title")
 }

@@ -1,13 +1,13 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/data/model"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/data/model"
 )
 
 // BindListModel drives a [List] from a [model.Model], setting its Length,
-// CreateItem and UpdateItem callbacks and refreshing the list whenever the model
+// CreateItem and UpdateItem functions and refreshing the list whenever the model
 // changes. Because the model may be a [model.SortProxy] or [model.FilterProxy]
 // (or a composition of them), this is how a list gets locale-aware sorting and
 // live filtering without the app hand-rolling index bookkeeping.
@@ -24,9 +24,10 @@ func BindListModel[T any](list *List, m model.Model[T],
 	createItem func() core.CanvasObject,
 	updateItem func(item T, row core.CanvasObject),
 ) (unbind func()) {
-	list.Length = m.Len
-	list.CreateItem = createItem
-	list.UpdateItem = func(id ListItemID, row core.CanvasObject) {
+	list.dropItems()
+	list.length = m.Len
+	list.createItem = createItem
+	list.updateItem = func(id ListItemID, row core.CanvasObject) {
 		if id < 0 || id >= m.Len() {
 			return
 		}
@@ -51,9 +52,10 @@ func BindTableModel[T any](t *Table, m model.Model[T], cols int,
 	createCell func() core.CanvasObject,
 	updateCell func(item T, col int, cell core.CanvasObject),
 ) (unbind func()) {
-	t.Length = func() (int, int) { return m.Len(), cols }
-	t.CreateCell = createCell
-	t.UpdateCell = func(id TableCellID, cell core.CanvasObject) {
+	t.dropCells()
+	t.length = func() (int, int) { return m.Len(), cols }
+	t.createCell = createCell
+	t.updateCell = func(id TableCellID, cell core.CanvasObject) {
 		if id.Row < 0 || id.Row >= m.Len() || id.Col < 0 || id.Col >= cols {
 			return
 		}
@@ -66,7 +68,7 @@ func BindTableModel[T any](t *Table, m model.Model[T], cols int,
 }
 
 // BindTreeModel drives a [Tree] from a [model.TreeProxy], setting its Root,
-// ChildUIDs and IsBranch callbacks and refreshing the tree whenever the proxy's
+// ChildUIDs and IsBranch functions and refreshing the tree whenever the proxy's
 // view changes. Because the proxy applies ancestor-keeping filtering and
 // per-sibling-group sorting, this is how a tree gets locale-aware ordering and
 // live filtering without the app re-deriving the visible hierarchy itself.
@@ -78,9 +80,9 @@ func BindTableModel[T any](t *Table, m model.Model[T], cols int,
 //
 // Since: 1.0
 func BindTreeModel(tree *Tree, p *model.TreeProxy) (unbind func()) {
-	tree.Root = p.Root()
-	tree.ChildUIDs = p.Children
-	tree.IsBranch = p.IsBranch
+	tree.root = p.Root()
+	tree.childUIDs = p.Children
+	tree.isBranch = p.IsBranch
 
 	l := binding.NewDataListener(tree.Refresh)
 	p.AddListener(l) // fires immediately, rendering the current view
@@ -97,18 +99,19 @@ func BindTreeModel(tree *Tree, p *model.TreeProxy) (unbind func()) {
 // have the list's updateItem call [model.SelectionModel.IsIndexSelected] to style
 // every selected row itself. This function still tracks the full multi-selection
 // in sel — it only reflects the most recent selected row into the built-in
-// highlight. The returned function detaches the binding.
+// highlight. It leaves the handler of [List.SetOnSelected] alone. The returned
+// function detaches the binding.
 //
 // Since: 1.0
 func BindListSelection[T any, K comparable](list *List, m model.Model[T], sel *model.SelectionModel[T, K]) (unbind func()) {
 	applying := false
 
-	list.OnSelected = func(id ListItemID) {
+	unbindList := list.boundSelected.Add(func(id ListItemID) {
 		if applying { // ignore the echo from our own list.Select below
 			return
 		}
 		sel.SelectIndex(id)
-	}
+	})
 
 	reflect := func() {
 		idxs := sel.SelectedIndices()
@@ -131,6 +134,6 @@ func BindListSelection[T any, K comparable](list *List, m model.Model[T], sel *m
 	return func() {
 		sel.RemoveListener(ls)
 		m.RemoveListener(lm)
-		list.OnSelected = nil
+		unbindList()
 	}
 }

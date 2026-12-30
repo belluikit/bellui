@@ -10,12 +10,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	intrepo "github.com/belluikit/bellui/internal/repository"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/storage/repository"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	intrepo "github.com/belluikit/bellui/v2/internal/repository"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/storage/repository"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // stallingFileRepo is the file repository with one folder whose readability
@@ -67,7 +67,7 @@ func TestFileDialog_ShowDoesNotOpenEverySubfolder(t *testing.T) {
 
 	shown := make(chan struct{})
 	go func() {
-		d.Show()
+		bellui.DoAndWait(d.Show)
 		close(shown)
 	}()
 	select {

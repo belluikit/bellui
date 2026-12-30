@@ -44,10 +44,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -60,7 +60,7 @@ func main() {
 
 	logFile, _ := os.OpenFile(filepath.Join(os.TempDir(), "pushprobe.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	lines := widget.NewLabel("")
-	lines.Wrapping = bellui.TextWrapWord
+	lines.SetWrapping(bellui.TextWrapWord)
 	var shown []string
 	logf := func(format string, args ...any) {
 		msg := fmt.Sprintf(format, args...)

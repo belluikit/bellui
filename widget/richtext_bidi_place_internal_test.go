@@ -7,16 +7,18 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // inkColumns reports, for each column of img, whether rows [y0, y1) hold
@@ -112,7 +114,7 @@ func TestRichText_RTLSegmentsDrawnInVisualOrder(t *testing.T) {
 						segs = append(segs, &TextSegment{Style: st, Text: p})
 					}
 					rt := NewRichText(segs...)
-					rt.Selectable = true
+					rt.selectable = true
 					w := test.NewWindow(rt)
 					w.Resize(geo.NewSize(400, 60))
 					return rt, w
@@ -145,7 +147,7 @@ func TestRichText_RTLSegmentsDrawnInVisualOrderWrapped(t *testing.T) {
 			segs = append(segs, &TextSegment{Style: RichTextStyleInline, Text: p})
 		}
 		rt := NewRichText(segs...)
-		rt.Wrapping = bellui.TextWrapWord
+		rt.wrapping = bellui.TextWrapWord
 		return rt, test.NewWindow(rt)
 	}
 	split, sw := mk(parts...)
@@ -189,7 +191,7 @@ func TestRichText_RTLRowPlacesLinkAtItsBox(t *testing.T) {
 				&HyperlinkSegment{Text: "קישור", Alignment: align},
 				&TextSegment{Style: st, Text: " עולם"},
 			)
-			rt.Selectable = true
+			rt.selectable = true
 			w := test.NewWindow(rt)
 			w.Resize(geo.NewSize(400, 60))
 			require.Len(t, rt.rowBounds, 1, where)
@@ -203,8 +205,8 @@ func TestRichText_RTLRowPlacesLinkAtItsBox(t *testing.T) {
 
 			var link core.CanvasObject
 			for _, o := range test.TempWidgetRenderer(t, rt).Objects() {
-				if c, ok := o.(*bellui.Container); ok && len(c.Objects) > 0 {
-					if _, ok := c.Objects[0].(*Hyperlink); ok {
+				if c, ok := o.(*bellui.Container); ok && len(c.Objects()) > 0 {
+					if _, ok := c.Objects()[0].(*Hyperlink); ok {
 						link = o
 					}
 				}
@@ -250,7 +252,7 @@ func TestRichText_BidiPlacementDrawsInterleavedSegmentsInPieces(t *testing.T) {
 	}
 
 	// Kept apart, the same words are placed whole.
-	rt.Segments = []RichTextSegment{
+	rt.segments = []RichTextSegment{
 		&TextSegment{Style: RichTextStyleInline, Text: "abc "},
 		&TextSegment{Style: RichTextStyleInline, Text: "שלום עולם"},
 	}
@@ -307,7 +309,7 @@ func TestRichText_InterleavedSegmentsDrawnInVisualOrder(t *testing.T) {
 					segs = append(segs, &TextSegment{Style: st, Text: p})
 				}
 				rt := NewRichText(segs...)
-				rt.Selectable = true
+				rt.selectable = true
 				w := test.NewWindow(rt)
 				w.Resize(geo.NewSize(400, 60))
 				return rt, w
@@ -360,7 +362,7 @@ func BenchmarkRichTextRTLSegmentsLayout(b *testing.B) {
 	defer bellui.SetLayoutDirection(bellui.DirectionAuto)
 	bellui.SetLayoutDirection(bellui.DirectionRTL)
 	rt := NewRichText(rtlSegmentDoc()...)
-	rt.Wrapping = bellui.TextWrapWord
+	rt.wrapping = bellui.TextWrapWord
 	w := test.NewWindow(rt)
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 600))
@@ -378,7 +380,7 @@ func BenchmarkRichTextRTLSegmentsResize(b *testing.B) {
 	defer bellui.SetLayoutDirection(bellui.DirectionAuto)
 	bellui.SetLayoutDirection(bellui.DirectionRTL)
 	rt := NewRichText(rtlSegmentDoc()...)
-	rt.Wrapping = bellui.TextWrapWord
+	rt.wrapping = bellui.TextWrapWord
 	w := test.NewWindow(rt)
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 600))
@@ -424,7 +426,7 @@ func TestRichText_InterleavedSegmentsDrawnInScroll(t *testing.T) {
 			segs = append(segs, &TextSegment{Style: RichTextStyleInline, Text: p})
 		}
 		rt := NewRichText(segs...)
-		rt.Scroll = bellui.ScrollBoth
+		rt.scroll = bellui.ScrollBoth
 		w := test.NewWindow(rt)
 		w.Resize(geo.NewSize(400, 60))
 		return rt, w
@@ -435,15 +437,16 @@ func TestRichText_InterleavedSegmentsDrawnInScroll(t *testing.T) {
 	defer ww.Close()
 	require.NotEmpty(t, split.bidiFrags)
 	require.NotNil(t, split.scr)
-	box := split.scr.Content.(*bellui.Container).Objects[1].(*bellui.Container)
-	assert.Same(t, split.bidiOverlay, box.Objects[len(box.Objects)-1], "the pieces are drawn in the scroll content")
+	box := split.scr.Content().(*bellui.Container).Objects()[1].(*bellui.Container)
+	assert.Same(t, split.bidiOverlay, box.Objects()[len(box.Objects())-1], "the pieces are drawn in the scroll content")
 	assertInkAlignedWithin(t, inkColumns(ww.Canvas().Capture(), 0, 40), inkColumns(sw.Canvas().Capture(), 0, 40), 2, "scrolling")
 
 	// Once the row no longer interleaves, the overlay goes.
-	split.Segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: "abc def"}}
+	split.segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: "abc def"}}
 	split.Refresh()
-	box = split.scr.Content.(*bellui.Container).Objects[1].(*bellui.Container)
-	assert.NotContains(t, box.Objects, core.CanvasObject(split.bidiOverlay))
+	tree.CatchUpAll()
+	box = split.scr.Content().(*bellui.Container).Objects()[1].(*bellui.Container)
+	assert.NotContains(t, box.Objects(), core.CanvasObject(split.bidiOverlay))
 	assert.Empty(t, split.bidiFrags)
 }
 
@@ -459,7 +462,7 @@ func TestRichText_InterleavedSegmentTabStartsAPiece(t *testing.T) {
 		&TextSegment{Style: RichTextStyleInline, Text: "abc שלום"},
 		&TextSegment{Style: RichTextStyleInline, Text: " עולם d\tef"},
 	)
-	rt.Selectable = true
+	rt.selectable = true
 	w := test.NewWindow(rt)
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 60))
@@ -472,8 +475,8 @@ func TestRichText_InterleavedSegmentTabStartsAPiece(t *testing.T) {
 	var ef *canvas.Text
 	for _, e := range rt.bidiFrags {
 		for _, txt := range e.texts[:e.n] {
-			assert.NotContains(t, txt.Text, "\t", "a piece draws no tab")
-			if txt.Text == "ef" {
+			assert.NotContains(t, txt.Text(), "\t", "a piece draws no tab")
+			if txt.Text() == "ef" {
 				ef = txt
 			}
 		}

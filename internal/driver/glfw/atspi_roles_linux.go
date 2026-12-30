@@ -2,7 +2,7 @@
 
 package glfw
 
-import "github.com/belluikit/bellui/core"
+import "github.com/belluikit/bellui/v2/core"
 
 // AT-SPI2 role numbers (AtspiRole enum, at-spi2-core). Pinned to the numeric
 // values of the target library version — the tail is only ever appended to, so

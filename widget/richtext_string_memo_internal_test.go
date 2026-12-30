@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Multi-segment String() memoization (pre-rebrand tracker #560): the returned object keeps its
@@ -35,7 +35,7 @@ func TestRichTextString_MultiSegmentMemo(t *testing.T) {
 	assert.True(t, sameStringData(first, rt.AccessibleText()), "AccessibleText shares the memo")
 
 	// A supported mutation (edit + Refresh) invalidates the memo.
-	rt.Segments[1].(*TextSegment).Text = "there!"
+	rt.segments[1].(*TextSegment).Text = "there!"
 	rt.Refresh()
 	second := rt.String()
 	assert.Equal(t, "hello there!", second)
@@ -43,7 +43,7 @@ func TestRichTextString_MultiSegmentMemo(t *testing.T) {
 
 	// Structural changes (append a segment) are caught by the fingerprint
 	// even before a Refresh runs.
-	rt.Segments = append(rt.Segments, &TextSegment{Text: " again", Style: RichTextStyleInline})
+	rt.segments = append(rt.segments, &TextSegment{Text: " again", Style: RichTextStyleInline})
 	assert.Equal(t, "hello there! again", rt.String())
 }
 
@@ -52,6 +52,6 @@ func TestRichTextString_SingleSegmentKeepsIdentity(t *testing.T) {
 	// seg.Text == lazyStr guard depends on the returned object being the
 	// segment's own string (pre-rebrand tracker #380), never a memo copy.
 	rt := NewRichTextWithText("stable")
-	seg := rt.Segments[0].(*TextSegment)
+	seg := rt.segments[0].(*TextSegment)
 	assert.True(t, sameStringData(seg.Text, rt.String()))
 }

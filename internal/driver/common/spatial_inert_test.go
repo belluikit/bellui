@@ -7,14 +7,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // inertHolder is a disableable widget that lays its child out in its own
@@ -59,7 +59,7 @@ func TestSpatialIndexReportsInert(t *testing.T) {
 	content.Resize(geo.NewSize(400, 400))
 
 	c := &Canvas{}
-	c.Initialize(&windowSizedCanvas{size: geo.NewSize(400, 400)}, func() {})
+	c.Initialize(&windowSizedCanvas{SizeableCanvas: &sizedCanvas{Canvas: test.NewCanvas()}, size: geo.NewSize(400, 400)}, func() {})
 	c.SetContentTreeAndFocusMgr(content)
 	c.WalkTrees(noWalk, noWalk)
 	c.RebuildSpatialIndex()

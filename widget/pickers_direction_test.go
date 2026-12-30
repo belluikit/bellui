@@ -6,11 +6,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Right-to-left the date picker is its left-to-right layout mirrored, as
@@ -42,7 +42,7 @@ func TestDatePicker_RTLMirrors(t *testing.T) {
 	mirrored("next month", ltr.nextBtn.Position(), rtl.nextBtn.Position(), ltr.nextBtn.Size().Width)
 	assert.Greater(t, rtl.prevBtn.Position().X, rtl.nextBtn.Position().X, "previous month is on the right")
 	for i := range ltr.dayHeaders {
-		mirrored("day header "+ltr.dayHeaders[i].Text, ltr.dayHeaders[i].Position(), rtl.dayHeaders[i].Position(), ltr.dayHeaders[i].Size().Width)
+		mirrored("day header "+ltr.dayHeaders[i].Text(), ltr.dayHeaders[i].Position(), rtl.dayHeaders[i].Position(), ltr.dayHeaders[i].Size().Width)
 	}
 	for i := range ltr.dayCells {
 		mirrored("day cell", ltr.dayCells[i].Position(), rtl.dayCells[i].Position(), ltr.dayCells[i].Size().Width)

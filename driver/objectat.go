@@ -1,9 +1,9 @@
 package driver
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	idriver "github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	idriver "github.com/belluikit/bellui/v2/internal/driver"
 )
 
 // ObjectAtPosition returns the deepest visible object at pos within canvas c,

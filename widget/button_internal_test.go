@@ -6,17 +6,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -46,25 +46,25 @@ func TestButton_Style(t *testing.T) {
 	button := NewButton("Test", nil)
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
 	render.applyTheme()
-	bg := render.background.FillColor
+	bg := render.background.FillColor()
 
-	button.Importance = HighImportance
+	button.importance = HighImportance
 	render.applyTheme()
-	assert.NotEqual(t, bg, render.background.FillColor)
+	assert.NotEqual(t, bg, render.background.FillColor())
 }
 
 func TestButton_DisabledColor(t *testing.T) {
 	button := NewButton("Test", nil)
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
 	render.applyTheme()
-	bg := render.background.FillColor
-	button.Importance = MediumImportance
+	bg := render.background.FillColor()
+	button.importance = MediumImportance
 	render.applyTheme()
-	assert.Equal(t, bg, render.background.FillColor)
+	assert.Equal(t, bg, render.background.FillColor())
 
 	button.Disable()
 	render.applyTheme()
-	assert.Equal(t, theme.Color(theme.ColorNameDisabledButton), render.background.FillColor)
+	assert.Equal(t, theme.Color(theme.ColorNameDisabledButton), render.background.FillColor())
 }
 
 func TestButton_Hover_Math(t *testing.T) {
@@ -84,62 +84,62 @@ func TestButton_Hover_Math(t *testing.T) {
 
 	render.applyTheme()
 
-	assert.Equal(t, color.NRGBAModel.Convert(expected), color.NRGBAModel.Convert(render.background.FillColor))
+	assert.Equal(t, color.NRGBAModel.Convert(expected), color.NRGBAModel.Convert(render.background.FillColor()))
 }
 
 func TestButton_DisabledIcon(t *testing.T) {
 	button := NewButtonWithIcon("Test", theme.CancelIcon(), nil)
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
-	assert.Equal(t, render.icon.Resource.Name(), theme.CancelIcon().Name())
+	assert.Equal(t, render.icon.Resource().Name(), theme.CancelIcon().Name())
 
 	button.Disable()
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "disabled_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "disabled_"))
 
 	button.Enable()
-	assert.Equal(t, render.icon.Resource.Name(), theme.CancelIcon().Name())
+	assert.Equal(t, render.icon.Resource().Name(), theme.CancelIcon().Name())
 }
 
 func TestButton_DisabledIconChangeUsingSetIcon(t *testing.T) {
 	button := NewButtonWithIcon("Test", theme.CancelIcon(), nil)
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
-	assert.Equal(t, render.icon.Resource.Name(), theme.CancelIcon().Name())
+	assert.Equal(t, render.icon.Resource().Name(), theme.CancelIcon().Name())
 
 	// assert we are using the disabled original icon
 	button.Disable()
 	cancelBaseName := strings.TrimPrefix(theme.CancelIcon().Name(), "foreground_")
-	assert.Equal(t, render.icon.Resource.Name(), fmt.Sprintf("disabled_%v", cancelBaseName))
+	assert.Equal(t, render.icon.Resource().Name(), fmt.Sprintf("disabled_%v", cancelBaseName))
 
 	// re-enable, then change the icon
 	button.Enable()
 	button.SetIcon(theme.SearchIcon())
-	assert.Equal(t, render.icon.Resource.Name(), theme.SearchIcon().Name())
+	assert.Equal(t, render.icon.Resource().Name(), theme.SearchIcon().Name())
 
 	// assert we are using the disabled new icon
 	button.Disable()
 	searchBaseName := strings.TrimPrefix(theme.SearchIcon().Name(), "foreground_")
-	assert.Equal(t, render.icon.Resource.Name(), fmt.Sprintf("disabled_%v", searchBaseName))
+	assert.Equal(t, render.icon.Resource().Name(), fmt.Sprintf("disabled_%v", searchBaseName))
 }
 
 func TestButton_DisabledIconChangedDirectly(t *testing.T) {
 	button := NewButtonWithIcon("Test", theme.CancelIcon(), nil)
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
-	assert.Equal(t, render.icon.Resource.Name(), theme.CancelIcon().Name())
+	assert.Equal(t, render.icon.Resource().Name(), theme.CancelIcon().Name())
 
 	// assert we are using the disabled original icon
 	button.Disable()
 	cancelBaseName := strings.TrimPrefix(theme.CancelIcon().Name(), "foreground_")
-	assert.Equal(t, render.icon.Resource.Name(), fmt.Sprintf("disabled_%v", cancelBaseName))
+	assert.Equal(t, render.icon.Resource().Name(), fmt.Sprintf("disabled_%v", cancelBaseName))
 
 	// re-enable, then change the icon
 	button.Enable()
-	button.Icon = theme.SearchIcon()
+	button.icon = theme.SearchIcon()
 	render.Refresh()
-	assert.Equal(t, render.icon.Resource.Name(), theme.SearchIcon().Name())
+	assert.Equal(t, render.icon.Resource().Name(), theme.SearchIcon().Name())
 
 	// assert we are using the disabled new icon
 	button.Disable()
 	searchBaseName := strings.TrimPrefix(theme.SearchIcon().Name(), "foreground_")
-	assert.Equal(t, render.icon.Resource.Name(), fmt.Sprintf("disabled_%v", searchBaseName))
+	assert.Equal(t, render.icon.Resource().Name(), fmt.Sprintf("disabled_%v", searchBaseName))
 }
 
 func TestButton_Focus(t *testing.T) {
@@ -155,20 +155,20 @@ func TestButton_Focus(t *testing.T) {
 	bgColor := th.Color(bgName, v)
 
 	render.applyTheme()
-	assert.Equal(t, bgColor, render.background.FillColor)
+	assert.Equal(t, bgColor, render.background.FillColor())
 
 	assert.False(t, tapped)
 	button.FocusGained()
 	render.Refresh() // force update without waiting
 
 	fgColor := th.Color(fgName, v)
-	assert.Equal(t, blendColor(bgColor, theme.StateLayerFocus(fgColor)), render.background.FillColor)
+	assert.Equal(t, blendColor(bgColor, theme.StateLayerFocus(fgColor)), render.background.FillColor())
 	button.TypedKey(&event.KeyEvent{Name: event.KeySpace})
 	assert.True(t, tapped)
 
 	button.FocusLost()
 	render.applyTheme()
-	assert.Equal(t, bgColor, render.background.FillColor)
+	assert.Equal(t, bgColor, render.background.FillColor())
 }
 
 func TestButtonRenderer_Layout(t *testing.T) {
@@ -219,11 +219,11 @@ func TestButtonRenderer_ApplyTheme(t *testing.T) {
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
 	textRender := test.TempWidgetRenderer(t, render.label).(*textRenderer)
 
-	textSize := textRender.Objects()[0].(*canvas.Text).TextSize
+	textSize := textRender.Objects()[0].(*canvas.Text).TextSize()
 	customTextSize := textSize
 	test.WithTestTheme(t, func() {
 		button.Refresh()
-		customTextSize = textRender.Objects()[0].(*canvas.Text).TextSize
+		customTextSize = textRender.Objects()[0].(*canvas.Text).TextSize()
 	})
 
 	assert.NotEqual(t, textSize, customTextSize)
@@ -241,7 +241,7 @@ func TestButton_PressFeedback(t *testing.T) {
 	button.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(10, 20)}})
 	assert.True(t, press.Pressed(), "no pressed state while the finger is down")
 	assert.True(t, press.Ripple.Visible())
-	assert.Equal(t, geo.NewPos(10, 20), press.Ripple.Center, "the ripple does not start at the press")
+	assert.Equal(t, geo.NewPos(10, 20), press.Ripple.Center(), "the ripple does not start at the press")
 	button.TouchUp(&mobile.TouchEvent{})
 	assert.False(t, press.Pressed())
 
@@ -277,8 +277,8 @@ func TestButton_KeyPressFeedback(t *testing.T) {
 	press := cache.Renderer(button).(*buttonRenderer).press
 
 	button.TypedKey(&event.KeyEvent{Name: event.KeySpace})
-	assert.Equal(t, geo.NewPos(40, 20), press.Ripple.Center, "Space showed no press")
-	assert.NotZero(t, press.Ripple.Radius)
+	assert.Equal(t, geo.NewPos(40, 20), press.Ripple.Center(), "Space showed no press")
+	assert.NotZero(t, press.Ripple.Radius())
 }
 
 // TestButton_PressColor: the pressed state is the colour of the button's
@@ -293,13 +293,13 @@ func TestButton_PressColor(t *testing.T) {
 		build func(*Button)
 		want  bellui.ThemeColorName
 	}{
-		{"filled", func(b *Button) { b.Style = ButtonStyleFilled }, theme.ColorNameForegroundOnPrimary},
-		{"high importance", func(b *Button) { b.Importance = HighImportance }, theme.ColorNameForegroundOnPrimary},
-		{"tonal", func(b *Button) { b.Style = ButtonStyleFilledTonal }, theme.ColorNameOnSecondaryContainer},
-		{"elevated", func(b *Button) { b.Style = ButtonStyleElevated }, theme.ColorNamePrimary},
-		{"outlined", func(b *Button) { b.Style = ButtonStyleOutlined }, theme.ColorNamePrimary},
-		{"text", func(b *Button) { b.Style = ButtonStyleText }, theme.ColorNamePrimary},
-		{"danger", func(b *Button) { b.Importance = DangerImportance }, theme.ColorNameForegroundOnError},
+		{"filled", func(b *Button) { b.style = ButtonStyleFilled }, theme.ColorNameForegroundOnPrimary},
+		{"high importance", func(b *Button) { b.importance = HighImportance }, theme.ColorNameForegroundOnPrimary},
+		{"tonal", func(b *Button) { b.style = ButtonStyleFilledTonal }, theme.ColorNameOnSecondaryContainer},
+		{"elevated", func(b *Button) { b.style = ButtonStyleElevated }, theme.ColorNamePrimary},
+		{"outlined", func(b *Button) { b.style = ButtonStyleOutlined }, theme.ColorNamePrimary},
+		{"text", func(b *Button) { b.style = ButtonStyleText }, theme.ColorNamePrimary},
+		{"danger", func(b *Button) { b.importance = DangerImportance }, theme.ColorNameForegroundOnError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			button := NewButton("Hi", nil)
@@ -309,7 +309,7 @@ func TestButton_PressColor(t *testing.T) {
 			button.TouchDown(&mobile.TouchEvent{})
 			want := th.Color(tc.want, v)
 			wr, wg, wb, _ := want.RGBA()
-			r, g, b, _ := press.Ripple.Color.RGBA()
+			r, g, b, _ := press.Ripple.Color().RGBA()
 			assert.Equal(t, [3]uint32{wr >> 8, wg >> 8, wb >> 8}, [3]uint32{r >> 8, g >> 8, b >> 8})
 		})
 	}
@@ -320,7 +320,7 @@ func TestButton_PressColor(t *testing.T) {
 func TestButton_IconKeepsShadow(t *testing.T) {
 	test.NewTempApp(t)
 	button := NewButtonWithIcon("Hi", theme.HomeIcon(), nil)
-	button.Style = ButtonStyleElevated
+	button.style = ButtonStyleElevated
 	button.Resize(button.MinSize())
 	r := cache.Renderer(button).(*buttonRenderer)
 	assert.Contains(t, r.Objects(), core.CanvasObject(r.shadow))
@@ -337,24 +337,24 @@ func TestButton_ElevatedShadow(t *testing.T) {
 	}
 	for _, style := range []ButtonStyle{ButtonStyleDefault, ButtonStyleFilled, ButtonStyleFilledTonal, ButtonStyleOutlined, ButtonStyleText} {
 		b := NewButton("flat", nil)
-		b.Style = style
+		b.style = style
 		assert.False(t, shadowOf(b).Visible(), "style %d sits flat", style)
 	}
 
 	b := NewButton("raised", nil)
-	b.Style = ButtonStyleElevated
+	b.style = ButtonStyleElevated
 	s := shadowOf(b)
 	require.True(t, s.Visible())
-	assert.Equal(t, float32(1.5), s.BlurRadius, "level 1 at rest")
-	assert.Equal(t, float32(0.5), s.OffsetY)
+	assert.Equal(t, float32(1.5), s.BlurRadius(), "level 1 at rest")
+	assert.Equal(t, float32(0.5), s.OffsetY())
 	assert.Equal(t, s.Size(), b.Size())
-	assert.Equal(t, cache.Renderer(b).(*buttonRenderer).background.CornerRadius, s.CornerRadius, "the shadow follows the pill")
+	assert.Equal(t, cache.Renderer(b).(*buttonRenderer).background.CornerRadius(), s.CornerRadius(), "the shadow follows the pill")
 
 	b.HoverIn(&event.HoverEvent{})
-	assert.Equal(t, float32(3), s.BlurRadius, "level 2 under the pointer")
-	assert.Equal(t, float32(1), s.OffsetY)
+	assert.Equal(t, float32(3), s.BlurRadius(), "level 2 under the pointer")
+	assert.Equal(t, float32(1), s.OffsetY())
 	b.HoverOut()
-	assert.Equal(t, float32(1.5), s.BlurRadius)
+	assert.Equal(t, float32(1.5), s.BlurRadius())
 
 	b.Disable()
 	assert.False(t, s.Visible(), "a disabled button sits flat")

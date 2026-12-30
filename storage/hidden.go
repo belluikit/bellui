@@ -1,6 +1,6 @@
 package storage
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 // IsHidden reports whether the item the given URI references is considered
 // hidden by the platform's file-browsing convention — the same rule the file

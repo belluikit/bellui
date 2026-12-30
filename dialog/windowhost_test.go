@@ -1,15 +1,18 @@
 package dialog
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestDialog_WindowHosted_ShowHide(t *testing.T) {
@@ -120,6 +123,69 @@ func TestDialog_WindowHosted_ResizeRoutesToWindow(t *testing.T) {
 
 	d.Resize(geo.NewSize(350, 250))
 	assert.Equal(t, geo.NewSize(350, 250), dlg.hostWin.Canvas().Size())
+}
+
+// Given a width alone, the window is as tall as the content needs there.
+func TestDialog_WindowHosted_HeightAtItsWidth(t *testing.T) {
+	if !windowHostSupported {
+		t.Skip("window hosting is unsupported on this build target")
+	}
+	test.NewTempApp(t)
+	w := test.NewTempWindow(t, nil)
+	w.Resize(geo.NewSize(600, 900))
+
+	text := widget.NewLabel(strings.Repeat("some words ", 60))
+	text.SetWrapping(bellui.TextWrapWord)
+	d := NewCustom("Title", "OK", text, w)
+	d.SetWindowHosted(true)
+	d.SetSizeShare(geo.NewSize(0.5, 0))
+	d.Show()
+	defer d.Hide()
+
+	require.NotNil(t, d.hostWin)
+	assert.Greater(t, text.Size().Height, 5*widget.NewLabel("one line").MinSize().Height)
+	assert.Equal(t, text.MinSize().Height, text.Size().Height)
+	size := d.hostWin.Canvas().Size()
+	d.hostWin.Resize(d.hostSize())
+	assert.Equal(t, size, d.hostWin.Canvas().Size(), "asked again")
+}
+
+func TestDialog_WindowHosted_LongMessage(t *testing.T) {
+	if !windowHostSupported {
+		t.Skip("window hosting is unsupported on this build target")
+	}
+	test.NewTempApp(t)
+	w := test.NewTempWindow(t, nil)
+	w.Resize(geo.NewSize(600, 900))
+
+	d := NewInformation("Title", strings.Repeat("some words ", 60), w).(*dialog)
+	d.SetWindowHosted(true)
+	d.Show()
+	defer d.Hide()
+
+	require.NotNil(t, d.hostWin)
+	msg := d.content.(*widget.Label)
+	assert.Greater(t, msg.Size().Height, 2*measureLabel("one line").Height)
+	assert.Equal(t, msg.MinSize().Height, msg.Size().Height)
+}
+
+// A window is no narrower than its buttons, so a short message there does not
+// make room for stacked ones.
+func TestDialog_WindowHosted_ShortMessage(t *testing.T) {
+	if !windowHostSupported {
+		t.Skip("window hosting is unsupported on this build target")
+	}
+	test.NewTempApp(t)
+	w := test.NewTempWindow(t, nil)
+	w.Resize(geo.NewSize(600, 900))
+
+	d := NewConfirm("", "?", nil, w)
+	d.SetWindowHosted(true)
+	d.Show()
+	defer d.Hide()
+
+	assert.Less(t, d.desiredSize.Width, d.body.MinSize().Width)
+	assert.InDelta(t, d.body.HeightForWidth(d.body.MinSize().Width)+2*theme.Padding(), d.hostSize().Height, 0.01)
 }
 
 func TestDialog_WindowHosted_ReShow(t *testing.T) {

@@ -5,18 +5,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	intWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // TestEntry_PageScrollsViewport verifies that PageDown/PageUp move the scroll
@@ -25,7 +27,7 @@ import (
 func TestEntry_PageScrollsViewport(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapOff
+	e.wrapping = bellui.TextWrapOff
 	w := test.NewTempWindow(t, e)
 	w.Resize(geo.NewSize(220, 140))
 	e.Resize(geo.NewSize(200, 100)) // viewport shows only a handful of rows
@@ -36,22 +38,25 @@ func TestEntry_PageScrollsViewport(t *testing.T) {
 		fmt.Fprintf(&sb, "row %02d\n", i)
 	}
 	e.SetText(strings.TrimSuffix(sb.String(), "\n")) // rows 0..59
-	e.CursorRow, e.CursorColumn = 0, 0
+	e.cursorRow, e.cursorColumn = 0, 0
 	e.Refresh()
 
-	assert.NotNil(t, e.scroll)
-	assert.Zero(t, e.scroll.Offset.Y, "starts scrolled to the top")
+	assert.NotNil(t, e.scroller)
+	assert.Zero(t, e.scroller.Offset().Y, "starts scrolled to the top")
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyPageDown})
-	afterOne := e.scroll.Offset.Y
+	tree.CatchUpAll()
+	afterOne := e.scroller.Offset().Y
 	assert.Greater(t, afterOne, float32(0), "PageDown scrolls the viewport down")
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyPageDown})
-	afterTwo := e.scroll.Offset.Y
+	tree.CatchUpAll()
+	afterTwo := e.scroller.Offset().Y
 	assert.Greater(t, afterTwo, afterOne, "a second PageDown scrolls further")
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyPageUp})
-	assert.Less(t, e.scroll.Offset.Y, afterTwo, "PageUp scrolls the viewport back up")
+	tree.CatchUpAll()
+	assert.Less(t, e.scroller.Offset().Y, afterTwo, "PageUp scrolls the viewport back up")
 }
 
 func clickPrimary(e *Entry, ev *event.PointEvent) {
@@ -75,17 +80,17 @@ func TestEntry_HideShadows_SingleVsMultiLine(t *testing.T) {
 	// content" affordance.
 	single := NewEntry()
 	cache.Renderer(single) // build the renderer so e.scroll is created
-	assert.True(t, single.scroll.HideShadows)
+	assert.True(t, single.scroller.HideShadows())
 
 	multi := NewMultiLineEntry()
 	cache.Renderer(multi)
-	assert.False(t, multi.scroll.HideShadows)
+	assert.False(t, multi.scroller.HideShadows())
 }
 
 func TestEntry_DoubleTapped(t *testing.T) {
 	entry := NewEntry()
-	entry.Wrapping = bellui.TextWrapOff
-	entry.Scroll = intWidget.ScrollNone
+	entry.wrapping = bellui.TextWrapOff
+	entry.scroll = intWidget.ScrollNone
 	entry.SetText("The quick brown fox\njumped    over the lazy dog\n")
 	entry.Resize(entry.MinSize())
 
@@ -138,8 +143,8 @@ func TestEntry_DoubleTapped_AfterCol(t *testing.T) {
 
 func TestEntry_DragSelect(t *testing.T) {
 	entry := NewEntry()
-	entry.Wrapping = bellui.TextWrapOff
-	entry.Scroll = intWidget.ScrollNone
+	entry.wrapping = bellui.TextWrapOff
+	entry.scroll = intWidget.ScrollNone
 	entry.SetText("The quick brown fox jumped\nover the lazy dog\nThe quick\nbrown fox\njumped over the lazy dog\n")
 	entry.Resize(entry.MinSize())
 
@@ -163,8 +168,8 @@ func TestEntry_DragSelect(t *testing.T) {
 
 func TestEntry_DragSelectLargeStep(t *testing.T) {
 	entry := NewEntry()
-	entry.Wrapping = bellui.TextWrapOff
-	entry.Scroll = intWidget.ScrollNone
+	entry.wrapping = bellui.TextWrapOff
+	entry.scroll = intWidget.ScrollNone
 	entry.SetText("The quick brown fox jumped\nover the lazy dog\nThe quick\nbrown fox\njumped over the lazy dog\n")
 	entry.Resize(entry.MinSize())
 
@@ -370,9 +375,9 @@ func TestEntry_EraseSelection(t *testing.T) {
 	// T e s t i n g
 	e := NewMultiLineEntry()
 	e.SetText("Testing\nTesting\nTesting")
-	e.CursorRow = 1
-	e.CursorColumn = 2
-	e.sel.cursorRow, e.sel.cursorRow = e.CursorRow, e.CursorColumn
+	e.cursorRow = 1
+	e.cursorColumn = 2
+	e.sel.cursorRow, e.sel.cursorRow = e.cursorRow, e.cursorColumn
 	keyDown := func(key *event.KeyEvent) {
 		e.KeyDown(key)
 		e.TypedKey(key)
@@ -389,7 +394,7 @@ func TestEntry_EraseSelection(t *testing.T) {
 	_ = e.Theme()
 	e.eraseSelectionAndUpdate()
 	e.updateText(e.textProvider().String(), false)
-	assert.Equal(t, "Testing\nTeng\nTesting", e.Text)
+	assert.Equal(t, "Testing\nTeng\nTesting", e.text)
 	a, b := e.sel.selection()
 	assert.Equal(t, -1, a)
 	assert.Equal(t, -1, b)
@@ -398,7 +403,7 @@ func TestEntry_EraseSelection(t *testing.T) {
 func TestEntry_CallbackLocking(t *testing.T) {
 	e := &Entry{}
 	called := 0
-	e.OnChanged = func(_ string) {
+	e.onChanged = func(_ string) {
 		called++ // Just to not have an empty critical section.
 	}
 
@@ -413,17 +418,17 @@ func TestEntry_ContentSizeAndPlacementWithIcon(t *testing.T) {
 	entry := NewEntry()
 	entry.SetIcon(theme.MailComposeIcon())
 	entry.SetText("SomeText")
-	renderer := entry.CreateRenderer()
+	renderer := test.TempWidgetRenderer(t, entry)
 	// Leading icon inset plus one input border: the viewport sits inside the
 	// background box on the X axis too (pre-rebrand tracker #467).
 	contentPos := geo.NewPos(theme.LineSpacing()+theme.IconInlineSize()+theme.InputBorderSize(), theme.InputBorderSize())
 
 	renderer.Layout(entry.MinSize())
 	// Scrollable content should be positioned after the icon, with correct padding
-	assert.Equal(t, contentPos, entry.scroll.Position())
+	assert.Equal(t, contentPos, entry.scroller.Position())
 
-	entry.Wrapping = bellui.TextWrapOff
-	entry.Scroll = bellui.ScrollNone
+	entry.wrapping = bellui.TextWrapOff
+	entry.scroll = bellui.ScrollNone
 	renderer.Layout(entry.MinSize())
 	// Content should be positioned after the icon, with correct padding
 	assert.Equal(t, contentPos, entry.content.Position())
@@ -481,12 +486,12 @@ func TestEntry_PasteFromClipboard(t *testing.T) {
 
 	entry.pasteFromClipboard(clipboard)
 
-	assert.Equal(t, testContent, entry.Text)
+	assert.Equal(t, testContent, entry.text)
 }
 
 func TestEntry_PasteFromClipboard_MultilineWrapping(t *testing.T) {
 	entry := NewMultiLineEntry()
-	entry.Wrapping = bellui.TextWrapWord
+	entry.wrapping = bellui.TextWrapWord
 
 	w := test.NewApp().NewWindow("")
 	defer w.Close()
@@ -498,30 +503,30 @@ func TestEntry_PasteFromClipboard_MultilineWrapping(t *testing.T) {
 	w.Resize(geo.NewSize(86, 64))
 
 	test.Type(entry, "T")
-	assert.Equal(t, 0, entry.CursorRow)
-	assert.Equal(t, 1, entry.CursorColumn)
+	assert.Equal(t, 0, entry.cursorRow)
+	assert.Equal(t, 1, entry.cursorColumn)
 
 	clipboard := bellui.CurrentApp().Clipboard()
 	clipboard.SetContent("esting entry")
 
 	entry.pasteFromClipboard(clipboard)
 
-	assert.Equal(t, "Testing entry", entry.Text)
-	assert.Equal(t, 1, entry.CursorRow)
-	assert.Equal(t, 5, entry.CursorColumn)
+	assert.Equal(t, "Testing entry", entry.text)
+	assert.Equal(t, 1, entry.cursorRow)
+	assert.Equal(t, 5, entry.cursorColumn)
 
 	clipboard.SetContent(" paste\ncontent")
 	entry.pasteFromClipboard(clipboard)
 
-	assert.Equal(t, "Testing entry paste\ncontent", entry.Text)
-	assert.Equal(t, 3, entry.CursorRow) // narrower due to scrollbar space reservation causes extra wrap
-	assert.Equal(t, 7, entry.CursorColumn)
+	assert.Equal(t, "Testing entry paste\ncontent", entry.text)
+	assert.Equal(t, 3, entry.cursorRow) // narrower due to scrollbar space reservation causes extra wrap
+	assert.Equal(t, 7, entry.cursorColumn)
 }
 
 func TestEntry_PasteFromClipboardValidation(t *testing.T) {
 	entry := NewEntry()
 	var triggered int
-	entry.Validator = func(s string) error {
+	entry.validator = func(s string) error {
 		triggered++
 		return nil
 	}
@@ -536,25 +541,25 @@ func TestEntry_PasteFromClipboardValidation(t *testing.T) {
 
 func TestEntry_PlaceholderTextStyle(t *testing.T) {
 	e := NewEntry()
-	e.TextStyle = bellui.TextStyle{Bold: true, Italic: true}
+	e.textStyle = bellui.TextStyle{Bold: true, Italic: true}
 
 	w := test.NewTempWindow(t, e)
-	assert.Equal(t, e.TextStyle, e.placeholder.Segments[0].(*TextSegment).Style.TextStyle)
+	assert.Equal(t, e.textStyle, e.placeholderView.segments[0].(*TextSegment).Style.TextStyle)
 
 	w.Canvas().Focus(e)
-	assert.Equal(t, e.TextStyle, e.placeholder.Segments[0].(*TextSegment).Style.TextStyle)
+	assert.Equal(t, e.textStyle, e.placeholderView.segments[0].(*TextSegment).Style.TextStyle)
 }
 
 func TestEntry_Tab(t *testing.T) {
 	e := NewEntry()
-	e.TextStyle.Monospace = true
+	e.textStyle.Monospace = true
 	e.SetText("a\n\tb\nc")
 
 	_ = e.Theme()
 	r := cache.Renderer(e.textProvider()).(*textRenderer)
 	assert.Len(t, r.Objects(), 3)
-	assert.Equal(t, "a", r.Objects()[0].(*canvas.Text).Text)
-	assert.Equal(t, "\tb", r.Objects()[1].(*canvas.Text).Text)
+	assert.Equal(t, "a", r.Objects()[0].(*canvas.Text).Text())
+	assert.Equal(t, "\tb", r.Objects()[1].(*canvas.Text).Text())
 
 	w := test.NewTempWindow(t, e)
 	w.Resize(geo.NewSize(86, 86))
@@ -565,9 +570,9 @@ func TestEntry_Tab(t *testing.T) {
 func TestEntry_TabSelection(t *testing.T) {
 	e := NewEntry()
 	e.SetText("a\n\tb\nc")
-	e.TextStyle.Monospace = true
+	e.textStyle.Monospace = true
 
-	e.CursorRow = 1
+	e.cursorRow = 1
 	e.sel.cursorRow = 1
 	e.KeyDown(&event.KeyEvent{Name: desktop.KeyShiftLeft})
 	e.TypedKey(&event.KeyEvent{Name: event.KeyRight})
@@ -623,7 +628,7 @@ func TestEntry_SelectAllReShowsContextMenu(t *testing.T) {
 		if entry.popUp == nil {
 			return nil
 		}
-		for _, o := range entry.popUp.Items {
+		for _, o := range entry.popUp.items {
 			if mi, ok := o.(*menuItem); ok && mi.Item.Label == lang.L("Select all") {
 				return mi.Item
 			}

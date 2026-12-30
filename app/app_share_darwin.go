@@ -1,4 +1,4 @@
-//go:build !ci && !ios && !wasm && !mobile && !tinygo
+//go:build !ci && !ios && !wasm && !mobile && !tinygo && !noos && !tamago
 
 package app
 
@@ -14,7 +14,7 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // ShareText presents the macOS share sheet (NSSharingServicePicker) for the

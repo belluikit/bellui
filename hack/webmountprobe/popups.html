@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>Pop-ups larger than their widget</title>
+<style>
+body { margin: 20px; font: 16px sans-serif; background: #eef6e8; height: 1800px }
+canvas { max-width: 100% }
+.m { width: 220px }
+.box { overflow: hidden; width: 260px; border: 1px solid #999; padding: 8px; margin: 10px 0 }
+.over { position: relative; z-index: 99999; background: #fc6; padding: 10px; width: 240px }
+#low { position: absolute; left: 720px; top: 780px }
+#right { position: absolute; left: 740px; top: 150px }
+</style>
+<p>Small widgets, each on a canvas of its own. <input id="field" placeholder="page field"></p>
+<div class="box">In a box that clips: <div class="m" id="sel" data-mount="select"></div></div>
+<div class="over">A page element with a high z-index <button id="pagebtn" onclick="window.hits=(window.hits||0)+1">page button</button></div>
+<p>A dialog:</p><div class="m" id="dlg" data-mount="confirm"></div>
+<p>A form:</p><div class="m" id="frm" data-mount="form"></div>
+<p>Dark:</p><div class="m" id="drk" data-mount="select" style="color-scheme:dark"></div>
+<p>Anything:</p><div class="m" id="any" data-mount="any"></div>
+<p id="push"></p>
+<div class="m" id="low" data-mount="select"></div>
+<div class="m" id="right" data-mount="any"></div>
+<dialog id="modal" style="width:300px"><div class="m" id="own" data-mount="select"></div></dialog>
+<script src="count.js"></script>
+<script src="wasm_exec.js"></script>
+<script src="start.js"></script>

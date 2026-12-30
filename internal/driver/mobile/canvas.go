@@ -5,19 +5,20 @@ package mobile
 import (
 	"image"
 
-	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/cache"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/async"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/async"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 var _ core.Canvas = (*canvas)(nil)
@@ -34,9 +35,15 @@ type canvas struct {
 	scale          float32
 	size           geo.Size
 	windowHead     core.CanvasObject
+	shown          func() bool // whether its window can be seen, nil without one
 
 	// tabEscape is the Escape-then-Tab way out of a widget that keeps Tab (#357).
 	tabEscape intdriver.TabEscape
+	// tabbedTo is what Tab last moved the focus to, and tabMoves counts its
+	// moves: a screen reader follows them (#2135). The accessibility bridge
+	// clears tabbedTo once the reader has no more to follow.
+	tabbedTo event.Focusable
+	tabMoves uint
 
 	// touchScrollGen is bumped by every contact that lands, which stops the
 	// momentum of an earlier pan; touchScroll is the current pan's scroll
@@ -53,6 +60,9 @@ type canvas struct {
 	onTypedKey  func(ev *event.KeyEvent)
 	onTypedRune func(rune)
 }
+
+// OnScreen reports whether the canvas's window can be seen: see tree.InSight.
+func (c *canvas) OnScreen() bool { return c.shown == nil || c.shown() }
 
 func newCanvas(dev bellui.Device) core.Canvas {
 	d, _ := dev.(*device)
@@ -294,15 +304,8 @@ func (c *canvas) FindEnabledObjectAtPositionMatching(pos geo.Position, test func
 	return intdriver.FindEnabledObjectAtPositionMatching(pos, test, c.Overlays().List(), c.windowHead, c.content)
 }
 
-// Refresh refreshes obj if a walk of a canvas has placed it. One that no walk
-// has placed is in no window, as a widget an app keeps up to date off screen
-// is, and its refresh asks for no frame (#1703). Desktop's CanvasForObject
-// finds no canvas for such an object, from the same registrations, so
-// canvas.Refresh drops it there. Mobile's returns the current window for any
-// object, so the drop is here. What shows new content asks for its frame
-// another way: SetContent and an overlay added or removed mark the canvas
-// dirty, a container's refresh does when children are added, and an object
-// shown, placed or not, is noted in paintgen, which handlePaint reads.
+// Refresh refreshes obj if it is on a canvas. One that is on none, as a widget
+// an app keeps up to date off screen is, asks for no frame (#1703).
 func (c *canvas) Refresh(obj core.CanvasObject) {
 	if cache.GetCanvasForObject(obj) == nil {
 		return
@@ -337,7 +340,7 @@ func (c *canvas) setPadded(padded bool) {
 	}
 	head := c.windowHead
 	if head != nil && c.padded {
-		head = head.(*bellui.Container).Objects[0] // out of its padded container
+		head = kids.Of(head.(*bellui.Container))[0] // out of its padded container
 	}
 	c.padded = padded
 	if head != nil {
@@ -424,7 +427,7 @@ func (c *canvas) windowHeadIsDisplacing() bool {
 
 	chromeBox := c.windowHead.(*bellui.Container)
 	if c.padded {
-		chromeBox = chromeBox.Objects[0].(*bellui.Container) // the padded container
+		chromeBox = kids.Of(chromeBox)[0].(*bellui.Container) // the padded container
 	}
-	return len(chromeBox.Objects) > 1
+	return len(kids.Of(chromeBox)) > 1
 }

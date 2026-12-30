@@ -1,11 +1,12 @@
 package dialog
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const (
@@ -42,9 +43,11 @@ func createBeforeShowHook(d *dialog, message string) func() {
 	return func() {
 		if d.desiredSize.IsZero() {
 			noWrapWidth := bodyWidth + d.frameWidth()
-			maxWinWitth := d.parent.Canvas().Size().Width * maxTextDialogWinPcntWidth
+			maxWinWitth := driver.PopUpRoom(d.parent.Canvas()).Size.Width * maxTextDialogWinPcntWidth
 			w := geo.Min(geo.Min(noWrapWidth, maxTextDialogAbsoluteWidth), maxWinWitth)
-			d.desiredSize = geo.NewSize(w, d.MinSize().Height)
+			// No height: the surface takes the one its content needs at the
+			// width it gets, which can be more than w (#2161).
+			d.desiredSize = geo.NewSize(w, 0)
 		}
 	}
 }
@@ -63,7 +66,9 @@ func (d *dialog) frameWidth() float32 {
 }
 
 func newCenterWrappedLabel(message string) core.CanvasObject {
-	l := &widget.Label{Text: message, Alignment: bellui.TextAlignCenter, Wrapping: bellui.TextWrapWord}
-	l.ExtendBaseWidget(l)
+	l := bellui.With(widget.NewLabel(message), func(l *widget.Label) {
+		l.SetAlignment(bellui.TextAlignCenter)
+		l.SetWrapping(bellui.TextWrapWord)
+	})
 	return l
 }

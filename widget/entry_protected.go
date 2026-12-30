@@ -1,6 +1,6 @@
 package widget
 
-import "github.com/belluikit/bellui/event"
+import "github.com/belluikit/bellui/v2/event"
 
 // clampCaretFromOpaqueForKey biases the caret-opaque clamp to a navigation key's
 // direction: backward keys (left/up/home/page-up) push toward a span's Start,
@@ -64,14 +64,14 @@ func (e *Entry) editAllowed(start, end int, next string) bool {
 	if start > end {
 		start, end = end, start
 	}
-	for i := range e.ProtectedRanges {
-		ps, pe := e.ProtectedRanges[i].bounds()
+	for i := range e.protectedRanges {
+		ps, pe := e.protectedRanges[i].bounds()
 		if editTouchesRange(start, end, ps, pe) {
 			return false
 		}
 	}
-	if e.BeforeChange != nil {
-		if !e.BeforeChange(TextRange{Start: start, End: end}, next) {
+	if e.beforeChange != nil {
+		if !e.beforeChange(TextRange{Start: start, End: end}, next) {
 			return false
 		}
 	}
@@ -105,8 +105,8 @@ func (e *Entry) editTargetForInsert() (int, int) {
 
 // hasOpaqueRanges reports whether any protected range bars caret entry.
 func (e *Entry) hasOpaqueRanges() bool {
-	for i := range e.ProtectedRanges {
-		if e.ProtectedRanges[i].CaretOpaque {
+	for i := range e.protectedRanges {
+		if e.protectedRanges[i].CaretOpaque {
 			return true
 		}
 	}
@@ -127,10 +127,10 @@ func (e *Entry) clampCaretFromOpaque(dir int) {
 	// Iterate to a fixed point so a caret pushed out of one span but into an
 	// adjacent one keeps moving. Bounded by the range count to guarantee
 	// termination even with pathological overlapping spans.
-	for pass := 0; pass <= len(e.ProtectedRanges); pass++ {
+	for pass := 0; pass <= len(e.protectedRanges); pass++ {
 		changed := false
-		for i := range e.ProtectedRanges {
-			pr := e.ProtectedRanges[i]
+		for i := range e.protectedRanges {
+			pr := e.protectedRanges[i]
 			if !pr.CaretOpaque {
 				continue
 			}
@@ -157,7 +157,7 @@ func (e *Entry) clampCaretFromOpaque(dir int) {
 		}
 	}
 	if moved {
-		e.CursorRow, e.CursorColumn = e.rowColFromTextPos(pos)
+		e.cursorRow, e.cursorColumn = e.rowColFromTextPos(pos)
 		e.syncSelectable()
 	}
 }

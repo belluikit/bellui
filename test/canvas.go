@@ -1,10 +1,11 @@
 package test
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/memcanvas"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/memcanvas"
 )
 
 var dummyCanvas WindowlessCanvas
@@ -51,10 +52,10 @@ func layoutAndCollect(objects []core.CanvasObject, o core.CanvasObject, size geo
 			objects = layoutAndCollect(objects, child, child.Size())
 		}
 	case *bellui.Container:
-		if c.Layout != nil {
-			c.Layout.Layout(c.Objects, size)
+		if c.Layout() != nil {
+			c.Layout().Layout(kids.Of(c), size)
 		}
-		for _, child := range c.Objects {
+		for _, child := range kids.Of(c) {
 			objects = layoutAndCollect(objects, child, child.Size())
 		}
 	}

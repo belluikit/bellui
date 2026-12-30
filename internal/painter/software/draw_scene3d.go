@@ -3,10 +3,10 @@ package software
 import (
 	"image"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/scale"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/scale"
 )
 
 func drawScene3D(c core.Canvas, scene *canvas.Scene3D, pos geo.Position, base *image.NRGBA, clip image.Rectangle) {

@@ -7,17 +7,19 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/cache"
+
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Simulate being rendered by calling CreateRenderer() to update icon
 func newRenderedFileIcon(uri bellui.URI) *FileIcon {
 	f := NewFileIcon(uri)
-	f.CreateRenderer()
+	cache.Renderer(f)
 	return f
 }
 

@@ -5,15 +5,15 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func TestSearchField_Creation(t *testing.T) {
 	sf := NewSearchField(nil)
 	assert.NotNil(t, sf)
-	assert.Equal(t, "Search...", sf.PlaceHolder)
+	assert.Equal(t, "Search...", sf.placeHolder)
 }
 
 func TestSearchField_OnChangedFiresOnTyping(t *testing.T) {
@@ -34,7 +34,7 @@ func TestSearchField_OnChangedFiresOnTyping(t *testing.T) {
 func TestSearchField_OnSearchedFiresOnEnter(t *testing.T) {
 	var searched string
 	sf := NewSearchField(nil)
-	sf.OnSearched = func(text string) {
+	sf.onSearched = func(text string) {
 		searched = text
 	}
 	w := test.NewTempWindow(t, sf)
@@ -54,17 +54,17 @@ func TestSearchField_ClearButton(t *testing.T) {
 	_ = w
 
 	// Initially hidden
-	assert.True(t, sf.clearBtn.Hidden, "Clear button should be hidden when text is empty")
+	assert.False(t, sf.clearBtn.Visible(), "Clear button should be hidden when text is empty")
 
 	// Type something
 	sf.SetText("hello")
-	assert.False(t, sf.clearBtn.Hidden, "Clear button should be visible when text is non-empty")
+	assert.True(t, sf.clearBtn.Visible(), "Clear button should be visible when text is non-empty")
 
 	// Clear via button
 	test.Tap(sf.clearBtn)
-	assert.Equal(t, "", sf.Text)
+	assert.Equal(t, "", sf.text)
 	assert.Equal(t, "", result, "OnChanged should fire with empty string on clear")
-	assert.True(t, sf.clearBtn.Hidden, "Clear button should be hidden after clear")
+	assert.False(t, sf.clearBtn.Visible(), "Clear button should be hidden after clear")
 }
 
 func TestSearchField_ClearButtonVisibilityOnTyping(t *testing.T) {
@@ -72,13 +72,13 @@ func TestSearchField_ClearButtonVisibilityOnTyping(t *testing.T) {
 	w := test.NewTempWindow(t, sf)
 	_ = w
 
-	assert.True(t, sf.clearBtn.Hidden)
+	assert.False(t, sf.clearBtn.Visible())
 
 	sf.TypedRune('a')
-	assert.False(t, sf.clearBtn.Hidden)
+	assert.True(t, sf.clearBtn.Visible())
 
 	sf.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
-	assert.True(t, sf.clearBtn.Hidden)
+	assert.False(t, sf.clearBtn.Visible())
 }
 
 func TestSearchField_SearchIcon(t *testing.T) {
@@ -86,7 +86,7 @@ func TestSearchField_SearchIcon(t *testing.T) {
 	w := test.NewTempWindow(t, sf)
 	_ = w
 
-	assert.Equal(t, sf.Theme().Icon(theme.IconNameSearch), sf.Icon)
+	assert.Equal(t, sf.Theme().Icon(theme.IconNameSearch), sf.shownIcon())
 }
 
 func TestSearchField_MinSize(t *testing.T) {
@@ -142,7 +142,7 @@ func TestSearchField_OnChangedAndOnSearchedSeparate(t *testing.T) {
 	sf := NewSearchField(func(text string) {
 		changed = text
 	})
-	sf.OnSearched = func(text string) {
+	sf.onSearched = func(text string) {
 		searched = text
 	}
 	w := test.NewTempWindow(t, sf)

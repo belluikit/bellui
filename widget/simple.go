@@ -1,8 +1,8 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // SimpleWidget creates a widget from canvas objects and a layout function,
@@ -33,6 +33,7 @@ type SimpleWidget struct {
 	objects   func() []core.CanvasObject
 	layout    func(geo.Size)
 	minSize   func() geo.Size
+	height    func(width float32) float32
 	onRefresh func()
 }
 
@@ -51,6 +52,19 @@ func NewSimpleWidget(objects func() []core.CanvasObject, layout func(geo.Size)) 
 // SetMinSizeFunc sets a custom minimum size calculator.
 func (w *SimpleWidget) SetMinSizeFunc(fn func() geo.Size) *SimpleWidget {
 	w.minSize = fn
+	w.node.Changed()
+	return w
+}
+
+// SetHeightForWidthFunc sets the height the widget needs at a width, for one
+// that wraps text or lays out objects that may: see [core.WidthRenderer].
+// Without it, that is the height of its minimum size, or with neither a layout
+// function nor a minimum size one, the tallest object's at the width.
+//
+// Since: 2.0
+func (w *SimpleWidget) SetHeightForWidthFunc(fn func(width float32) float32) *SimpleWidget {
+	w.height = fn
+	w.node.Changed()
 	return w
 }
 
@@ -99,6 +113,27 @@ func (r *simpleRenderer) MinSize() geo.Size {
 		}
 	}
 	return min
+}
+
+func (r *simpleRenderer) HeightForWidth(width float32) float32 {
+	if r.widget.height != nil {
+		return r.widget.height(width)
+	}
+	if r.widget.minSize != nil || r.widget.layout != nil {
+		return r.MinSize().Height
+	}
+	height := float32(0)
+	for _, obj := range r.widget.objects() {
+		height = geo.Max(height, obj.HeightForWidth(width)) // each fills the widget
+	}
+	return height
+}
+
+func (r *simpleRenderer) WidthForHeight(height float32) float32 {
+	if r.widget.layout != nil {
+		return 0
+	}
+	return widestAt(r.widget.objects(), height)
 }
 
 func (r *simpleRenderer) Objects() []core.CanvasObject {

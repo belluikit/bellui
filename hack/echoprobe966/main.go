@@ -23,11 +23,11 @@ import (
 	"log"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -35,7 +35,7 @@ func main() {
 	w := a.NewWindow("#966 shadow-echo probe")
 
 	status := widget.NewLabel("")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 
 	entryA := widget.NewEntry()
 	entryA.SetPlaceHolder("A: plain")
@@ -46,16 +46,16 @@ func main() {
 
 	report := func(which string, e *widget.Entry) func(string) {
 		return func(string) {
-			msg := fmt.Sprintf("[%s] text=%q caret=(row%d,col%d)", which, e.Text, e.CursorRow, e.CursorColumn)
+			msg := fmt.Sprintf("[%s] text=%q caret=(row%d,col%d)", which, e.Text(), e.CursorRow(), e.CursorColumn())
 			log.Print("Bellui966 ", msg)
 			bellui.Do(func() {
-				status.SetText(fmt.Sprintf("A=%q P=%q B=%q", entryA.Text, entryP.Text, entryB.Text))
+				status.SetText(fmt.Sprintf("A=%q P=%q B=%q", entryA.Text(), entryP.Text(), entryB.Text()))
 			})
 		}
 	}
-	entryA.OnChanged = report("A", entryA)
-	entryP.OnChanged = report("P", entryP)
-	entryB.OnChanged = report("B", entryB)
+	entryA.SetOnChanged(report("A", entryA))
+	entryP.SetOnChanged(report("P", entryP))
+	entryB.SetOnChanged(report("B", entryB))
 
 	w.SetContent(container.NewVBox(
 		widget.NewLabelWithStyle("#966: hw-key double insertion + mask leak", bellui.TextAlignCenter, bellui.TextStyle{Bold: true}),

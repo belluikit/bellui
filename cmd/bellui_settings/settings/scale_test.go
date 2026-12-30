@@ -3,10 +3,10 @@ package settings
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -17,8 +17,8 @@ func TestChooseScale(t *testing.T) {
 
 	test.Tap(buttons[0].(*widget.Button))
 	assert.Equal(t, float32(0.5), s.belluiSettings.Scale)
-	assert.Equal(t, widget.HighImportance, buttons[0].(*widget.Button).Importance)
-	assert.Equal(t, widget.MediumImportance, buttons[2].(*widget.Button).Importance)
+	assert.Equal(t, widget.HighImportance, buttons[0].(*widget.Button).Importance())
+	assert.Equal(t, widget.MediumImportance, buttons[2].(*widget.Button).Importance())
 }
 
 func TestMakeScaleButtons(t *testing.T) {
@@ -27,8 +27,8 @@ func TestMakeScaleButtons(t *testing.T) {
 	buttons := s.makeScaleButtons()
 
 	assert.Equal(t, 5, len(buttons))
-	assert.Equal(t, widget.MediumImportance, buttons[0].(*widget.Button).Importance)
-	assert.Equal(t, widget.HighImportance, buttons[2].(*widget.Button).Importance)
+	assert.Equal(t, widget.MediumImportance, buttons[0].(*widget.Button).Importance())
+	assert.Equal(t, widget.HighImportance, buttons[2].(*widget.Button).Importance())
 }
 
 func TestMakeScalePreviews(t *testing.T) {
@@ -37,8 +37,8 @@ func TestMakeScalePreviews(t *testing.T) {
 	previews := s.makeScalePreviews(1.0)
 
 	assert.Equal(t, 5, len(previews))
-	assert.Equal(t, theme.TextSize(), previews[2].(*canvas.Text).TextSize)
+	assert.Equal(t, theme.TextSize(), previews[2].(*canvas.Text).TextSize())
 
 	s.appliedScale(1.5)
-	assert.Equal(t, theme.TextSize()/1.5, previews[2].(*canvas.Text).TextSize)
+	assert.Equal(t, theme.TextSize()/1.5, previews[2].(*canvas.Text).TextSize())
 }

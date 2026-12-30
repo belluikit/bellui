@@ -4,12 +4,12 @@ import (
 	"math"
 	"time"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/activity"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/driver/common"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/activity"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
 )
 
 // Touch gesture dispatch shared by the desktop touchscreen path

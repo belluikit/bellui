@@ -23,7 +23,7 @@ Treat as owned code; patch here.
 
 ### Local modifications
 * Import path, and `github.com/srwiley/rasterx` retargeted to
-  `github.com/belluikit/bellui/internal/rasterx`.
+  `github.com/belluikit/bellui/v2/internal/rasterx`.
 * Reformatted with `gofumpt`/`goimports` to match this repo's enforced house style.
 * `SvgPath.DrawTransformed` scales the stroke width, dash lengths and dash
   offset by the path's transform (#1292). Upstream passes them to the dasher in

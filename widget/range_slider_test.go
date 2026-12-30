@@ -4,10 +4,10 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,34 +28,34 @@ func TestRangeSlider_New(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
 	assert.NotNil(t, s)
-	assert.Equal(t, 0.0, s.LowValue)
-	assert.Equal(t, 100.0, s.HighValue)
-	assert.Equal(t, 0.0, s.Min)
-	assert.Equal(t, 100.0, s.Max)
+	assert.Equal(t, 0.0, s.LowValue())
+	assert.Equal(t, 100.0, s.HighValue())
+	assert.Equal(t, 0.0, s.Min())
+	assert.Equal(t, 100.0, s.Max())
 }
 
 func TestRangeSlider_SetValues(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
 	s.SetValues(25, 75)
-	assert.Equal(t, 25.0, s.LowValue)
-	assert.Equal(t, 75.0, s.HighValue)
+	assert.Equal(t, 25.0, s.LowValue())
+	assert.Equal(t, 75.0, s.HighValue())
 }
 
 func TestRangeSlider_SetValues_Swap(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
 	s.SetValues(80, 20)
-	assert.Equal(t, 20.0, s.LowValue)
-	assert.Equal(t, 80.0, s.HighValue)
+	assert.Equal(t, 20.0, s.LowValue())
+	assert.Equal(t, 80.0, s.HighValue())
 }
 
 func TestRangeSlider_SetValues_Clamp(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(10, 90)
 	s.SetValues(-5, 200)
-	assert.Equal(t, 10.0, s.LowValue)
-	assert.Equal(t, 90.0, s.HighValue)
+	assert.Equal(t, 10.0, s.LowValue())
+	assert.Equal(t, 90.0, s.HighValue())
 }
 
 func TestRangeSlider_MinSize(t *testing.T) {
@@ -74,10 +74,10 @@ func TestRangeSlider_Tapped_FiresOnChanged(t *testing.T) {
 
 	var gotLow, gotHigh float64
 	var calls int
-	s.OnChanged = func(low, high float64) {
+	s.SetOnChanged(func(low, high float64) {
 		gotLow, gotHigh = low, high
 		calls++
-	}
+	})
 
 	// Tapping the exact horizontal centre maps to ratio 0.5 → value 50,
 	// regardless of end padding, so the high thumb (nearer to 60 by the tie
@@ -85,10 +85,10 @@ func TestRangeSlider_Tapped_FiresOnChanged(t *testing.T) {
 	s.Tapped(tapAt(s.Size().Width/2, s.Size().Height/2))
 
 	assert.Equal(t, 1, calls, "tap fires OnChanged once")
-	assert.Equal(t, s.LowValue, gotLow)
-	assert.Equal(t, s.HighValue, gotHigh)
-	assert.Equal(t, 50.0, s.HighValue)
-	assert.Equal(t, 40.0, s.LowValue, "the far thumb is left untouched")
+	assert.Equal(t, s.LowValue(), gotLow)
+	assert.Equal(t, s.HighValue(), gotHigh)
+	assert.Equal(t, 50.0, s.HighValue())
+	assert.Equal(t, 40.0, s.LowValue(), "the far thumb is left untouched")
 }
 
 func TestRangeSlider_Tapped_Proximity(t *testing.T) {
@@ -100,26 +100,26 @@ func TestRangeSlider_Tapped_Proximity(t *testing.T) {
 
 	// Far right is nearest the high thumb by value.
 	s.Tapped(tapAt(s.Size().Width, mid))
-	assert.Equal(t, 100.0, s.HighValue)
-	assert.Equal(t, 40.0, s.LowValue)
+	assert.Equal(t, 100.0, s.HighValue())
+	assert.Equal(t, 40.0, s.LowValue())
 
 	// Far left is nearest the low thumb by value.
 	s.Tapped(tapAt(0, mid))
-	assert.Equal(t, 0.0, s.LowValue)
-	assert.Equal(t, 100.0, s.HighValue)
+	assert.Equal(t, 0.0, s.LowValue())
+	assert.Equal(t, 100.0, s.HighValue())
 }
 
 func TestRangeSlider_Tapped_StepQuantization(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
-	s.Step = 10
+	s.SetStep(10)
 	s.SetValues(0, 100)
 	sizedRangeSlider(t, s, 400, 60)
 
 	// Centre tap → value 50; nearer the high thumb by the tie rule.
 	s.Tapped(tapAt(s.Size().Width/2, s.Size().Height/2))
-	assert.Equal(t, 50.0, s.HighValue)
-	assert.Zero(t, math.Mod(s.HighValue, s.Step), "value snaps to a Step multiple")
+	assert.Equal(t, 50.0, s.HighValue())
+	assert.Zero(t, math.Mod(s.HighValue(), s.Step()), "value snaps to a Step multiple")
 }
 
 func TestRangeSlider_Drag_CrossPrevention(t *testing.T) {
@@ -137,8 +137,8 @@ func TestRangeSlider_Drag_CrossPrevention(t *testing.T) {
 	drag(w * 0.95)
 	s.DragEnd()
 
-	assert.Equal(t, 50.0, s.LowValue, "low thumb is clamped at the high thumb, not crossed over")
-	assert.Equal(t, 50.0, s.HighValue)
+	assert.Equal(t, 50.0, s.LowValue(), "low thumb is clamped at the high thumb, not crossed over")
+	assert.Equal(t, 50.0, s.HighValue())
 }
 
 func TestRangeSlider_Dragging(t *testing.T) {
@@ -172,7 +172,7 @@ func TestRangeSlider_DraggingHigh(t *testing.T) {
 	s.Dragged(&event.DragEvent{PointEvent: *tapAt(w*0.9, mid)})
 	assert.True(t, s.Dragging())
 	assert.True(t, s.DraggingHigh())
-	assert.Equal(t, 20.0, s.LowValue, "the far thumb is left untouched")
+	assert.Equal(t, 20.0, s.LowValue(), "the far thumb is left untouched")
 	s.DragEnd()
 }
 
@@ -186,8 +186,8 @@ func TestRangeSlider_Dragging_ClearsWhenNoCallbacksFire(t *testing.T) {
 	sizedRangeSlider(t, s, 400, 60)
 
 	changed, ended := 0, 0
-	s.OnChanged = func(float64, float64) { changed++ }
-	s.OnChangeEnded = func(float64, float64) { ended++ }
+	s.SetOnChanged(func(float64, float64) { changed++ })
+	s.SetOnChangeEnded(func(float64, float64) { ended++ })
 
 	// Grab the low thumb where it already sits, at the far left.
 	s.Dragged(&event.DragEvent{PointEvent: *tapAt(0, s.Size().Height/2)})
@@ -208,11 +208,11 @@ func TestRangeSlider_OnChangeEnded_Drag(t *testing.T) {
 
 	changed, ended := 0, 0
 	var endLow, endHigh float64
-	s.OnChanged = func(float64, float64) { changed++ }
-	s.OnChangeEnded = func(low, high float64) {
+	s.SetOnChanged(func(float64, float64) { changed++ })
+	s.SetOnChangeEnded(func(low, high float64) {
 		ended++
 		endLow, endHigh = low, high
-	}
+	})
 
 	s.Dragged(&event.DragEvent{PointEvent: *tapAt(w*0.25, mid)})
 	s.Dragged(&event.DragEvent{PointEvent: *tapAt(w*0.35, mid)})
@@ -221,8 +221,8 @@ func TestRangeSlider_OnChangeEnded_Drag(t *testing.T) {
 
 	s.DragEnd()
 	assert.Equal(t, 1, ended, "the drag commits exactly once")
-	assert.Equal(t, s.LowValue, endLow)
-	assert.Equal(t, s.HighValue, endHigh)
+	assert.Equal(t, s.LowValue(), endLow)
+	assert.Equal(t, s.HighValue(), endHigh)
 
 	// A second DragEnd with nothing pending must not re-report.
 	s.DragEnd()
@@ -236,8 +236,8 @@ func TestRangeSlider_OnChangeEnded_Tap(t *testing.T) {
 	sizedRangeSlider(t, s, 400, 60)
 
 	changed, ended := 0, 0
-	s.OnChanged = func(float64, float64) { changed++ }
-	s.OnChangeEnded = func(float64, float64) { ended++ }
+	s.SetOnChanged(func(float64, float64) { changed++ })
+	s.SetOnChangeEnded(func(float64, float64) { ended++ })
 
 	// A tap is a complete interaction, so it reports both at once.
 	s.Tapped(tapAt(s.Size().Width/2, s.Size().Height/2))
@@ -258,11 +258,11 @@ func TestRangeSlider_SetValues_Reports(t *testing.T) {
 
 	changed, ended := 0, 0
 	var gotLow, gotHigh float64
-	s.OnChanged = func(low, high float64) {
+	s.SetOnChanged(func(low, high float64) {
 		changed++
 		gotLow, gotHigh = low, high
-	}
-	s.OnChangeEnded = func(float64, float64) { ended++ }
+	})
+	s.SetOnChangeEnded(func(float64, float64) { ended++ })
 
 	s.SetValues(25, 75)
 	assert.Equal(t, 1, changed)
@@ -281,51 +281,51 @@ func TestRangeSlider_SetValuesSilently(t *testing.T) {
 	s := widget.NewRangeSlider(0, 100)
 
 	changed, ended := 0, 0
-	s.OnChanged = func(float64, float64) { changed++ }
-	s.OnChangeEnded = func(float64, float64) { ended++ }
+	s.SetOnChanged(func(float64, float64) { changed++ })
+	s.SetOnChangeEnded(func(float64, float64) { ended++ })
 
 	s.SetValuesSilently(25, 75)
-	assert.Equal(t, 25.0, s.LowValue, "the values still update")
-	assert.Equal(t, 75.0, s.HighValue)
+	assert.Equal(t, 25.0, s.LowValue(), "the values still update")
+	assert.Equal(t, 75.0, s.HighValue())
 	assert.Equal(t, 0, changed, "OnChanged must not fire for a silent set")
 	assert.Equal(t, 0, ended, "nor OnChangeEnded")
 
 	// It clamps and orders like SetValues.
 	s.SetValuesSilently(200, -5)
-	assert.Equal(t, 0.0, s.LowValue)
-	assert.Equal(t, 100.0, s.HighValue)
+	assert.Equal(t, 0.0, s.LowValue())
+	assert.Equal(t, 100.0, s.HighValue())
 	assert.Equal(t, 0, changed)
 }
 
 func TestRangeSlider_SetValues_SnapsToStep(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
-	s.Step = 10
+	s.SetStep(10)
 
 	// A programmatic set lands on the same grid a drag would, so a consumer
 	// acting on the reported values sees one value space, not two.
 	var gotLow, gotHigh float64
-	s.OnChanged = func(low, high float64) { gotLow, gotHigh = low, high }
+	s.SetOnChanged(func(low, high float64) { gotLow, gotHigh = low, high })
 
 	s.SetValues(23, 77)
-	assert.Equal(t, 20.0, s.LowValue)
-	assert.Equal(t, 80.0, s.HighValue)
-	assert.Equal(t, s.LowValue, gotLow)
-	assert.Equal(t, s.HighValue, gotHigh)
+	assert.Equal(t, 20.0, s.LowValue())
+	assert.Equal(t, 80.0, s.HighValue())
+	assert.Equal(t, s.LowValue(), gotLow)
+	assert.Equal(t, s.HighValue(), gotHigh)
 }
 
 func TestRangeSlider_OnHover(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
-	s.Step = 10
+	s.SetStep(10)
 	s.SetValues(20, 80)
 	sizedRangeSlider(t, s, 400, 60)
 	mid := s.Size().Height / 2
 
 	var values []float64
-	s.OnHover = func(v float64) { values = append(values, v) }
+	s.SetOnHover(func(v float64) { values = append(values, v) })
 	ends := 0
-	s.OnHoverEnd = func() { ends++ }
+	s.SetOnHoverEnd(func() { ends++ })
 
 	hover := func(x float32) *event.HoverEvent {
 		return &event.HoverEvent{PointEvent: *tapAt(x, mid)}
@@ -340,10 +340,10 @@ func TestRangeSlider_OnHover(t *testing.T) {
 
 	// Continuous, not snapped to Step — a preview wants the true pointer
 	// position, and rounding is recoverable while un-rounding is not.
-	assert.NotZero(t, math.Mod(values[0], s.Step), "the reported value is not quantized")
+	assert.NotZero(t, math.Mod(values[0], s.Step()), "the reported value is not quantized")
 
-	assert.Equal(t, 20.0, s.LowValue, "hovering must not move a thumb")
-	assert.Equal(t, 80.0, s.HighValue)
+	assert.Equal(t, 20.0, s.LowValue(), "hovering must not move a thumb")
+	assert.Equal(t, 80.0, s.HighValue())
 
 	s.HoverOut()
 	assert.Equal(t, 1, ends)
@@ -356,7 +356,7 @@ func TestRangeSlider_OnHover_ClampedToRange(t *testing.T) {
 	mid := s.Size().Height / 2
 
 	var values []float64
-	s.OnHover = func(v float64) { values = append(values, v) }
+	s.SetOnHover(func(v float64) { values = append(values, v) })
 
 	// The end padding sits outside the track proper; the reported value must
 	// still be a value this slider can hold.
@@ -370,15 +370,15 @@ func TestRangeSlider_OnHover_ClampedToRange(t *testing.T) {
 func TestRangeSlider_Vertical_Inverted(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
-	s.Orientation = widget.Vertical
+	s.SetOrientation(widget.Vertical)
 	s.SetValues(20, 80)
 	sizedRangeSlider(t, s, 60, 400)
 
 	// In vertical orientation the top of the track is the maximum, so a tap at
 	// the top edge drives the high thumb to Max.
 	s.Tapped(tapAt(s.Size().Width/2, 0))
-	assert.Equal(t, 100.0, s.HighValue)
-	assert.Equal(t, 20.0, s.LowValue)
+	assert.Equal(t, 100.0, s.HighValue())
+	assert.Equal(t, 20.0, s.LowValue())
 }
 
 // --- Disabled state (#51) ---
@@ -403,18 +403,18 @@ func TestRangeSlider_Disabled_IgnoresPointer(t *testing.T) {
 	mid := s.Size().Height / 2
 
 	changed, ended := 0, 0
-	s.OnChanged = func(float64, float64) { changed++ }
-	s.OnChangeEnded = func(float64, float64) { ended++ }
+	s.SetOnChanged(func(float64, float64) { changed++ })
+	s.SetOnChangeEnded(func(float64, float64) { ended++ })
 	s.Disable()
 
 	s.Tapped(tapAt(s.Size().Width*0.5, mid))
-	assert.Equal(t, 20.0, s.LowValue, "a tap must not move a disabled thumb")
-	assert.Equal(t, 80.0, s.HighValue)
+	assert.Equal(t, 20.0, s.LowValue(), "a tap must not move a disabled thumb")
+	assert.Equal(t, 80.0, s.HighValue())
 
 	s.Dragged(&event.DragEvent{PointEvent: *tapAt(s.Size().Width*0.5, mid)})
 	s.DragEnd()
-	assert.Equal(t, 20.0, s.LowValue, "a drag must not move a disabled thumb")
-	assert.Equal(t, 80.0, s.HighValue)
+	assert.Equal(t, 20.0, s.LowValue(), "a drag must not move a disabled thumb")
+	assert.Equal(t, 80.0, s.HighValue())
 	assert.False(t, s.Dragging(), "a disabled slider never enters a drag")
 
 	assert.Zero(t, changed)
@@ -424,17 +424,17 @@ func TestRangeSlider_Disabled_IgnoresPointer(t *testing.T) {
 func TestRangeSlider_Disabled_IgnoresKeyboard(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
-	s.Step = 10
+	s.SetStep(10)
 	s.SetValuesSilently(20, 80)
 	s.Disable()
 
 	changed := 0
-	s.OnChanged = func(float64, float64) { changed++ }
+	s.SetOnChanged(func(float64, float64) { changed++ })
 
 	s.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 	s.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-	assert.Equal(t, 20.0, s.LowValue)
-	assert.Equal(t, 80.0, s.HighValue)
+	assert.Equal(t, 20.0, s.LowValue())
+	assert.Equal(t, 80.0, s.HighValue())
 	assert.Zero(t, changed)
 }
 
@@ -448,9 +448,9 @@ func TestRangeSlider_Disabled_HoverEndStillFires(t *testing.T) {
 	mid := s.Size().Height / 2
 
 	var hovers []float64
-	s.OnHover = func(v float64) { hovers = append(hovers, v) }
+	s.SetOnHover(func(v float64) { hovers = append(hovers, v) })
 	ends := 0
-	s.OnHoverEnd = func() { ends++ }
+	s.SetOnHoverEnd(func() { ends++ })
 
 	s.HoverIn(&event.HoverEvent{PointEvent: *tapAt(s.Size().Width*0.5, mid)})
 	require.Len(t, hovers, 1)
@@ -468,25 +468,25 @@ func TestRangeSlider_Disabled_HoverEndStillFires(t *testing.T) {
 func TestRangeSlider_TypedKey_MovesFocusedThumb(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
-	s.Step = 10
+	s.SetStep(10)
 	s.SetValuesSilently(20, 80)
 
 	assert.False(t, s.FocusedHigh(), "the low thumb is focused by default")
 
 	s.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, 30.0, s.LowValue)
-	assert.Equal(t, 80.0, s.HighValue, "the unfocused thumb stays put")
+	assert.Equal(t, 30.0, s.LowValue())
+	assert.Equal(t, 80.0, s.HighValue(), "the unfocused thumb stays put")
 
 	s.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-	assert.Equal(t, 20.0, s.LowValue)
+	assert.Equal(t, 20.0, s.LowValue())
 
 	// The cross-axis arrows switch which thumb the arrows move.
 	s.TypedKey(&event.KeyEvent{Name: event.KeyUp})
 	assert.True(t, s.FocusedHigh())
 
 	s.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, 20.0, s.LowValue)
-	assert.Equal(t, 90.0, s.HighValue)
+	assert.Equal(t, 20.0, s.LowValue())
+	assert.Equal(t, 90.0, s.HighValue())
 
 	s.TypedKey(&event.KeyEvent{Name: event.KeyDown})
 	assert.False(t, s.FocusedHigh())
@@ -495,15 +495,15 @@ func TestRangeSlider_TypedKey_MovesFocusedThumb(t *testing.T) {
 func TestRangeSlider_TypedKey_Vertical(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
-	s.Orientation = widget.Vertical
-	s.Step = 10
+	s.SetOrientation(widget.Vertical)
+	s.SetStep(10)
 	s.SetValuesSilently(20, 80)
 
 	// Up/Down adjust along the slider's own axis when vertical.
 	s.TypedKey(&event.KeyEvent{Name: event.KeyUp})
-	assert.Equal(t, 30.0, s.LowValue)
+	assert.Equal(t, 30.0, s.LowValue())
 	s.TypedKey(&event.KeyEvent{Name: event.KeyDown})
-	assert.Equal(t, 20.0, s.LowValue)
+	assert.Equal(t, 20.0, s.LowValue())
 
 	// Left/Right switch thumbs when vertical.
 	s.TypedKey(&event.KeyEvent{Name: event.KeyRight})
@@ -516,12 +516,12 @@ func TestRangeSlider_TypedKey_Vertical(t *testing.T) {
 func TestRangeSlider_TypedKey_FiresBothCallbacks(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
-	s.Step = 10
+	s.SetStep(10)
 	s.SetValuesSilently(20, 80)
 
 	changed, ended := 0, 0
-	s.OnChanged = func(float64, float64) { changed++ }
-	s.OnChangeEnded = func(float64, float64) { ended++ }
+	s.SetOnChanged(func(float64, float64) { changed++ })
+	s.SetOnChangeEnded(func(float64, float64) { ended++ })
 
 	s.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 	assert.Equal(t, 1, changed)
@@ -543,7 +543,7 @@ func TestRangeSlider_TypedKey_NoStep(t *testing.T) {
 	s.SetValuesSilently(20, 80)
 
 	s.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, 21.0, s.LowValue)
+	assert.Equal(t, 21.0, s.LowValue())
 }
 
 // The focused thumb follows the pointer, so arrows continue where a drag or tap
@@ -551,7 +551,7 @@ func TestRangeSlider_TypedKey_NoStep(t *testing.T) {
 func TestRangeSlider_FocusedThumbFollowsPointer(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
-	s.Step = 10
+	s.SetStep(10)
 	s.SetValuesSilently(20, 80)
 	sizedRangeSlider(t, s, 400, 60)
 	mid := s.Size().Height / 2
@@ -570,15 +570,15 @@ func TestRangeSlider_FocusedThumbFollowsPointer(t *testing.T) {
 func TestRangeSlider_SetFocusedHigh(t *testing.T) {
 	test.NewTempApp(t)
 	s := widget.NewRangeSlider(0, 100)
-	s.Step = 10
+	s.SetStep(10)
 	s.SetValuesSilently(20, 80)
 
 	s.SetFocusedHigh(true)
 	assert.True(t, s.FocusedHigh())
 
 	s.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, 90.0, s.HighValue)
-	assert.Equal(t, 20.0, s.LowValue)
+	assert.Equal(t, 90.0, s.HighValue())
+	assert.Equal(t, 20.0, s.LowValue())
 }
 
 func TestRangeSlider_Focusable(t *testing.T) {
@@ -589,6 +589,6 @@ func TestRangeSlider_Focusable(t *testing.T) {
 	s.FocusGained()
 	s.FocusLost()
 	s.TypedRune('a') // must not panic or move anything
-	assert.Equal(t, 0.0, s.LowValue)
-	assert.Equal(t, 100.0, s.HighValue)
+	assert.Equal(t, 0.0, s.LowValue())
+	assert.Equal(t, 100.0, s.HighValue())
 }

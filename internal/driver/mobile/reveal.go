@@ -3,10 +3,10 @@
 package mobile
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/widget"
 )
 
 // revealFocused scrolls the scroll containers that hold the focused object
@@ -68,9 +68,9 @@ func (c *canvas) revealFocused() {
 		if delta == 0 {
 			continue
 		}
-		old := h.scroll.Offset
+		old := h.scroll.Offset()
 		h.scroll.ScrollToOffset(old.AddXY(0, delta))
-		moved := h.scroll.Offset.Y - old.Y // clamped at the content's ends
+		moved := h.scroll.Offset().Y - old.Y // clamped at the content's ends
 		top -= moved
 		bottom -= moved
 	}

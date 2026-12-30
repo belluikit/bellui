@@ -4,13 +4,13 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // drawnBackground is the colour of the rectangle a full rebuild puts first.
@@ -24,7 +24,7 @@ func drawnBackground(t *testing.T, c *Chart) color.Color {
 	if !ok {
 		t.Fatalf("first chart object is %T, want the background *canvas.Rectangle", objs[0])
 	}
-	return color.NRGBAModel.Convert(bg.FillColor)
+	return color.NRGBAModel.Convert(bg.FillColor())
 }
 
 // A chart follows a theme change: after the variant flips, or the app's theme

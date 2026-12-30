@@ -10,19 +10,19 @@ import (
 	"os"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/build"
-	internalTest "github.com/belluikit/bellui/internal/test"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/build"
+	internalTest "github.com/belluikit/bellui/v2/internal/test"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -163,7 +163,7 @@ func TestGlCanvas_ContentChangeWithoutMinSizeChangeDoesNotLayout(t *testing.T) {
 	rightCol := container.NewVBox(rightObj1, rightObj2)
 	content := container.NewWithoutLayout(leftCol, rightCol)
 	layout := &recordingLayout{}
-	content.Layout = layout
+	content.SetLayout(layout)
 	w.SetContent(content)
 
 	repaintWindow(w)
@@ -174,9 +174,9 @@ func TestGlCanvas_ContentChangeWithoutMinSizeChangeDoesNotLayout(t *testing.T) {
 		assert.Nil(t, layout.popLayoutEvent())
 	})
 
-	leftObj1.FillColor = color.White
-	rightObj1.FillColor = color.White
-	rightObj2.FillColor = color.White
+	leftObj1.SetFillColor(color.White)
+	rightObj1.SetFillColor(color.White)
+	rightObj2.SetFillColor(color.White)
 	c.Refresh(leftObj1)
 	c.Refresh(rightObj1)
 	c.Refresh(rightObj2)
@@ -504,7 +504,7 @@ func TestGlCanvas_ResizeWithPopUpOverlay(t *testing.T) {
 	ensureCanvasSize(t, w, geo.NewSize(69, 36))
 
 	size := geo.NewSize(200, 100)
-	overContentSize := over.Content.Size()
+	overContentSize := over.Content().Size()
 	assert.NotZero(t, overContentSize)
 	assert.NotEqual(t, size, content.Size())
 	assert.NotEqual(t, size, over.Size())
@@ -517,7 +517,7 @@ func TestGlCanvas_ResizeWithPopUpOverlay(t *testing.T) {
 	// The popup content was height-clamped by the original tiny canvas; once
 	// the canvas offers room it returns to its natural min size — it must not
 	// follow the canvas dimensions themselves.
-	assert.Equal(t, over.Content.MinSize(), over.Content.Size(), "canvas overlay content is _not_ resized to the canvas")
+	assert.Equal(t, over.Content().MinSize(), over.Content().Size(), "canvas overlay content is _not_ resized to the canvas")
 }
 
 func TestGlCanvas_ResizeWithModalPopUpOverlay(t *testing.T) {
@@ -540,9 +540,9 @@ func TestGlCanvas_ResizeWithModalPopUpOverlay(t *testing.T) {
 	ensureCanvasSize(t, w, winSize)
 
 	// get popup content padding dynamically
-	popupContentPadding := popup.MinSize().Subtract(popup.Content.MinSize())
+	popupContentPadding := popup.MinSize().Subtract(popup.Content().MinSize())
 
-	assert.Equal(t, popupBgSize.Subtract(popupContentPadding), popup.Content.Size())
+	assert.Equal(t, popupBgSize.Subtract(popupContentPadding), popup.Content().Size())
 	assert.Equal(t, winSize, popup.Size())
 }
 
@@ -625,6 +625,10 @@ func (l *recordingLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 
 func (l *recordingLayout) MinSize([]core.CanvasObject) geo.Size {
 	return geo.NewSize(6, 9)
+}
+
+func (l *recordingLayout) HeightForWidth(objs []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objs).Height
 }
 
 func (l *recordingLayout) popLayoutEvent() (e any) {

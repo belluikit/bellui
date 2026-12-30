@@ -1,14 +1,11 @@
 // Separate module so x/mmedia's own go.mod stays free of the app/GUI
-// dependency tree this probe pulls in, like hack/playprobe. Unlike the other
-// probes it builds against the checkout's bellui (replace ../../../..), not the
-// pinned release: v1.3.0-rc.1 declares no iOS scene life cycle, so it does not
-// launch on iOS 27 (#1117).
+// dependency tree this probe pulls in, like hack/playprobe.
 module github.com/belluikit/bellui/x/mmedia/hack/mobileffmpegprobe
 
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.19.0
+	github.com/belluikit/bellui v1.20.0
 	github.com/belluikit/bellui/x/mmedia v0.0.0
 )
 
@@ -64,5 +61,3 @@ require (
 )
 
 replace github.com/belluikit/bellui/x/mmedia => ../..
-
-replace github.com/belluikit/bellui => ../../../..

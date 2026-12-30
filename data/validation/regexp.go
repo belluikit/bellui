@@ -5,7 +5,7 @@ import (
 	"errors"
 	"regexp"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // NewRegexp creates a new validator that uses regular expression parsing.

@@ -7,15 +7,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // newWheelBench builds a wheel of n labelled items, five visible, in a
@@ -38,7 +40,7 @@ func newWheelBench(t *testing.T, n int, o Orientation, wrap bool) (*WheelPicker,
 	}
 	changes := &[]int{}
 	wp := NewWheelPicker(items, func(i int) { *changes = append(*changes, i) })
-	wp.Orientation, wp.Wrap, wp.VisibleItems = o, wrap, 5
+	wp.orientation, wp.wrap, wp.visibleItems = o, wrap, 5
 	w := test.NewTempWindow(t, wp)
 	w.SetPadded(false)
 	if o == Vertical {
@@ -54,7 +56,7 @@ func drag(wp *WheelPicker, elapsed *time.Duration, d float32, steps int) {
 	for range steps {
 		*elapsed += 10 * time.Millisecond
 		delta := geo.Delta{DY: d / float32(steps)}
-		if wp.Orientation == Horizontal {
+		if wp.orientation == Horizontal {
 			delta = geo.Delta{DX: d / float32(steps)}
 		}
 		wp.Dragged(&event.DragEvent{Dragged: delta})
@@ -80,20 +82,20 @@ func TestWheelPicker_SettlesOnACentredItem(t *testing.T) {
 		// 1.4 items towards the start reveals later items: rests on 4.
 		drag(wp, elapsed, -70, 7)
 		assert.InDelta(t, 4.4, wp.pos, 0.01, "the wheel follows the finger")
-		assert.Equal(t, 3, wp.Selected, "no selection while spinning")
+		assert.Equal(t, 3, wp.selected, "no selection while spinning")
 		release(wp, elapsed)
-		assert.Equal(t, 4, wp.Selected)
+		assert.Equal(t, 4, wp.selected)
 		assert.Equal(t, float32(4), wp.pos, "settled with an item centred")
 		assert.Equal(t, []int{4}, *changes)
 
 		// Less than half an item back: it returns to 4, and nothing fires.
 		drag(wp, elapsed, 20, 2)
 		release(wp, elapsed)
-		assert.Equal(t, 4, wp.Selected)
+		assert.Equal(t, 4, wp.selected)
 		assert.Equal(t, []int{4}, *changes)
 
 		// The centred item sits in the middle of the wheel.
-		mid := centre(wp.Items[4])
+		mid := centre(wp.items[4])
 		if o == Vertical {
 			assert.InDelta(t, 125, mid.Y, 0.5)
 		} else {
@@ -126,7 +128,7 @@ func TestWheelPicker_FlingCoasts(t *testing.T) {
 	// at 0.499 s, from 1.2 items of travel. It stops at the last item.
 	drag(wp, elapsed, -60, 3)
 	wp.DragEnd() // released while moving
-	assert.Equal(t, 19, wp.Selected)
+	assert.Equal(t, 19, wp.selected)
 	assert.Equal(t, []int{19}, *changes)
 
 	// A slower flick carries fewer items: 1000 points a second down is
@@ -134,7 +136,7 @@ func TestWheelPicker_FlingCoasts(t *testing.T) {
 	wp.SetSelectedSilently(15)
 	drag(wp, elapsed, 30, 3)
 	wp.DragEnd()
-	assert.Equal(t, 4, wp.Selected)
+	assert.Equal(t, 4, wp.selected)
 }
 
 func TestWheelPicker_EndsWithoutWrap(t *testing.T) {
@@ -144,7 +146,7 @@ func TestWheelPicker_EndsWithoutWrap(t *testing.T) {
 	drag(wp, elapsed, 90, 9)
 	assert.InDelta(t, -0.6, wp.pos, 0.01, "1.8 items of travel moves a third as far")
 	release(wp, elapsed)
-	assert.Equal(t, 0, wp.Selected)
+	assert.Equal(t, 0, wp.selected)
 	assert.Empty(t, *changes)
 
 	// Past the end likewise.
@@ -152,15 +154,15 @@ func TestWheelPicker_EndsWithoutWrap(t *testing.T) {
 	drag(wp, elapsed, -90, 9)
 	assert.InDelta(t, 4.6, wp.pos, 0.01)
 	release(wp, elapsed)
-	assert.Equal(t, 4, wp.Selected)
+	assert.Equal(t, 4, wp.selected)
 	assert.Empty(t, *changes)
 
 	// Stepping stops at the ends.
 	wp.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 4, wp.Selected)
+	assert.Equal(t, 4, wp.selected)
 	wp.SetSelectedSilently(0)
 	wp.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 0, wp.Selected)
+	assert.Equal(t, 0, wp.selected)
 	assert.Empty(t, *changes)
 }
 
@@ -171,24 +173,24 @@ func TestWheelPicker_WrapsAtBothEnds(t *testing.T) {
 	drag(wp, elapsed, 50, 5)
 	assert.InDelta(t, -1, wp.pos, 0.01, "no resistance on a ring")
 	release(wp, elapsed)
-	assert.Equal(t, 4, wp.Selected)
+	assert.Equal(t, 4, wp.selected)
 	assert.Equal(t, float32(4), wp.pos)
 
 	// After the last comes the first.
 	drag(wp, elapsed, -50, 5)
 	release(wp, elapsed)
-	assert.Equal(t, 0, wp.Selected)
+	assert.Equal(t, 0, wp.selected)
 	assert.Equal(t, []int{4, 0}, *changes)
 
 	// The last item shows above the first: one item up from the centre.
-	mid := centre(wp.Items[4])
+	mid := centre(wp.items[4])
 	assert.InDelta(t, 75, mid.Y, 0.5)
-	assert.True(t, wp.Items[4].Visible())
+	assert.True(t, wp.items[4].Visible())
 
 	wp.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 4, wp.Selected)
+	assert.Equal(t, 4, wp.selected)
 	wp.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 0, wp.Selected)
+	assert.Equal(t, 0, wp.selected)
 }
 
 func TestWheelPicker_TapCentresAnItem(t *testing.T) {
@@ -196,11 +198,11 @@ func TestWheelPicker_TapCentresAnItem(t *testing.T) {
 	wp.SetSelectedSilently(3)
 
 	wp.Tapped(&event.PointEvent{Position: geo.NewPos(50, 225)}) // two items down
-	assert.Equal(t, 5, wp.Selected)
+	assert.Equal(t, 5, wp.selected)
 	wp.Tapped(&event.PointEvent{Position: geo.NewPos(50, 80)}) // one item up
-	assert.Equal(t, 4, wp.Selected)
+	assert.Equal(t, 4, wp.selected)
 	wp.Tapped(&event.PointEvent{Position: geo.NewPos(50, 130)}) // the centre
-	assert.Equal(t, 4, wp.Selected)
+	assert.Equal(t, 4, wp.selected)
 	assert.Equal(t, []int{5, 4}, *changes)
 }
 
@@ -217,7 +219,7 @@ func TestWheelPicker_Accessible(t *testing.T) {
 	assert.ElementsMatch(t, []string{core.ActionIncrement, core.ActionDecrement}, names)
 
 	wp.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 1, wp.Selected)
+	assert.Equal(t, 1, wp.selected)
 	assert.Equal(t, "item 1", wp.AccessibleValue())
 	wp.PerformAccessibleAction(core.ActionDecrement)
 	assert.Equal(t, []int{1, 0}, *changes)
@@ -227,26 +229,26 @@ func TestWheelPicker_Accessible(t *testing.T) {
 
 	wp.Disable()
 	wp.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 0, wp.Selected, "a disabled wheel does not move")
+	assert.Equal(t, 0, wp.selected, "a disabled wheel does not move")
 }
 
 // Items away from the centre are drawn smaller, down to ShrinkTo at the edge.
 func TestWheelPicker_Shrinks(t *testing.T) {
 	wp, _, _ := newWheelBench(t, 5, Vertical, false)
-	wp.ShrinkTo = 0.5
+	wp.shrinkTo = 0.5
 	wp.SetSelectedSilently(2)
 	wp.Refresh()
 
 	// A label is shorter than the 50 point pitch: it keeps its own height
 	// and is not stretched to the slot. Every item keeps that size and is
 	// drawn scaled about its centre (#1183).
-	natural := wp.Items[2].MinSize()
+	natural := wp.items[2].MinSize()
 	require.Less(t, natural.Height, float32(50))
 	r := test.TempWidgetRenderer(t, wp).(*wheelPickerRenderer)
 	scale := func(i int) float32 {
-		assert.Equal(t, natural, wp.Items[i].Size(), "item %d keeps its size", i)
+		assert.Equal(t, natural, wp.items[i].Size(), "item %d keeps its size", i)
 		m := r.slots[i].Transform()
-		mid := centre(wp.Items[i])
+		mid := centre(wp.items[i])
 		x, y := m.TransformPoint(mid.X, mid.Y)
 		assert.InDelta(t, mid.X, x, 0.01, "item %d scaled about its centre", i)
 		assert.InDelta(t, mid.Y, y, 0.01, "item %d scaled about its centre", i)
@@ -268,13 +270,13 @@ func TestWheelPicker_SpinKeepsItemSizes(t *testing.T) {
 	for _, o := range []Orientation{Vertical, Horizontal} {
 		wp, _, elapsed := newWheelBench(t, 7, o, false)
 		wp.SetSelectedSilently(3)
-		sizes := make([]geo.Size, len(wp.Items))
-		for i, it := range wp.Items {
+		sizes := make([]geo.Size, len(wp.items))
+		for i, it := range wp.items {
 			sizes[i] = it.MinSize()
 		}
 		for range 6 {
 			drag(wp, elapsed, -13, 1)
-			for i, it := range wp.Items {
+			for i, it := range wp.items {
 				if it.Visible() {
 					assert.Equal(t, sizes[i], it.Size(), "item %d", i)
 				}
@@ -288,7 +290,7 @@ func TestWheelPicker_SpinKeepsItemSizes(t *testing.T) {
 // fade off.
 func TestWheelPicker_Fades(t *testing.T) {
 	wp, _, _ := newWheelBench(t, 5, Vertical, false)
-	wp.FadeTo = 0.5
+	wp.fadeTo = 0.5
 	wp.SetSelectedSilently(2)
 	wp.Refresh()
 
@@ -299,12 +301,14 @@ func TestWheelPicker_Fades(t *testing.T) {
 	assert.InDelta(t, 0.6, op(0), 1e-6, "two out of 2.5")
 	assert.InDelta(t, op(1), op(3), 1e-6)
 
-	wp.FadeTo = 1
+	wp.fadeTo = 1
 	wp.Refresh()
+	tree.CatchUpAll()
 	assert.InDelta(t, 1, op(0), 1e-6, "FadeTo 1: no fade")
 
-	wp.FadeTo = 0
+	wp.fadeTo = 0
 	wp.Refresh()
+	tree.CatchUpAll()
 	assert.InDelta(t, 1-(1-0.3)*0.8, op(0), 1e-6, "zero means the default, 0.3")
 }
 
@@ -314,19 +318,19 @@ func TestWheelPicker_Fades(t *testing.T) {
 func TestWheelPicker_ItemsSetAfterTheRenderer(t *testing.T) {
 	test.NewTempApp(t)
 	wp := NewWheelPicker(nil, nil)
-	wp.VisibleItems = 5
+	wp.visibleItems = 5
 	w := test.NewTempWindow(t, wp)
 	w.SetPadded(false)
 	w.Resize(geo.NewSize(100, 250))
 	wp.Refresh() // the renderer is built with no slots
 
 	for i := range 3 {
-		wp.Items = append(wp.Items, NewLabel(strconv.Itoa(i)))
+		wp.items = append(wp.items, NewLabel(strconv.Itoa(i)))
 	}
 	require.NotPanics(t, func() { wp.SetSelectedSilently(1) })
-	assert.Equal(t, 1, wp.Selected)
-	assert.InDelta(t, 125, centre(wp.Items[1]).Y, 0.5, "item 1 is centred")
-	assert.True(t, wp.Items[1].Visible())
+	assert.Equal(t, 1, wp.selected)
+	assert.InDelta(t, 125, centre(wp.items[1]).Y, 0.5, "item 1 is centred")
+	assert.True(t, wp.items[1].Visible())
 }
 
 // A selection made before the items arrive survives a Refresh of the empty
@@ -339,17 +343,18 @@ func TestWheelPicker_SelectionBeforeItemsSurvivesARefresh(t *testing.T) {
 
 	wp.SetSelectedSilently(2)
 	wp.Refresh()
-	assert.Equal(t, 2, wp.Selected, "an empty wheel keeps the selection")
+	assert.Equal(t, 2, wp.selected, "an empty wheel keeps the selection")
 
 	for i := range 4 {
-		wp.Items = append(wp.Items, NewLabel(strconv.Itoa(i)))
+		wp.items = append(wp.items, NewLabel(strconv.Itoa(i)))
 	}
 	wp.Refresh()
-	assert.Equal(t, 2, wp.Selected)
+	assert.Equal(t, 2, wp.selected)
 
-	wp.Items = wp.Items[:2]
+	wp.items = wp.items[:2]
 	wp.Refresh()
-	assert.Equal(t, 1, wp.Selected, "clamped to the items it has")
+	tree.CatchUpAll()
+	assert.Equal(t, 1, wp.selected, "clamped to the items it has")
 }
 
 // The software painter, behind test images and headless capture, draws a
@@ -364,7 +369,7 @@ func TestWheelPicker_DrawsSideItemsScaled(t *testing.T) {
 		items[i] = r
 	}
 	wp := NewWheelPicker(items, nil)
-	wp.VisibleItems, wp.ShrinkTo, wp.FadeTo = 5, 0.5, 1
+	wp.visibleItems, wp.shrinkTo, wp.fadeTo = 5, 0.5, 1
 	wp.SetSelectedSilently(2)
 	w := test.NewTempWindow(t, wp)
 	w.SetPadded(false)
@@ -412,7 +417,7 @@ func TestWheelPicker_SpinRasterizesNoSVG(t *testing.T) {
 		items[i] = imgs[i]
 	}
 	wp := NewWheelPicker(items, nil)
-	wp.Orientation, wp.VisibleItems = Horizontal, 5
+	wp.orientation, wp.visibleItems = Horizontal, 5
 	wp.SetSelectedSilently(3)
 	w := test.NewTempWindow(t, wp)
 	w.SetPadded(false)
@@ -421,16 +426,16 @@ func TestWheelPicker_SpinRasterizesNoSVG(t *testing.T) {
 
 	rasters := make([]image.Image, len(imgs))
 	for i, img := range imgs {
-		rasters[i] = img.Image
+		rasters[i] = img.Image()
 	}
 	redrawn := 0
 	for range 6 {
 		drag(wp, elapsed, -13, 1)
 		w.Canvas().(test.WindowlessCanvas).Capture()
 		for i, img := range imgs {
-			if rasters[i] != nil && img.Image != rasters[i] {
+			if rasters[i] != nil && img.Image() != rasters[i] {
 				redrawn++
-				rasters[i] = img.Image
+				rasters[i] = img.Image()
 			}
 		}
 	}

@@ -9,18 +9,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TestOffscreenLetsGoOfReplacedContent is #1074: content replaced while
-// something in it was hidden is not held by the offscreen map once the frame
-// that shows the new content has walked it, although nothing draws after it.
-// The map used to keep it until a walk a minute later, and an idle app makes
-// no walk.
+// something in it was hidden is not held once the frame that shows the new
+// content has walked it, although nothing draws after it.
 func TestOffscreenLetsGoOfReplacedContent(t *testing.T) {
 	test.NewTempApp(t)
 	glow := canvas.NewRectangle(color.White)
@@ -36,8 +34,7 @@ func TestOffscreenLetsGoOfReplacedContent(t *testing.T) {
 	c.Refresh(tabs)
 	c.EnsureMinSize()
 	for _, obj := range []core.CanvasObject{glow, tabbed} {
-		_, ok := c.offscreen.Load(obj)
-		require.True(t, ok, "precondition: recorded out of sight")
+		require.True(t, c.isOffscreen(obj), "precondition: out of sight")
 	}
 
 	next := container.NewVBox(canvas.NewRectangle(color.Black))
@@ -46,12 +43,6 @@ func TestOffscreenLetsGoOfReplacedContent(t *testing.T) {
 	c.EnsureMinSize() // the frame that shows next, and none after it
 	c.MarkFullRepaint()
 
-	held := 0
-	c.offscreen.Range(func(core.CanvasObject, *offscreenAt) bool {
-		held++
-		return true
-	})
-	assert.Zero(t, held, "the replaced content's entries are still in the offscreen map")
 	w := weak.Make(glow)
 	glow, inner = nil, nil
 	runtime.GC()
@@ -60,9 +51,9 @@ func TestOffscreenLetsGoOfReplacedContent(t *testing.T) {
 	runtime.KeepAlive(c)
 }
 
-// TestOffscreenKeepsWhatIsStillInTheTree: an unselected tab's content, out of
-// the tree but under tabs that are in it, stays recorded across walks, and so
-// does a hidden object under it; so does a hidden object still in the tree.
+// TestOffscreenKeepsWhatIsStillInTheTree: an unselected tab's content is out of
+// sight and not off the canvas, across walks, and so is a hidden object under
+// it, and one elsewhere.
 func TestOffscreenKeepsWhatIsStillInTheTree(t *testing.T) {
 	test.NewTempApp(t)
 	glow := canvas.NewRectangle(color.White)
@@ -87,8 +78,7 @@ func TestOffscreenKeepsWhatIsStillInTheTree(t *testing.T) {
 		c.WalkTrees(nil, nil)
 	}
 	for _, obj := range []core.CanvasObject{glow, tabbed, deep} {
-		_, ok := c.offscreen.Load(obj)
-		assert.True(t, ok, "dropped although still under the tree")
+		assert.True(t, c.isOffscreen(obj), "dropped although still under the tree")
 	}
 	c.CheckDirtyAndClear()
 	c.Refresh(tabbed)

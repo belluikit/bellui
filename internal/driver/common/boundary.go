@@ -3,7 +3,7 @@ package common
 import (
 	"math"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // boundaryMarginPx is how many device pixels a RepaintBoundary's texture

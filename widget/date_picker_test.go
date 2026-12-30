@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -15,7 +15,7 @@ func TestDatePicker_Create(t *testing.T) {
 	test.NewTempApp(t)
 	sel := time.Date(2025, 6, 15, 0, 0, 0, 0, time.UTC)
 	dp := NewDatePicker(sel, nil)
-	assert.Equal(t, sel, dp.Selected)
+	assert.Equal(t, sel, dp.selected)
 	assert.False(t, dp.viewing.IsZero())
 }
 
@@ -74,7 +74,7 @@ func TestDatePicker_MonthStepFromEveryDay(t *testing.T) {
 		{"Page Down", 1, func() { dp.TypedKey(&event.KeyEvent{Name: event.KeyPageDown}) }},
 	}
 	days := 0
-	for day := dp.Selected; day.Year() < 2026; day = day.AddDate(0, 0, 1) {
+	for day := dp.selected; day.Year() < 2026; day = day.AddDate(0, 0, 1) {
 		days++
 		first := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
 		for _, s := range steps {
@@ -85,7 +85,7 @@ func TestDatePicker_MonthStepFromEveryDay(t *testing.T) {
 				t.Fatalf("%s from %s shows %s, want %s", s.name,
 					day.Format(time.DateOnly), dp.viewing.Format("2006-01"), want.Format("2006-01"))
 			}
-			assert.Equal(t, lang.FormatMonthYear(want), r.monthBtn.Text)
+			assert.Equal(t, lang.FormatMonthYear(want), r.monthBtn.text)
 		}
 	}
 	assert.Equal(t, 365+366+365, days)
@@ -188,7 +188,7 @@ func TestDateDayCell_Accessible(t *testing.T) {
 
 	// Activating via the accessibility action selects the day.
 	other.PerformAccessibleAction(core.ActionPress)
-	assert.Equal(t, 20, dp.Selected.Day())
+	assert.Equal(t, 20, dp.selected.Day())
 	assert.True(t, other.AccessibleState().Has(core.StateSelected))
 	assert.False(t, sel.AccessibleState().Has(core.StateSelected))
 }
@@ -228,7 +228,7 @@ func TestDatePicker_KeyboardNavigation(t *testing.T) {
 	dp.TypedKey(&event.KeyEvent{Name: event.KeyReturn})
 	assert.Equal(t, dp.cursor.Day(), received.Day())
 	assert.Equal(t, time.June, received.Month())
-	assert.Equal(t, dp.Selected.Day(), received.Day())
+	assert.Equal(t, dp.selected.Day(), received.Day())
 }
 
 func TestDatePicker_KeyboardHomeEnd(t *testing.T) {

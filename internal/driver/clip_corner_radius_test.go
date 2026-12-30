@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/driver"
 )
 
 // A container's ClipCornerRadius makes its ClipToBounds clip a rounded one
@@ -22,7 +22,9 @@ func TestContainerClipCornerRadius(t *testing.T) {
 		{"rounded clip", true, 24, true},
 		{"radius without a clip", false, 24, false},
 	} {
-		cont := &bellui.Container{ClipToBounds: c.clip, ClipCornerRadius: c.radius}
+		cont := &bellui.Container{}
+		cont.SetClipToBounds(c.clip)
+		cont.SetClipCornerRadius(c.radius)
 		clips := driver.ClipsOf(cont)
 		assert.Equal(t, c.clip, clips.Rect, "%s: Rect", c.name)
 		assert.Equal(t, c.wantRounded, clips.Rounded, "%s: Rounded", c.name)

@@ -23,8 +23,8 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
 )
 
 // mobileA11yActionStateChanged is the pseudo action kind the Java side sends

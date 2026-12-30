@@ -5,12 +5,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A tap on the widget that already has the focus calls OnTapFocused, which
@@ -29,6 +29,7 @@ func TestTouchHandler_TapOnTheFocusedWidget(t *testing.T) {
 	var calls []event.Focusable
 	h := &common.TouchHandler{}
 	h.InitTouchHandler(&lifetimeFinder{canvas: c})
+	t.Cleanup(h.CancelPendingTap) // its timer would run in the next test
 	h.OnTapFocused = func(f event.Focusable) { calls = append(calls, f) }
 	// Every driver scrolls by touch. An entry leaves a plain drag to scrolling
 	// (#801), so without this the drag would latch nothing and its release

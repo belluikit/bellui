@@ -7,11 +7,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func TestOpacity(t *testing.T) {
@@ -31,7 +31,7 @@ func TestOpacity(t *testing.T) {
 	assert.Equal(t, float32(0), o.GroupOpacity(), "clamped to 0")
 
 	r2 := canvas.NewRectangle(color.Black)
-	o.Content = r2
+	o.content = r2
 	o.Refresh()
 	assert.Equal(t, geo.NewSize(50, 40), r2.Size(), "a replaced content is laid out")
 }
@@ -69,5 +69,6 @@ func TestOpacity_SetOpacityReadsNoImage(t *testing.T) {
 	assert.Equal(t, float32(0.95), o.GroupOpacity())
 
 	o.Refresh()
+	test.Frame(w.Canvas())
 	assert.Greater(t, res.reads, reads, "Refresh still refreshes the content")
 }

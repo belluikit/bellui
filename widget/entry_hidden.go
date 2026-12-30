@@ -1,6 +1,6 @@
 package widget
 
-import "github.com/belluikit/bellui/event"
+import "github.com/belluikit/bellui/v2/event"
 
 // skipHiddenRowForKey biases the fold-skip to a navigation key's direction:
 // backward keys (up/left/home/page-up) land on the visible row before a fold,
@@ -23,29 +23,29 @@ func (e *Entry) skipHiddenRowForKey(key event.KeyName) {
 // rows are folded or the caret is already on a visible row.
 func (e *Entry) skipHiddenRow(dir int) {
 	provider := e.textProvider()
-	if !provider.anyHidden() || !provider.rowHidden(e.CursorRow) {
+	if !provider.anyHidden() || !provider.rowHidden(e.cursorRow) {
 		return
 	}
 
 	var row int
 	if dir > 0 {
-		row = provider.firstVisibleAtOrAfter(e.CursorRow)
+		row = provider.firstVisibleAtOrAfter(e.cursorRow)
 		if row >= provider.rows() {
-			row = provider.lastVisibleAtOrBefore(e.CursorRow)
+			row = provider.lastVisibleAtOrBefore(e.cursorRow)
 		}
 	} else {
-		row = provider.lastVisibleAtOrBefore(e.CursorRow)
+		row = provider.lastVisibleAtOrBefore(e.cursorRow)
 		if row < 0 {
-			row = provider.firstVisibleAtOrAfter(e.CursorRow)
+			row = provider.firstVisibleAtOrAfter(e.cursorRow)
 		}
 	}
 	if row < 0 || row >= provider.rows() {
 		return
 	}
 
-	e.CursorRow = row
-	if rl := provider.rowLength(row); e.CursorColumn > rl {
-		e.CursorColumn = rl
+	e.cursorRow = row
+	if rl := provider.rowLength(row); e.cursorColumn > rl {
+		e.cursorColumn = rl
 	}
 	e.syncSelectable()
 }

@@ -5,15 +5,19 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	internaltheme "github.com/belluikit/bellui/internal/theme"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var (
@@ -40,34 +44,34 @@ func (s *RangeSlider) AccessibleLabel() string { return "" }
 // honours an explicit Step, falling back to a hundredth of the range (or 1 for a
 // degenerate range) so a thumb is still adjustable when Step is unset.
 func (s *RangeSlider) a11yStep() float64 {
-	if s.Step > 0 {
-		return s.Step
+	if s.step > 0 {
+		return s.step
 	}
-	if s.Max > s.Min {
-		return (s.Max - s.Min) / 100
+	if s.max > s.min {
+		return (s.max - s.min) / 100
 	}
 	return 1
 }
 
 // adjustThumb moves the low or high thumb by delta, clamping to the range and
 // keeping the low thumb at or below the high thumb. A screen-reader or keyboard
-// adjustment is a complete interaction, so it reports both OnChanged and
-// OnChangeEnded.
+// adjustment is a complete interaction, so it reports both a change and the end
+// of one.
 func (s *RangeSlider) adjustThumb(high bool, delta float64) {
 	if s.disabled {
 		return
 	}
 
-	lastLow, lastHigh := s.LowValue, s.HighValue
+	lastLow, lastHigh := s.lowValue, s.highValue
 	if high {
-		s.HighValue = s.clamp(s.HighValue + delta)
-		if s.HighValue < s.LowValue {
-			s.HighValue = s.LowValue
+		s.highValue = s.clamp(s.highValue + delta)
+		if s.highValue < s.lowValue {
+			s.highValue = s.lowValue
 		}
 	} else {
-		s.LowValue = s.clamp(s.LowValue + delta)
-		if s.LowValue > s.HighValue {
-			s.LowValue = s.HighValue
+		s.lowValue = s.clamp(s.lowValue + delta)
+		if s.lowValue > s.highValue {
+			s.lowValue = s.highValue
 		}
 	}
 	s.valuesChanged(lastLow, lastHigh)
@@ -115,7 +119,7 @@ func (t *rangeSliderThumb) AccessibleValue() string {
 
 // AccessibleRange returns the slider's min/max and this thumb's value.
 func (t *rangeSliderThumb) AccessibleRange() (min, max, current float64) {
-	return t.slider.Min, t.slider.Max, t.value()
+	return t.slider.min, t.slider.max, t.value()
 }
 
 // AccessibleActions lets a screen reader adjust this thumb directly, with no
@@ -151,9 +155,9 @@ func (t *rangeSliderThumb) PerformAccessibleAction(name string) {
 
 func (t *rangeSliderThumb) value() float64 {
 	if t.high {
-		return t.slider.HighValue
+		return t.slider.highValue
 	}
-	return t.slider.LowValue
+	return t.slider.lowValue
 }
 
 // CreateRenderer returns an empty transparent renderer — the proxy is an
@@ -167,52 +171,29 @@ func (t *rangeSliderThumb) CreateRenderer() core.WidgetRenderer {
 type RangeSlider struct {
 	BaseWidget
 
-	LowValue  float64
-	HighValue float64
-	Min       float64
-	Max       float64
-	Step      float64
+	lowValue  float64
+	highValue float64
+	min       float64
+	max       float64
+	step      float64
 
-	Orientation Orientation
-	OnChanged   func(low, high float64) `json:"-"`
+	orientation Orientation
 
-	// OnChangeEnded is called once a change to the range has settled: the end of
-	// a drag that moved a thumb, a tap, a screen-reader adjustment, or a call to
-	// [RangeSlider.SetValues]. It is the commit signal a trim control (video
-	// in/out points) acts on, as distinct from the stream of in-drag OnChanged
-	// updates.
-	//
-	// It only fires when a thumb actually moved, so a press and release that
-	// changed nothing reports neither callback — use [RangeSlider.Dragging] to
-	// track drag state rather than inferring it from the callback pair.
-	//
-	// Since: 1.0
-	OnChangeEnded func(low, high float64) `json:"-"`
-
-	// OnHover is called with the value under the pointer as it moves across the
-	// slider, without moving either thumb. It is the seam a media scrubber uses
-	// to preview the frame at a position before committing a seek.
-	//
-	// The reported value is continuous — it is NOT snapped to Step, since a
-	// preview wants the true pointer position and a consumer that wants the
-	// snapped value can round it, while the reverse is not recoverable. It is
-	// clamped to [Min, Max].
-	//
-	// Since: 1.0
-	OnHover func(float64) `json:"-"`
-
-	// OnHoverEnd is called when the pointer leaves the slider, so anything shown
-	// in response to OnHover can be taken down again.
-	//
-	// Since: 1.0
-	OnHoverEnd func() `json:"-"`
+	onChanged            func(low, high float64)
+	changedListeners     listen.List[func(low, high float64)]
+	onChangeEnded        func(low, high float64)
+	changeEndedListeners listen.List[func(low, high float64)]
+	onHover              func(float64)
+	hoverListeners       listen.List[func(float64)]
+	onHoverEnd           func()
+	hoverEndListeners    listen.List[func()]
 
 	hovered       bool
 	focused       bool
 	disabled      bool
 	draggingHigh  bool // true if dragging the high thumb
 	dragging      bool
-	pendingChange bool // true if a thumb moved since the last OnChangeEnded
+	pendingChange bool // true if a thumb moved since the change-ended handler was called
 
 	// focusedHigh selects which thumb the arrow keys move while the widget holds
 	// keyboard focus. A two-thumb control needs this where Slider does not; it
@@ -224,13 +205,242 @@ type RangeSlider struct {
 // NewRangeSlider creates a range slider with the given bounds.
 func NewRangeSlider(min, max float64) *RangeSlider {
 	s := &RangeSlider{
-		Min:       min,
-		Max:       max,
-		LowValue:  min,
-		HighValue: max,
+		min:       min,
+		max:       max,
+		lowValue:  min,
+		highValue: max,
 	}
 	s.ExtendBaseWidget(s)
 	return s
+}
+
+// LowValue is the value of the lower thumb. [RangeSlider.SetValues] sets it.
+//
+// Since: 2.0
+func (s *RangeSlider) LowValue() float64 {
+	own.Check()
+	return s.lowValue
+}
+
+// HighValue is the value of the upper thumb. [RangeSlider.SetValues] sets it.
+//
+// Since: 2.0
+func (s *RangeSlider) HighValue() float64 {
+	own.Check()
+	return s.highValue
+}
+
+// Min is the lowest value.
+//
+// Since: 2.0
+func (s *RangeSlider) Min() float64 {
+	own.Check()
+	return s.min
+}
+
+// SetMin sets the lowest value. A thumb below it moves to it, which is not
+// reported, so set the range before the values.
+//
+// Since: 2.0
+func (s *RangeSlider) SetMin(min float64) {
+	own.Check()
+	if s.min == min {
+		return
+	}
+	s.min = min
+	s.assignValues(s.lowValue, s.highValue)
+	s.stateChanged(tree.Paint)
+}
+
+// Max is the highest value.
+//
+// Since: 2.0
+func (s *RangeSlider) Max() float64 {
+	own.Check()
+	return s.max
+}
+
+// SetMax sets the highest value. A thumb above it moves to it, which is not
+// reported, so set the range before the values.
+//
+// Since: 2.0
+func (s *RangeSlider) SetMax(max float64) {
+	own.Check()
+	if s.max == max {
+		return
+	}
+	s.max = max
+	s.assignValues(s.lowValue, s.highValue)
+	s.stateChanged(tree.Paint)
+}
+
+// Step is how far apart the values are that a thumb can have, counted from
+// [RangeSlider.Min]. With 0, as at first, it can have any.
+//
+// Since: 2.0
+func (s *RangeSlider) Step() float64 {
+	own.Check()
+	return s.step
+}
+
+// SetStep sets how far apart the values are that a thumb can have, counted from
+// [RangeSlider.Min]. With 0 it can have any. Each thumb moves to the nearest one,
+// which is not reported, so set the step before the values.
+//
+// Since: 2.0
+func (s *RangeSlider) SetStep(step float64) {
+	own.Check()
+	if s.step == step {
+		return
+	}
+	s.step = step
+	s.assignValues(s.lowValue, s.highValue)
+	s.stateChanged(tree.Paint)
+}
+
+// Orientation is whether the slider is [Horizontal] or [Vertical].
+//
+// Since: 2.0
+func (s *RangeSlider) Orientation() Orientation {
+	own.Check()
+	return s.orientation
+}
+
+// SetOrientation makes the slider [Horizontal], as it is at first, or [Vertical].
+//
+// Since: 2.0
+func (s *RangeSlider) SetOrientation(orientation Orientation) {
+	own.Check()
+	if s.orientation == orientation {
+		return
+	}
+	s.orientation = orientation
+	s.stateChanged(tree.Layout)
+}
+
+// OnChanged is the handler [RangeSlider.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (s *RangeSlider) OnChanged() func(low, high float64) {
+	own.Check()
+	return s.onChanged
+}
+
+// SetOnChanged sets the one function to call with both values when a thumb moves,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [RangeSlider.AddChangedListener].
+//
+// Since: 2.0
+func (s *RangeSlider) SetOnChanged(changed func(low, high float64)) {
+	own.Check()
+	s.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with both values when a thumb moves,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (s *RangeSlider) AddChangedListener(changed func(low, high float64)) (remove func()) {
+	own.Check()
+	return s.changedListeners.Add(changed)
+}
+
+// OnChangeEnded is the handler [RangeSlider.SetOnChangeEnded] set, or nil.
+//
+// Since: 2.0
+func (s *RangeSlider) OnChangeEnded() func(low, high float64) {
+	own.Check()
+	return s.onChangeEnded
+}
+
+// SetOnChangeEnded sets the one function to call with both values once a change
+// is complete: at the end of a drag that moved a thumb, and after a tap, a key or
+// [RangeSlider.SetValues], in place of the one it had. It belongs to whoever
+// makes the widget; other code uses [RangeSlider.AddChangeEndedListener]. A
+// control that trims a video acts on this one, and not on each step of a drag.
+//
+// A press and release that moved no thumb calls neither this nor the handler of
+// [RangeSlider.SetOnChanged]. Use [RangeSlider.Dragging] to tell whether a drag
+// is under way.
+//
+// Since: 2.0
+func (s *RangeSlider) SetOnChangeEnded(changeEnded func(low, high float64)) {
+	own.Check()
+	s.onChangeEnded = changeEnded
+}
+
+// AddChangeEndedListener adds a function to call with both values once a change
+// is complete: at the end of a drag that moved a thumb, and after a tap, a key or
+// [RangeSlider.SetValues], after the handler and the listeners added before. The
+// function it returns removes it.
+//
+// Since: 2.0
+func (s *RangeSlider) AddChangeEndedListener(changeEnded func(low, high float64)) (remove func()) {
+	own.Check()
+	return s.changeEndedListeners.Add(changeEnded)
+}
+
+// OnHover is the handler [RangeSlider.SetOnHover] set, or nil.
+//
+// Since: 2.0
+func (s *RangeSlider) OnHover() func(float64) {
+	own.Check()
+	return s.onHover
+}
+
+// SetOnHover sets the one function to call with the value under the pointer as
+// that moves across the slider, in place of the one it had. It belongs to whoever
+// makes the widget; other code uses [RangeSlider.AddHoverListener]. Neither thumb
+// moves. A media player shows the frame at that position this way, before the
+// user seeks to it.
+//
+// The value is where the pointer is within the range, not the nearest step:
+// rounding it is up to the caller. A disabled slider doesn't call it.
+//
+// Since: 2.0
+func (s *RangeSlider) SetOnHover(hover func(float64)) {
+	own.Check()
+	s.onHover = hover
+}
+
+// AddHoverListener adds a function to call with the value under the pointer as
+// that moves across the slider, after the handler and the listeners added before.
+// The function it returns removes it.
+//
+// Since: 2.0
+func (s *RangeSlider) AddHoverListener(hover func(float64)) (remove func()) {
+	own.Check()
+	return s.hoverListeners.Add(hover)
+}
+
+// OnHoverEnd is the handler [RangeSlider.SetOnHoverEnd] set, or nil.
+//
+// Since: 2.0
+func (s *RangeSlider) OnHoverEnd() func() {
+	own.Check()
+	return s.onHoverEnd
+}
+
+// SetOnHoverEnd sets the one function to call when the pointer leaves the slider,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [RangeSlider.AddHoverEndListener]. It takes down what a hover showed. A
+// slider that was disabled under the pointer calls it too.
+//
+// Since: 2.0
+func (s *RangeSlider) SetOnHoverEnd(hoverEnd func()) {
+	own.Check()
+	s.onHoverEnd = hoverEnd
+}
+
+// AddHoverEndListener adds a function to call when the pointer leaves the slider,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (s *RangeSlider) AddHoverEndListener(hoverEnd func()) (remove func()) {
+	own.Check()
+	return s.hoverEndListeners.Add(hoverEnd)
 }
 
 // Disable makes the range slider read-only: drags, taps, arrow keys and
@@ -243,7 +453,7 @@ func (s *RangeSlider) Disable() {
 		defer s.Refresh()
 	}
 	s.disabled = true
-	unfocusInside(s.super())
+	unfocusInside(s.super(), s.super())
 }
 
 // Enable reverses [RangeSlider.Disable].
@@ -263,40 +473,35 @@ func (s *RangeSlider) Disabled() bool {
 	return s.disabled
 }
 
-// SetValues updates both thumb positions, clamping each into [Min, Max],
-// snapping to Step and swapping them if they arrive the wrong way round.
-// It is safe to call from any goroutine.
+// SetValues moves both thumbs, each to the nearest value the range and the step
+// allow. The lower of the two is the low one, whichever way round they are.
 //
-// The change is reported as though the user made it: both OnChanged and
-// OnChangeEnded fire, matching [Slider.SetValue]. For programmatic updates that
-// should not look like user interaction — a player advancing a preview range
-// many times a second — use [RangeSlider.SetValuesSilently].
+// It is reported as a drag is, like [Slider.SetValue]: the handlers and listeners of
+// both events, a change and the end of one, are called.
+// [RangeSlider.SetValuesSilently] doesn't report, for what the user did not do, such
+// as a player moving a preview range.
 func (s *RangeSlider) SetValues(low, high float64) {
-	onMain(func() {
-		lastLow, lastHigh := s.LowValue, s.HighValue
-		s.assignValues(low, high)
-		s.valuesChanged(lastLow, lastHigh)
-		s.fireChangeEnded()
-	})
+	own.Check()
+	lastLow, lastHigh := s.lowValue, s.highValue
+	s.assignValues(low, high)
+	if lastLow == s.lowValue && lastHigh == s.highValue {
+		return
+	}
+	s.valuesChanged(lastLow, lastHigh)
+	s.fireChangeEnded()
 }
 
-// SetValuesSilently updates both thumb positions and redraws, without firing
-// OnChanged or OnChangeEnded. It is safe to call from any goroutine.
-//
-// This is the path for updates the user did not cause, where every
-// [RangeSlider.SetValues] call would otherwise be indistinguishable from the
-// user dragging a thumb.
+// SetValuesSilently is SetValues without a report: no handler or listener is
+// called. It is for updates the user did not cause.
 //
 // Since: 1.0
 func (s *RangeSlider) SetValuesSilently(low, high float64) {
-	onMain(func() {
-		lastLow, lastHigh := s.LowValue, s.HighValue
-		s.assignValues(low, high)
-		if lastLow == s.LowValue && lastHigh == s.HighValue {
-			return
-		}
-		s.Refresh()
-	})
+	own.Check()
+	lastLow, lastHigh := s.lowValue, s.highValue
+	s.assignValues(low, high)
+	if lastLow != s.lowValue || lastHigh != s.highValue {
+		s.stateChanged(tree.Paint)
+	}
 }
 
 // assignValues stores an ordered, clamped pair without reporting the change.
@@ -304,24 +509,25 @@ func (s *RangeSlider) assignValues(low, high float64) {
 	if low > high {
 		low, high = high, low
 	}
-	s.LowValue = s.clamp(low)
-	s.HighValue = s.clamp(high)
+	s.lowValue = s.clamp(low)
+	s.highValue = s.clamp(high)
 }
 
 // valuesChanged reports a move away from the given previous values. It fires
 // nothing when neither thumb actually moved, so a drag that stays put — or a
 // programmatic set to the values already held — is not reported as a change.
 func (s *RangeSlider) valuesChanged(lastLow, lastHigh float64) {
-	if lastLow == s.LowValue && lastHigh == s.HighValue {
+	if lastLow == s.lowValue && lastHigh == s.highValue {
 		return
 	}
 
-	s.Refresh()
+	s.stateChanged(tree.Paint)
 
 	s.pendingChange = true
-	if s.OnChanged != nil {
-		s.OnChanged(s.LowValue, s.HighValue)
+	if s.onChanged != nil {
+		s.onChanged(s.lowValue, s.highValue)
 	}
+	s.changedListeners.Each(func(changed func(low, high float64)) { changed(s.lowValue, s.highValue) })
 }
 
 func (s *RangeSlider) fireChangeEnded() {
@@ -329,16 +535,17 @@ func (s *RangeSlider) fireChangeEnded() {
 		return
 	}
 	s.pendingChange = false
-	if s.OnChangeEnded != nil {
-		s.OnChangeEnded(s.LowValue, s.HighValue)
+	if s.onChangeEnded != nil {
+		s.onChangeEnded(s.lowValue, s.highValue)
 	}
+	s.changeEndedListeners.Each(func(changeEnded func(low, high float64)) { changeEnded(s.lowValue, s.highValue) })
 }
 
 // ClaimsDrag takes a touch drag along the slider and leaves one across it to
 // the scroll around the slider, as a disabled slider leaves every drag
 // (event.DragClaimer, #662).
 func (s *RangeSlider) ClaimsDrag(d geo.Delta) bool {
-	return !s.disabled && claimsAlong(s.Orientation, d)
+	return !s.disabled && claimsAlong(s.orientation, d)
 }
 
 func (s *RangeSlider) Dragged(e *event.DragEvent) {
@@ -347,28 +554,28 @@ func (s *RangeSlider) Dragged(e *event.DragEvent) {
 	}
 
 	ratio := s.getRatio(&e.PointEvent)
-	val := s.Min + ratio*(s.Max-s.Min)
+	val := s.min + ratio*(s.max-s.min)
 
 	if !s.dragging {
 		// Determine which thumb to drag based on proximity.
-		distLow := math.Abs(val - s.LowValue)
-		distHigh := math.Abs(val - s.HighValue)
+		distLow := math.Abs(val - s.lowValue)
+		distHigh := math.Abs(val - s.highValue)
 		s.draggingHigh = distHigh <= distLow
 		s.dragging = true
 		// Arrow keys continue on the thumb the pointer grabbed.
 		s.focusedHigh = s.draggingHigh
 	}
 
-	lastLow, lastHigh := s.LowValue, s.HighValue
+	lastLow, lastHigh := s.lowValue, s.highValue
 	if s.draggingHigh {
-		s.HighValue = s.clamp(val)
-		if s.HighValue < s.LowValue {
-			s.HighValue = s.LowValue
+		s.highValue = s.clamp(val)
+		if s.highValue < s.lowValue {
+			s.highValue = s.lowValue
 		}
 	} else {
-		s.LowValue = s.clamp(val)
-		if s.LowValue > s.HighValue {
-			s.LowValue = s.HighValue
+		s.lowValue = s.clamp(val)
+		if s.lowValue > s.highValue {
+			s.lowValue = s.highValue
 		}
 	}
 
@@ -377,8 +584,8 @@ func (s *RangeSlider) Dragged(e *event.DragEvent) {
 
 func (s *RangeSlider) DragEnd() {
 	// Cleared unconditionally, and before the callback, for the reason
-	// documented on [Slider.DragEnd]: a drag that never moved a thumb fires no
-	// OnChangeEnded, so a consumer inferring drag state from the callback pair
+	// documented on [Slider.DragEnd]: a drag that never moved a thumb reports no
+	// end of a change, so a consumer inferring drag state from the two events
 	// would latch on forever. Dragging() must not have that hole.
 	s.dragging = false
 	s.fireChangeEnded()
@@ -390,7 +597,7 @@ func (s *RangeSlider) DragEnd() {
 // This is the authoritative signal a media scrubber needs in order to suppress
 // its own periodic position updates while the user is scrubbing — otherwise a
 // thumb jumps back under the pointer on every tick. Inferring it from
-// OnChanged/OnChangeEnded instead is unreliable: a press and release that does
+// the two events instead is unreliable: a press and release that does
 // not move a thumb fires neither callback.
 //
 // Since: 1.0
@@ -418,20 +625,20 @@ func (s *RangeSlider) Tapped(e *event.PointEvent) {
 	}
 
 	ratio := s.getRatio(e)
-	val := s.Min + ratio*(s.Max-s.Min)
+	val := s.min + ratio*(s.max-s.min)
 
-	lastLow, lastHigh := s.LowValue, s.HighValue
-	distLow := math.Abs(val - s.LowValue)
-	distHigh := math.Abs(val - s.HighValue)
+	lastLow, lastHigh := s.lowValue, s.highValue
+	distLow := math.Abs(val - s.lowValue)
+	distHigh := math.Abs(val - s.highValue)
 	if distHigh <= distLow {
-		s.HighValue = s.clamp(val)
+		s.highValue = s.clamp(val)
 		s.focusedHigh = true
 	} else {
-		s.LowValue = s.clamp(val)
+		s.lowValue = s.clamp(val)
 		s.focusedHigh = false
 	}
-	if s.LowValue > s.HighValue {
-		s.LowValue, s.HighValue = s.HighValue, s.LowValue
+	if s.lowValue > s.highValue {
+		s.lowValue, s.highValue = s.highValue, s.lowValue
 	}
 
 	// A tap is a complete interaction, so it commits immediately.
@@ -463,9 +670,10 @@ func (s *RangeSlider) HoverOut() {
 	// Fired even when disabled, for the reason documented on [Slider.HoverOut]:
 	// a slider disabled mid-hover must not leave the consumer showing a preview
 	// it can never take down.
-	if s.OnHoverEnd != nil {
-		s.OnHoverEnd()
+	if s.onHoverEnd != nil {
+		s.onHoverEnd()
 	}
+	s.hoverEndListeners.Each(func(hoverEnd func()) { hoverEnd() })
 }
 
 // FocusGained is called when this widget gains keyboard focus.
@@ -514,7 +722,7 @@ func (s *RangeSlider) TypedKey(key *event.KeyEvent) {
 	}
 
 	step := s.a11yStep()
-	if s.Orientation == Vertical {
+	if s.orientation == Vertical {
 		switch key.Name {
 		case event.KeyUp:
 			s.adjustThumb(s.focusedHigh, step)
@@ -558,7 +766,8 @@ func (s *RangeSlider) FocusedHigh() bool {
 //
 // Since: 1.0
 func (s *RangeSlider) SetFocusedHigh(high bool) {
-	onMain(func() { s.setFocusedThumb(high) })
+	own.Check()
+	s.setFocusedThumb(high)
 }
 
 func (s *RangeSlider) setFocusedThumb(high bool) {
@@ -566,27 +775,39 @@ func (s *RangeSlider) setFocusedThumb(high bool) {
 		return
 	}
 	s.focusedHigh = high
-	s.Refresh()
+	s.stateChanged(tree.Paint)
 }
 
 // valueAt maps a pointer position to the value under it, clamped to the range
-// but not snapped to Step. Used for hover reporting, which wants the true
+// but not snapped to the step. Used for hover reporting, which wants the true
 // pointer position.
 func (s *RangeSlider) valueAt(e *event.PointEvent) float64 {
-	val := s.Min + s.getRatio(e)*(s.Max-s.Min)
-	return math.Max(s.Min, math.Min(s.Max, val))
+	val := s.min + s.getRatio(e)*(s.max-s.min)
+	return math.Max(s.min, math.Min(s.max, val))
 }
 
 func (s *RangeSlider) fireHover(e *event.HoverEvent) {
-	if s.OnHover == nil {
+	if s.onHover == nil && s.hoverListeners.Empty() {
 		return
 	}
-	s.OnHover(s.valueAt(&e.PointEvent))
+	value := s.valueAt(&e.PointEvent)
+	if s.onHover != nil {
+		s.onHover(value)
+	}
+	s.hoverListeners.Each(func(hover func(float64)) { hover(value) })
 }
 
 func (s *RangeSlider) MinSize() geo.Size {
 	s.ExtendBaseWidget(s)
 	return s.BaseWidget.MinSize()
+}
+
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (s *RangeSlider) HeightForWidth(width float32) float32 {
+	s.ExtendBaseWidget(s)
+	return s.BaseWidget.HeightForWidth(width)
 }
 
 func (s *RangeSlider) CreateRenderer() core.WidgetRenderer {
@@ -596,9 +817,9 @@ func (s *RangeSlider) CreateRenderer() core.WidgetRenderer {
 
 	track := canvas.NewRectangle(th.Color(theme.ColorNameInputBackground, v))
 	active := canvas.NewRectangle(th.Color(theme.ColorNamePrimary, v))
-	focusIndicator := &canvas.Circle{FillColor: color.Transparent}
-	lowThumb := &canvas.Circle{FillColor: th.Color(theme.ColorNameForeground, v)}
-	highThumb := &canvas.Circle{FillColor: th.Color(theme.ColorNameForeground, v)}
+	focusIndicator := canvas.NewCircle(color.Transparent)
+	lowThumb := canvas.NewCircle(th.Color(theme.ColorNameForeground, v))
+	highThumb := canvas.NewCircle(th.Color(theme.ColorNameForeground, v))
 
 	lowProxy := &rangeSliderThumb{slider: s, high: false}
 	lowProxy.ExtendBaseWidget(lowProxy)
@@ -627,7 +848,7 @@ func (s *RangeSlider) getRatio(e *event.PointEvent) float64 {
 	innerPadding := th.Size(theme.SizeNameInnerPadding)
 	endPad := float64(s.endOffset(inlineIconSize, innerPadding))
 
-	if s.Orientation == Vertical {
+	if s.orientation == Vertical {
 		total := float64(s.Size().Height) - endPad*2
 		if total <= 0 {
 			return 0
@@ -654,10 +875,10 @@ func (s *RangeSlider) buttonDiameter(iconSize float32) float32 {
 }
 
 func (s *RangeSlider) clamp(val float64) float64 {
-	val = math.Max(s.Min, math.Min(s.Max, val))
-	if s.Step > 0 {
-		val = math.Round((val-s.Min)/s.Step)*s.Step + s.Min
-		val = math.Max(s.Min, math.Min(s.Max, val))
+	val = math.Max(s.min, math.Min(s.max, val))
+	if s.step > 0 {
+		val = math.Round((val-s.min)/s.step)*s.step + s.min
+		val = math.Max(s.min, math.Min(s.max, val))
 	}
 	return val
 }
@@ -680,7 +901,7 @@ func (r *rangeSliderRenderer) MinSize() geo.Size {
 	th := r.slider.Theme()
 	pad := th.Size(theme.SizeNameInnerPadding)
 	tap := th.Size(theme.SizeNameInlineIcon)
-	if r.slider.Orientation == Vertical {
+	if r.slider.orientation == Vertical {
 		return geo.NewSize(tap+pad, tap+pad+minLongSide)
 	}
 	return geo.NewSize(tap+pad+minLongSide, tap+pad)
@@ -697,12 +918,12 @@ func (r *rangeSliderRenderer) Layout(size geo.Size) {
 
 	lowRatio := float32(0)
 	highRatio := float32(1)
-	if r.slider.Max > r.slider.Min {
-		lowRatio = float32((r.slider.LowValue - r.slider.Min) / (r.slider.Max - r.slider.Min))
-		highRatio = float32((r.slider.HighValue - r.slider.Min) / (r.slider.Max - r.slider.Min))
+	if r.slider.max > r.slider.min {
+		lowRatio = float32((r.slider.lowValue - r.slider.min) / (r.slider.max - r.slider.min))
+		highRatio = float32((r.slider.highValue - r.slider.min) / (r.slider.max - r.slider.min))
 	}
 
-	if r.slider.Orientation == Vertical {
+	if r.slider.orientation == Vertical {
 		trackX := size.Width/2 - inputBorderSize
 		r.track.Move(geo.NewPos(trackX, endPad))
 		r.track.Resize(geo.NewSize(trackWidth, size.Height-endPad*2))
@@ -755,7 +976,7 @@ func (r *rangeSliderRenderer) Layout(size geo.Size) {
 
 	// Right-to-left, a horizontal range runs from the right: the low thumb
 	// is the right-hand one (#779).
-	if r.slider.Orientation != Vertical {
+	if r.slider.orientation != Vertical {
 		mirrorIfRTL([]core.CanvasObject{
 			r.track, r.active, r.lowThumb, r.highThumb,
 			r.lowProxy, r.highProxy, r.focusIndicator,
@@ -768,38 +989,38 @@ func (r *rangeSliderRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	style := internaltheme.RenderStyleForWidget(r.slider)
 
-	r.track.FillColor = th.Color(theme.ColorNameInputBackground, v)
+	r.track.SetFillColor(th.Color(theme.ColorNameInputBackground, v))
 	if style == internaltheme.RenderStyleModern {
 		radius := th.Size(theme.SizeNameInputBorder) * 2
-		r.track.CornerRadius = radius
-		r.active.CornerRadius = radius
+		r.track.SetCornerRadius(radius)
+		r.active.SetCornerRadius(radius)
 	}
 
 	if r.slider.disabled {
 		disabled := th.Color(theme.ColorNameDisabled, v)
-		r.lowThumb.FillColor = disabled
-		r.highThumb.FillColor = disabled
-		r.active.FillColor = disabled
+		r.lowThumb.SetFillColor(disabled)
+		r.highThumb.SetFillColor(disabled)
+		r.active.SetFillColor(disabled)
 	} else {
 		fg := th.Color(theme.ColorNameForeground, v)
-		r.lowThumb.FillColor = fg
-		r.highThumb.FillColor = fg
+		r.lowThumb.SetFillColor(fg)
+		r.highThumb.SetFillColor(fg)
 		if style == internaltheme.RenderStyleModern {
-			r.active.FillColor = th.Color(theme.ColorNamePrimary, v)
+			r.active.SetFillColor(th.Color(theme.ColorNamePrimary, v))
 		} else {
-			r.active.FillColor = fg
+			r.active.SetFillColor(fg)
 		}
 	}
 
 	switch {
 	case r.slider.disabled:
-		r.focusIndicator.FillColor = color.Transparent
+		r.focusIndicator.SetFillColor(color.Transparent)
 	case r.slider.focused:
-		r.focusIndicator.FillColor = th.Color(theme.ColorNameFocus, v)
+		r.focusIndicator.SetFillColor(th.Color(theme.ColorNameFocus, v))
 	case r.slider.hovered:
-		r.focusIndicator.FillColor = th.Color(theme.ColorNameHover, v)
+		r.focusIndicator.SetFillColor(th.Color(theme.ColorNameHover, v))
 	default:
-		r.focusIndicator.FillColor = color.Transparent
+		r.focusIndicator.SetFillColor(color.Transparent)
 	}
 	r.focusIndicator.Refresh()
 

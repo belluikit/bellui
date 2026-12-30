@@ -5,7 +5,7 @@ package test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // NewTempApp returns a new dummy app and tears it down at the end of the test.

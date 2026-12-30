@@ -5,7 +5,7 @@ package glfw
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 func TestAtspiRole_KeyRoles(t *testing.T) {

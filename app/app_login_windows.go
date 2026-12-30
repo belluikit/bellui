@@ -1,4 +1,4 @@
-//go:build !ci && !android && !ios && !wasm && !tinygo
+//go:build !ci && !android && !ios && !wasm && !tinygo && !noos && !tamago
 
 package app
 
@@ -8,7 +8,7 @@ import (
 
 	"golang.org/x/sys/windows/registry"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 const runKeyPath = `Software\Microsoft\Windows\CurrentVersion\Run`

@@ -7,17 +7,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // pressEvents is what PressTarget adds to a widget.
@@ -71,9 +71,9 @@ func assertRowShape(t *testing.T, obj core.CanvasObject, t0 *widget.PressTarget,
 	r := widget.PressFeedbackOf(t0).Ripple
 	assert.Equal(t, geo.Position{}, r.Position())
 	assert.Equal(t, obj.Size(), r.Size(), "the pressed state does not fill the row")
-	assert.Equal(t, radius, r.CornerRadius)
-	assert.Equal(t, geo.NewPos(6, 3), r.Center, "the ripple does not start at the press")
-	assertSameRGB(t, test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()), r.Color)
+	assert.Equal(t, radius, r.CornerRadius())
+	assert.Equal(t, geo.NewPos(6, 3), r.Center(), "the ripple does not start at the press")
+	assertSameRGB(t, test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()), r.Color())
 }
 
 func assertSameRGB(t *testing.T, want, got color.Color) {
@@ -88,9 +88,9 @@ func assertSameRGB(t *testing.T, want, got color.Color) {
 func assertTapFromCode(t *testing.T, t0 *widget.PressTarget, tap func()) {
 	t.Helper()
 	r := widget.PressFeedbackOf(t0).Ripple
-	r.Radius = 0
+	r.SetRadius(0)
 	tap()
-	assert.NotZero(t, r.Radius, "a tap from code showed no press")
+	assert.NotZero(t, r.Radius(), "a tap from code showed no press")
 }
 
 func TestListItem_PressFeedback(t *testing.T) {
@@ -121,11 +121,11 @@ func TestMenuItem_PressFeedback(t *testing.T) {
 	test.NewTempApp(t)
 	m := NewMenu(bellui.NewMenu("", bellui.NewMenuItem("Open", func() {}), &bellui.MenuItem{Label: "Off", Disabled: true}))
 	m.Resize(m.MinSize())
-	item := m.Items[0].(*menuItem)
+	item := m.items[0].(*menuItem)
 	assertPressCycle(t, item, &item.pressTarget, item.HoverOut)
 	assertRowShape(t, item, &item.pressTarget, test.Theme().Size(theme.SizeNameSelectionRadius))
 
-	off := m.Items[1].(*menuItem)
+	off := m.items[1].(*menuItem)
 	cache.Renderer(off)
 	off.TouchDown(&mobile.TouchEvent{})
 	assert.False(t, widget.PressFeedbackOf(&off.pressTarget).Pressed(), "a disabled item showed a press")
@@ -160,11 +160,11 @@ func TestTreeNode_PressFeedback(t *testing.T) {
 	icon.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(1, 1)}})
 	r := widget.PressFeedbackOf(&icon.pressTarget).Ripple
 	assert.Equal(t, r.Size().Width, r.Size().Height)
-	assert.Equal(t, r.Size().Width/2, r.CornerRadius, "the icon's pressed state is not a circle")
+	assert.Equal(t, r.Size().Width/2, r.CornerRadius(), "the icon's pressed state is not a circle")
 	centre := r.Position().Add(geo.NewPos(r.Size().Width/2, r.Size().Height/2))
 	iconCentre := icon.Position().Add(geo.NewPos(icon.Size().Width/2, icon.Size().Height/2))
 	assert.Equal(t, iconCentre, centre, "the circle is not around the icon")
-	assert.Equal(t, geo.NewPos(r.Size().Width/2, r.Size().Height/2), r.Center, "the ripple does not spread from the icon's centre")
+	assert.Equal(t, geo.NewPos(r.Size().Width/2, r.Size().Height/2), r.Center(), "the ripple does not spread from the icon's centre")
 	assert.False(t, widget.PressFeedbackOf(&b.pressTarget).Pressed(), "a press on the icon pressed the row")
 
 	// Released off the icon, on the row, the icon's press ends.
@@ -178,7 +178,7 @@ func TestTreeNode_PressFeedback(t *testing.T) {
 func TestTreeViewItem_PressFeedback(t *testing.T) {
 	test.NewTempApp(t)
 	tv := NewTreeView()
-	tv.AllowReorder = true
+	tv.allowReorder = true
 	ti := newTreeViewItem(tv, NewLabel("node"), false)
 	ti.Resize(geo.NewSize(150, 36))
 	assertPressCycle(t, ti, &ti.pressTarget, ti.HoverOut)

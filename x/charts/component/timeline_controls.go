@@ -3,15 +3,16 @@ package component
 import (
 	"fmt"
 	"image/color"
+	"slices"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TimelineControls are the default controls of a timeline: step back, play or
@@ -30,10 +31,8 @@ import (
 type TimelineControls struct {
 	widget.BaseWidget
 
-	// Labels name the steps, such as the year each one shows. A step without
-	// a name shows its number and the total. Call Refresh after changing them.
-	Labels []string
-
+	labels            []string // the names of the steps
+	drawn             bool     // CreateRenderer has run
 	state             *TimelineState
 	prev, play, next  *widget.IconButton
 	slider            *timelineSlider
@@ -46,14 +45,14 @@ type TimelineControls struct {
 
 // NewTimelineControls returns controls for ts, with the names of its steps.
 func NewTimelineControls(ts *TimelineState, labels ...string) *TimelineControls {
-	t := &TimelineControls{state: ts, Labels: labels}
+	t := &TimelineControls{state: ts, labels: slices.Clone(labels)}
 	t.prev = iconButton("Previous step", theme.MediaSkipPreviousIcon(), ts.Prev)
 	t.play = iconButton("Play", theme.MediaPlayIcon(), t.togglePlay)
 	t.next = iconButton("Next step", theme.MediaSkipNextIcon(), ts.Next)
 	t.slider = &timelineSlider{}
-	t.slider.Step = 1
-	t.slider.OnChanged = func(v float64) { ts.GoTo(int(v + 0.5)) }
 	t.slider.ExtendBaseWidget(t.slider)
+	t.slider.SetStep(1)
+	t.slider.SetOnChanged(func(v float64) { ts.GoTo(int(v + 0.5)) })
 	t.slider.SetAccessibilityLabel("Step")
 	t.label = widget.NewLabel("")
 	t.sizer = canvas.NewRectangle(color.Transparent)
@@ -62,14 +61,29 @@ func NewTimelineControls(ts *TimelineState, labels ...string) *TimelineControls 
 	return t
 }
 
+// Labels returns the names of the steps.
+func (t *TimelineControls) Labels() []string { return slices.Clone(t.labels) }
+
+// SetLabels names the steps, such as the year each one shows. A step without a name
+// shows its number and the total.
+func (t *TimelineControls) SetLabels(labels []string) {
+	if slices.Equal(t.labels, labels) {
+		return
+	}
+	t.labels = slices.Clone(labels)
+	if t.drawn {
+		t.Refresh()
+	}
+}
+
 // togglePlay pauses, or plays on. At the last step it starts over.
 func (t *TimelineControls) togglePlay() {
 	ts := t.state
-	if ts.Playing {
+	if ts.playing {
 		ts.Stop()
 		return
 	}
-	if !ts.Config.Loop && ts.Current >= ts.Total-1 {
+	if !ts.config.Loop && ts.current >= ts.total-1 {
 		ts.GoTo(0)
 	}
 	t.start()
@@ -77,48 +91,46 @@ func (t *TimelineControls) togglePlay() {
 
 func (t *TimelineControls) start() {
 	t.state.Play()
-	t.ours = t.state.Playing
+	t.ours = t.state.playing
 }
 
 // stepName is what the label says at step i.
 func (t *TimelineControls) stepName(i int) string {
-	if i >= 0 && i < len(t.Labels) && t.Labels[i] != "" {
-		return t.Labels[i]
+	if i >= 0 && i < len(t.labels) && t.labels[i] != "" {
+		return t.labels[i]
 	}
-	if t.state.Total <= 0 {
+	if t.state.total <= 0 {
 		return ""
 	}
-	return fmt.Sprintf("%d / %d", i+1, t.state.Total)
+	return fmt.Sprintf("%d / %d", i+1, t.state.total)
 }
 
 // sync shows the state in the controls.
 func (t *TimelineControls) sync() {
 	ts := t.state
-	if !ts.Playing {
+	if !ts.playing {
 		t.ours = false
 	}
 	icon, name := theme.MediaPlayIcon(), "Play"
-	if ts.Playing {
+	if ts.playing {
 		icon, name = theme.MediaPauseIcon(), "Pause"
 	}
 	if t.play.AccessibilityLabel() != name {
 		t.play.SetAccessibilityLabel(name)
-		t.play.Icon = icon
-		t.play.Refresh()
+		t.play.SetIcon(icon)
 	}
-	many := ts.Total > 1
-	enable(t.prev, many && ts.Current > 0)
+	many := ts.total > 1
+	enable(t.prev, many && ts.current > 0)
 	enable(t.play, many)
-	enable(t.next, many && (ts.Config.Loop || ts.Current < ts.Total-1))
+	enable(t.next, many && (ts.config.Loop || ts.current < ts.total-1))
 	enable(t.slider, many)
-	name = t.stepName(ts.Current)
+	name = t.stepName(ts.current)
 	t.slider.step = name
-	if last := float64(max(1, ts.Total-1)); t.slider.Max != last {
-		t.slider.Max = last
-		t.slider.Refresh()
+	if last := float64(max(1, ts.total-1)); t.slider.Max() != last {
+		t.slider.SetMax(last)
 	}
-	t.slider.SetValueSilently(float64(ts.Current))
-	if t.label.Text != name {
+	t.slider.SetValueSilently(float64(ts.current))
+	if t.label.Text() != name {
 		t.label.SetText(name)
 	}
 }
@@ -140,8 +152,8 @@ func enable(w interface {
 // measure makes room for the widest name.
 func (t *TimelineControls) measure() {
 	var widest geo.Size
-	for i := range max(1, t.state.Total) {
-		widest = widest.Max(bellui.MeasureText(t.stepName(i), t.Theme().Size(theme.SizeNameText), t.label.TextStyle))
+	for i := range max(1, t.state.total) {
+		widest = widest.Max(bellui.MeasureText(t.stepName(i), t.Theme().Size(theme.SizeNameText), t.label.TextStyle()))
 	}
 	widest.Width += 2 * t.Theme().Size(theme.SizeNameInnerPadding)
 	t.sizer.SetMinSize(geo.NewSize(widest.Width, 0))
@@ -149,10 +161,11 @@ func (t *TimelineControls) measure() {
 
 // CreateRenderer implements core.Widget.
 func (t *TimelineControls) CreateRenderer() core.WidgetRenderer {
+	t.drawn = true
 	t.measure()
 	t.sync()
 	t.stopWatch = t.state.watch(t.sync)
-	if t.resume || t.state.Config.AutoPlay && !t.state.autoPlayed {
+	if t.resume || t.state.config.AutoPlay && !t.state.autoPlayed {
 		t.stopAt = whenOnScreen(t, func() {
 			t.resume, t.state.autoPlayed = false, true
 			t.start()
@@ -185,7 +198,7 @@ func (r *timelineRenderer) Destroy() {
 		t.stopAt()
 		t.stopAt = nil
 	}
-	if t.ours && t.state.Playing {
+	if t.ours && t.state.playing {
 		t.state.Stop()
 		t.ours, t.resume = false, true
 	}

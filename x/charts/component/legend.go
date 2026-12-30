@@ -3,12 +3,12 @@ package component
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/internal/decal"
-	"github.com/belluikit/bellui/x/charts/style"
+	"github.com/belluikit/bellui/x/charts/v2/internal/decal"
+	"github.com/belluikit/bellui/x/charts/v2/style"
 )
 
 // LegendPosition specifies where the legend is drawn.
@@ -99,11 +99,11 @@ func RenderLegend(items []LegendItem, cfg *LegendConfig, x, y, maxWidth float32,
 		}
 
 		swatch := canvas.NewRectangle(swatchColor)
-		swatch.CornerRadius = 2
+		swatch.SetCornerRadius(2)
 		swatch.Move(geo.NewPos(currentX, currentY+2))
 		swatch.Resize(geo.NewSize(swatchSize, swatchSize))
 		objects = append(objects, swatch)
-		if over := decal.Rect(decal.Pattern(item.Decal), swatch.Position(), swatch.Size(), swatch.CornerRadius, decal.Over(swatchColor)); over != nil {
+		if over := decal.Rect(decal.Pattern(item.Decal), swatch.Position(), swatch.Size(), swatch.CornerRadius(), decal.Over(swatchColor)); over != nil {
 			objects = append(objects, over)
 		}
 
@@ -113,7 +113,7 @@ func RenderLegend(items []LegendItem, cfg *LegendConfig, x, y, maxWidth float32,
 			textColor = resolver.LegendDimmedTextColor()
 		}
 		label := canvas.NewText(item.Name, textColor)
-		label.TextSize = resolver.LegendTextSize()
+		label.SetTextSize(resolver.LegendTextSize())
 		label.Move(geo.NewPos(currentX+swatchSize+gap, currentY))
 		label.Resize(geo.NewSize(labelW, textHeight))
 		objects = append(objects, label)

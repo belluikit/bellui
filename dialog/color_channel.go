@@ -3,14 +3,14 @@ package dialog
 import (
 	"strconv"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 var _ core.Widget = (*colorChannel)(nil)
@@ -41,17 +41,10 @@ func newColorChannel(name string, min, max, value int, onChanged func(int)) *col
 func (c *colorChannel) CreateRenderer() core.WidgetRenderer {
 	label := widget.NewLabelWithStyle(c.name, bellui.TextAlignTrailing, bellui.TextStyle{Bold: true})
 	entry := newColorChannelEntry(c)
-	slider := &widget.Slider{
-		Value:       0.0,
-		Min:         float64(c.min),
-		Max:         float64(c.max),
-		Step:        1.0,
-		Orientation: widget.Horizontal,
-		OnChanged: func(value float64) {
-			c.SetValue(int(value))
-		},
-	}
-	slider.ExtendBaseWidget(slider)
+	slider := widget.NewSlider(float64(c.min), float64(c.max))
+	slider.SetOnChanged(func(value float64) {
+		c.SetValue(int(value))
+	})
 	r := &colorChannelRenderer{
 		BaseRenderer: internalwidget.NewBaseRenderer([]core.CanvasObject{
 			label,
@@ -71,6 +64,11 @@ func (c *colorChannel) CreateRenderer() core.WidgetRenderer {
 func (c *colorChannel) MinSize() geo.Size {
 	c.ExtendBaseWidget(c)
 	return c.BaseWidget.MinSize()
+}
+
+func (c *colorChannel) HeightForWidth(width float32) float32 {
+	c.ExtendBaseWidget(c)
+	return c.BaseWidget.HeightForWidth(width)
 }
 
 // SetValue updates the value in this color widget
@@ -123,8 +121,7 @@ func (r *colorChannelRenderer) Refresh() {
 
 func (r *colorChannelRenderer) updateObjects() {
 	r.entry.SetText(strconv.Itoa(r.control.value))
-	r.slider.Value = float64(r.control.value)
-	r.slider.Refresh()
+	r.slider.SetValueSilently(float64(r.control.value))
 }
 
 type colorChannelEntry struct {
@@ -133,7 +130,7 @@ type colorChannelEntry struct {
 
 func newColorChannelEntry(c *colorChannel) *colorChannelEntry {
 	e := &colorChannelEntry{}
-	e.Text = "0"
+	e.SetTextSilently("0")
 	e.ExtendBaseWidget(e)
 	e.setOnChanged(func(text string) {
 		value, err := strconv.Atoi(text)
@@ -153,6 +150,10 @@ func (e *colorChannelEntry) MinSize() geo.Size {
 	return min.Max(e.Entry.MinSize())
 }
 
+func (e *colorChannelEntry) HeightForWidth(float32) float32 {
+	return e.MinSize().Height
+}
+
 type userChangeEntry struct {
 	widget.Entry
 	userTyped bool
@@ -160,13 +161,13 @@ type userChangeEntry struct {
 
 func newUserChangeEntry(text string) *userChangeEntry {
 	e := &userChangeEntry{}
-	e.Entry.Text = text
+	e.Entry.SetTextSilently(text)
 	e.ExtendBaseWidget(e)
 	return e
 }
 
 func (e *userChangeEntry) setOnChanged(onChanged func(s string)) {
-	e.Entry.OnChanged = func(text string) {
+	e.Entry.SetOnChanged(func(text string) {
 		if !e.userTyped {
 			return
 		}
@@ -176,7 +177,7 @@ func (e *userChangeEntry) setOnChanged(onChanged func(s string)) {
 		if onChanged != nil {
 			onChanged(text)
 		}
-	}
+	})
 	e.ExtendBaseWidget(e)
 }
 

@@ -2,7 +2,7 @@
 
 package mobile
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 const tapYOffset = 0 // no finger compensation on desktop (simulation)
 

@@ -5,12 +5,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestFileItem_Name(t *testing.T) {
@@ -78,7 +78,7 @@ func TestFileItem_Wrap(t *testing.T) {
 	item := f.newFileItem(storage.NewFileURI("/path/to/filename.txt"), false, false)
 	item.Resize(item.MinSize())
 	label := test.TempWidgetRenderer(t, item).(*fileItemRenderer).text
-	assert.Equal(t, "filename", label.Text)
+	assert.Equal(t, "filename", label.Text())
 	texts := test.TempWidgetRenderer(t, label).Objects()
 	assert.Len(t, texts, 1)
 
@@ -86,7 +86,7 @@ func TestFileItem_Wrap(t *testing.T) {
 	rich := test.TempWidgetRenderer(t, label).Objects()[0].(*widget.RichText)
 	texts = test.TempWidgetRenderer(t, rich).Objects()
 	assert.Len(t, texts, 2)
-	assert.Equal(t, "averylo", texts[0].(*canvas.Text).Text)
+	assert.Equal(t, "averylo", texts[0].(*canvas.Text).Text())
 }
 
 // TestFileItem_ReleasesMeasuringLabel checks that a file item leaves no

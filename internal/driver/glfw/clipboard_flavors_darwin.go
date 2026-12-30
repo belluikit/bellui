@@ -16,9 +16,9 @@ import (
 	"image/png"
 	"unsafe"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/colorprofile"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/colorprofile"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // Declare conformity with the optional clipboard flavor interfaces (pre-rebrand tracker #513).

@@ -4,9 +4,11 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"sort"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
 )
 
 // GradientStop defines a color at a specific position in a multi-stop gradient.
@@ -22,19 +24,17 @@ type GradientStop struct {
 type LinearGradient struct {
 	baseObject
 
-	StartColor color.Color // The beginning color of the gradient
-	EndColor   color.Color // The end color of the gradient
-	Angle      float64     // The angle of the gradient (0/180 vertical; 90/270 horizontal; 45/135/225/315 diagonal)
-	// Stops defines a multi-stop gradient. When non-empty, StartColor and EndColor are ignored.
-	// Stops must be sorted by Position (0.0 to 1.0).
-	Stops []GradientStop
+	startColor color.Color
+	endColor   color.Color
+	angle      float64
+	stops      []GradientStop
 }
 
 // Generate calculates an image of the gradient with the specified width and height.
 func (g *LinearGradient) Generate(iw, ih int) image.Image {
 	w, h := float64(iw), float64(ih)
 	var generator func(x, y float64) float64
-	switch g.Angle {
+	switch g.angle {
 	case 90, -270: // horizontal flipped
 		generator = func(x, _ float64) float64 {
 			return (w - x) / w
@@ -68,10 +68,10 @@ func (g *LinearGradient) Generate(iw, ih int) image.Image {
 			return y / h
 		}
 	}
-	if len(g.Stops) > 0 {
-		return computeGradientMultiStop(generator, iw, ih, g.Stops)
+	if len(g.stops) > 0 {
+		return computeGradientMultiStop(generator, iw, ih, g.stops)
 	}
-	return computeGradient(generator, iw, ih, g.StartColor, g.EndColor)
+	return computeGradient(generator, iw, ih, g.startColor, g.endColor)
 }
 
 // Hide will set this gradient to not be visible
@@ -112,31 +112,28 @@ func (g *LinearGradient) Refresh() {
 type RadialGradient struct {
 	baseObject
 
-	StartColor color.Color // The beginning color of the gradient
-	EndColor   color.Color // The end color of the gradient
-	// The offset of the center for generation of the gradient.
-	// This is not a DP measure but relates to the width/height.
-	// A value of 0.5 would move the center by the half width/height.
-	CenterOffsetX, CenterOffsetY float64
-	// Stops defines a multi-stop gradient. When non-empty, StartColor and EndColor are ignored.
-	Stops []GradientStop
+	startColor    color.Color
+	endColor      color.Color
+	centerOffsetX float64
+	centerOffsetY float64
+	stops         []GradientStop
 }
 
 // Generate calculates an image of the gradient with the specified width and height.
 func (g *RadialGradient) Generate(iw, ih int) image.Image {
 	w, h := float64(iw), float64(ih)
 	// define center plus offset
-	centerX := w/2 + w*g.CenterOffsetX
-	centerY := h/2 + h*g.CenterOffsetY
+	centerX := w/2 + w*g.centerOffsetX
+	centerY := h/2 + h*g.centerOffsetY
 
 	// handle negative offsets
 	var a, b float64
-	if g.CenterOffsetX < 0 {
+	if g.centerOffsetX < 0 {
 		a = w - centerX
 	} else {
 		a = centerX
 	}
-	if g.CenterOffsetY < 0 {
+	if g.centerOffsetY < 0 {
 		b = h - centerY
 	} else {
 		b = centerY
@@ -151,10 +148,10 @@ func (g *RadialGradient) Generate(iw, ih int) image.Image {
 		}
 		return da / a
 	}
-	if len(g.Stops) > 0 {
-		return computeGradientMultiStop(generator, iw, ih, g.Stops)
+	if len(g.stops) > 0 {
+		return computeGradientMultiStop(generator, iw, ih, g.stops)
 	}
-	return computeGradient(generator, iw, ih, g.StartColor, g.EndColor)
+	return computeGradient(generator, iw, ih, g.startColor, g.endColor)
 }
 
 // Hide will set this gradient to not be visible
@@ -291,8 +288,8 @@ func computeGradient(generator func(x, y float64) float64, w, h int, startColor,
 // NewHorizontalGradient creates a new horizontally travelling linear gradient.
 // The start color will be at the left of the gradient and the end color will be at the right.
 func NewHorizontalGradient(start, end color.Color) *LinearGradient {
-	g := &LinearGradient{StartColor: start, EndColor: end}
-	g.Angle = 270
+	g := &LinearGradient{startColor: start, endColor: end}
+	g.angle = 270
 	return g
 }
 
@@ -300,18 +297,211 @@ func NewHorizontalGradient(start, end color.Color) *LinearGradient {
 // The angle parameter is the degree angle along which the gradient is calculated.
 // A NewHorizontalGradient uses 270 degrees and NewVerticalGradient is 0 degrees.
 func NewLinearGradient(start, end color.Color, angle float64) *LinearGradient {
-	g := &LinearGradient{StartColor: start, EndColor: end}
-	g.Angle = angle
+	g := &LinearGradient{startColor: start, endColor: end}
+	g.angle = angle
 	return g
 }
 
 // NewRadialGradient creates a new radial gradient.
 func NewRadialGradient(start, end color.Color) *RadialGradient {
-	return &RadialGradient{StartColor: start, EndColor: end}
+	return &RadialGradient{startColor: start, endColor: end}
 }
 
 // NewVerticalGradient creates a new vertically travelling linear gradient.
 // The start color will be at the top of the gradient and the end color will be at the bottom.
 func NewVerticalGradient(start color.Color, end color.Color) *LinearGradient {
-	return &LinearGradient{StartColor: start, EndColor: end}
+	return &LinearGradient{startColor: start, endColor: end}
+}
+
+// StartColor is the colour the gradient starts with.
+//
+// Since: 2.0
+func (g *LinearGradient) StartColor() color.Color {
+	own.Check()
+	return g.startColor
+}
+
+// SetStartColor changes [LinearGradient.StartColor] and draws the shape again.
+//
+// Since: 2.0
+func (g *LinearGradient) SetStartColor(startColor color.Color) {
+	own.Check()
+	was := g.startColor
+	g.startColor = startColor
+	if !sameColor(was, startColor) {
+		changed(&g.node, g)
+	}
+}
+
+// EndColor is the colour the gradient ends with.
+//
+// Since: 2.0
+func (g *LinearGradient) EndColor() color.Color {
+	own.Check()
+	return g.endColor
+}
+
+// SetEndColor changes [LinearGradient.EndColor] and draws the shape again.
+//
+// Since: 2.0
+func (g *LinearGradient) SetEndColor(endColor color.Color) {
+	own.Check()
+	was := g.endColor
+	g.endColor = endColor
+	if !sameColor(was, endColor) {
+		changed(&g.node, g)
+	}
+}
+
+// Angle is the direction of the gradient, in degrees. It is a multiple of 45: 0
+// goes down, 270 to the right, and any other value is drawn as 0.
+//
+// Since: 2.0
+func (g *LinearGradient) Angle() float64 {
+	own.Check()
+	return g.angle
+}
+
+// SetAngle changes [LinearGradient.Angle] and draws the shape again.
+//
+// Since: 2.0
+func (g *LinearGradient) SetAngle(angle float64) {
+	own.Check()
+	if g.angle == angle {
+		return
+	}
+	g.angle = angle
+	changed(&g.node, g)
+}
+
+// Stops is the colours the gradient goes through, for more than two. It is a
+// copy. They are used in place of [LinearGradient.StartColor] and
+// [LinearGradient.EndColor] when there are any.
+//
+// Since: 2.0
+func (g *LinearGradient) Stops() []GradientStop {
+	own.Check()
+	return slices.Clone(g.stops)
+}
+
+// SetStops changes [LinearGradient.Stops] and draws the shape again.
+//
+// Since: 2.0
+func (g *LinearGradient) SetStops(stops []GradientStop) {
+	own.Check()
+	if slices.EqualFunc(g.stops, stops, sameStop) {
+		return
+	}
+	g.stops = slices.Clone(stops)
+	changed(&g.node, g)
+}
+
+// StartColor is the colour in the centre.
+//
+// Since: 2.0
+func (g *RadialGradient) StartColor() color.Color {
+	own.Check()
+	return g.startColor
+}
+
+// SetStartColor changes [RadialGradient.StartColor] and draws the shape again.
+//
+// Since: 2.0
+func (g *RadialGradient) SetStartColor(startColor color.Color) {
+	own.Check()
+	was := g.startColor
+	g.startColor = startColor
+	if !sameColor(was, startColor) {
+		changed(&g.node, g)
+	}
+}
+
+// EndColor is the colour at the edge.
+//
+// Since: 2.0
+func (g *RadialGradient) EndColor() color.Color {
+	own.Check()
+	return g.endColor
+}
+
+// SetEndColor changes [RadialGradient.EndColor] and draws the shape again.
+//
+// Since: 2.0
+func (g *RadialGradient) SetEndColor(endColor color.Color) {
+	own.Check()
+	was := g.endColor
+	g.endColor = endColor
+	if !sameColor(was, endColor) {
+		changed(&g.node, g)
+	}
+}
+
+// CenterOffsetX is how far the centre is moved to the right, as a part of the
+// width. 0.5 moves it by half of the width.
+//
+// Since: 2.0
+func (g *RadialGradient) CenterOffsetX() float64 {
+	own.Check()
+	return g.centerOffsetX
+}
+
+// SetCenterOffsetX changes [RadialGradient.CenterOffsetX] and draws the shape
+// again.
+//
+// Since: 2.0
+func (g *RadialGradient) SetCenterOffsetX(offset float64) {
+	own.Check()
+	if g.centerOffsetX == offset {
+		return
+	}
+	g.centerOffsetX = offset
+	changed(&g.node, g)
+}
+
+// CenterOffsetY is how far the centre is moved down, as a part of the height. 0.5
+// moves it by half of the height.
+//
+// Since: 2.0
+func (g *RadialGradient) CenterOffsetY() float64 {
+	own.Check()
+	return g.centerOffsetY
+}
+
+// SetCenterOffsetY changes [RadialGradient.CenterOffsetY] and draws the shape
+// again.
+//
+// Since: 2.0
+func (g *RadialGradient) SetCenterOffsetY(offset float64) {
+	own.Check()
+	if g.centerOffsetY == offset {
+		return
+	}
+	g.centerOffsetY = offset
+	changed(&g.node, g)
+}
+
+// Stops is the colours the gradient goes through, for more than two. It is a
+// copy. They are used in place of [RadialGradient.StartColor] and
+// [RadialGradient.EndColor] when there are any.
+//
+// Since: 2.0
+func (g *RadialGradient) Stops() []GradientStop {
+	own.Check()
+	return slices.Clone(g.stops)
+}
+
+// SetStops changes [RadialGradient.Stops] and draws the shape again.
+//
+// Since: 2.0
+func (g *RadialGradient) SetStops(stops []GradientStop) {
+	own.Check()
+	if slices.EqualFunc(g.stops, stops, sameStop) {
+		return
+	}
+	g.stops = slices.Clone(stops)
+	changed(&g.node, g)
+}
+
+func sameStop(a, b GradientStop) bool {
+	return a.Position == b.Position && sameColor(a.Color, b.Color)
 }

@@ -13,9 +13,8 @@ import (
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
+	"github.com/belluikit/bellui/cmd/bellui/internal/toolkit"
 )
-
-const toolkitModule = "github.com/belluikit/bellui"
 
 // The Go sources the CLI writes into an app must compile against the toolkit
 // they ship with. This module builds against a released toolkit, so a string
@@ -39,11 +38,12 @@ func TestGeneratedAppSourcesCompileAgainstToolkit(t *testing.T) {
 	require.NoError(t, err, "the toolkit checkout is expected three levels above cmd/bellui")
 	mf, err := modfile.ParseLax("go.mod", rootMod, nil)
 	require.NoError(t, err)
-	require.Equal(t, toolkitModule, mf.Module.Mod.Path, "%s is not the toolkit checkout", root)
+	toolkitModule := mf.Module.Mod.Path
+	require.True(t, toolkit.Is(toolkitModule), "%s is not the toolkit checkout", root)
 	require.NotNil(t, mf.Go, "the toolkit go.mod has no go directive")
 
 	// What bellui init passes to HelloWorld.
-	initData := &metadata.BelluiApp{}
+	initData := HelloWorldData{BelluiApp: &metadata.BelluiApp{}, Toolkit: toolkitModule}
 	initData.Details.ID = "com.example.hello"
 	initData.Details.Name = `Hello "World"`
 	initData.Details.Version = "0.0.0"
@@ -53,13 +53,15 @@ func TestGeneratedAppSourcesCompileAgainstToolkit(t *testing.T) {
 	// package commands; its tests check those field names against the template).
 	icon := bellui.NewStaticResource("Icon.png", []byte{0x89, 'P', 'N', 'G'})
 	meta := struct {
+		Toolkit                              string
 		Name, AppID, AppVersion, ResGoString string
 		AppBuild                             int
 		Release                              bool
 		CustomMetadata                       map[string]string
 		Migrations                           map[string]bool
 	}{
-		Name: `My "Pro" App`, AppID: "com.example.hello", AppVersion: "1.2.3",
+		Toolkit: toolkitModule,
+		Name:    `My "Pro" App`, AppID: "com.example.hello", AppVersion: "1.2.3",
 		ResGoString: icon.GoString(), AppBuild: 4, Release: true,
 		CustomMetadata: map[string]string{`dir\name`: "beta"},
 		Migrations:     map[string]bool{"belluiDo": true},
@@ -83,7 +85,7 @@ func TestGeneratedAppSourcesCompileAgainstToolkit(t *testing.T) {
 		write(name, b.Bytes())
 	}
 
-	render("main.go", HelloWorld, &initData)
+	render("main.go", HelloWorld, initData)
 	render("bellui_metadata_init.go", BelluiMetadataInit, meta)
 	render("bellui_pprof.go", BelluiPprofInit, struct{ Port int }{6060})
 	write("translations/en.pxf", []byte("\"Hello World!\" = \"Hello World!\"\n"))

@@ -3,15 +3,14 @@
 package mobile
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 type window struct {
@@ -26,9 +25,6 @@ type window struct {
 	icon   bellui.Resource
 	menu   *bellui.MainMenu
 	handle uintptr // the window handle - currently just Android
-	// shownEpoch is the paintgen count at the window's last frame: a higher
-	// one means an object was shown since, and needs a frame (#1703).
-	shownEpoch uint64
 
 	// surfaceStale marks that handle changed under an initialized canvas, so the
 	// painter's native surface must be rebuilt before the next paint. Deferred
@@ -137,7 +133,7 @@ func (w *window) Show() {
 			w.tryClose()
 		})
 		title := widget.NewLabel(w.title)
-		title.Alignment = bellui.TextAlignCenter
+		title.SetAlignment(bellui.TextAlignCenter)
 		w.canvas.setWindowHead(container.NewHBox(menuButton,
 			layout.NewSpacer(), title, layout.NewSpacer(), exit))
 		w.canvas.Resize(w.canvas.size)
@@ -204,11 +200,6 @@ func (w *window) Close() {
 		r.ReleaseCaches()
 	}
 
-	w.canvas.WalkTrees(nil, func(node *common.RenderCacheNode, _ geo.Position) {
-		if wid, ok := node.Obj().(core.Widget); ok {
-			cache.DestroyRenderer(wid)
-		}
-	})
 	cache.CleanCanvas(w.canvas)
 
 	if w.onClosed != nil {

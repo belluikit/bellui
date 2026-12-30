@@ -8,10 +8,10 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	bellui "github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/internal/accessibility"
+	bellui "github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
 )
 
 // This file implements a pure-Go AT-SPI2 accessibility provider (pre-rebrand tracker #981), the

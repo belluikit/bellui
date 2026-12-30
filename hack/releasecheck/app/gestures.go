@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // swipesTab is a scrolling page with a widget of every kind that can take a
@@ -23,7 +23,7 @@ func swipesTab() core.CanvasObject {
 	value := widget.NewLabel("Slider value: 50")
 	slider := widget.NewSlider(0, 100)
 	slider.SetValue(50)
-	slider.OnChanged = func(v float64) { value.SetText(fmt.Sprintf("Slider value: %.0f", v)) }
+	slider.SetOnChanged(func(v float64) { value.SetText(fmt.Sprintf("Slider value: %.0f", v)) })
 	off := widget.NewSlider(0, 100)
 	off.SetValue(50)
 	off.Disable()
@@ -60,13 +60,13 @@ func swipesTab() core.CanvasObject {
 	tree.OpenAllBranches()
 	moved := widget.NewLabel("Moved: nothing yet")
 	reorder := newTreeView(true)
-	reorder.OnMoved = func(id, parent string, index int) {
+	reorder.SetOnMoved(func(id, parent string, index int) {
 		moved.SetText(fmt.Sprintf("Moved: %s to position %d of %s", id, index+1, parent))
-	}
+	})
 
 	text := widget.NewLabel(strings.Repeat("Selectable text: a finger drag over it scrolls the page, a long-press selects a word. ", 3))
-	text.Selectable = true
-	text.Wrapping = bellui.TextWrapWord
+	text.SetSelectable(true)
+	text.SetWrapping(bellui.TextWrapWord)
 	multi := widget.NewMultiLineEntry()
 	lines := make([]string, 20)
 	for i := range lines {
@@ -82,30 +82,30 @@ func swipesTab() core.CanvasObject {
 	wheel := widget.NewWheelPicker(items, func(i int) { picked.SetText(fmt.Sprintf("Wheel: Item %d", i+1)) })
 	swiped := widget.NewLabel("Card: not swiped yet")
 	card := widget.NewSwipeArea(widget.NewCard("Swipe card", "Drag it sideways and let go", nil), nil)
-	card.Follow = true
-	card.OnSwiped = func(d widget.SwipeDirection) {
+	card.SetFollow(true)
+	card.SetOnSwiped(func(d widget.SwipeDirection) {
 		swiped.SetText(fmt.Sprintf("Card: swiped %s", d))
-		card.Content = widget.NewCard("Swipe card", "A new card: swipe it too", nil)
+		card.SetContent(widget.NewCard("Swipe card", "A new card: swipe it too", nil))
 		card.Refresh()
-	}
+	})
 
 	// A second card treats each way differently (#1103): left throws it,
 	// right springs it back, up and down leave it at rest.
 	moded := widget.NewLabel("Directions card: not swiped yet")
 	modes := widget.NewSwipeArea(widget.NewCard("Directions card", "Left throws, right returns, up/down: nothing", nil), nil)
-	modes.Follow = true
-	modes.Directions = map[widget.SwipeDirection]widget.SwipeCardMode{
+	modes.SetFollow(true)
+	modes.SetDirections(map[widget.SwipeDirection]widget.SwipeCardMode{
 		widget.SwipeRight: widget.SwipeStay, widget.SwipeUp: widget.SwipeIgnore, widget.SwipeDown: widget.SwipeIgnore,
-	}
+	})
 	n := 0
-	modes.OnSwiped = func(d widget.SwipeDirection) {
+	modes.SetOnSwiped(func(d widget.SwipeDirection) {
 		n++
 		moded.SetText(fmt.Sprintf("Directions card: swiped %s (%d so far)", d, n))
 		if d == widget.SwipeLeft {
-			modes.Content = widget.NewCard("Directions card", "A new card: left throws, right springs back", nil)
+			modes.SetContent(widget.NewCard("Directions card", "A new card: left throws, right springs back", nil))
 			modes.Refresh()
 		}
-	}
+	})
 
 	var filler []core.CanvasObject
 	for i := 1; i <= 15; i++ {
@@ -136,14 +136,14 @@ func swipesTab() core.CanvasObject {
 // #1202), with snackbars too long for one line (#1038, #1106).
 func textTab(w bellui.Window) core.CanvasObject {
 	press := widget.NewLabel("Long-press the word unwrapped in this sentence, then drag right across the words after it, and back.")
-	press.Selectable = true
-	press.Wrapping = bellui.TextWrapWord
+	press.SetSelectable(true)
+	press.SetWrapping(bellui.TextWrapWord)
 	field := widget.NewEntry()
 	field.SetText("an unwrapped word in a text field")
 
 	wrap := func(s string) *widget.Label {
 		l := widget.NewLabel(s)
-		l.Wrapping = bellui.TextWrapWord
+		l.SetWrapping(bellui.TextWrapWord)
 		return l
 	}
 	long := "This wrapping label is longer than the row it sits in, so it wraps over several lines."

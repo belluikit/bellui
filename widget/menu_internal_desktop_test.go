@@ -5,10 +5,10 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -46,18 +46,18 @@ func TestMenu_ItemHovered(t *testing.T) {
 	size := m.MinSize()
 	m.Resize(size)
 
-	mi := m.Items[0].(*menuItem)
+	mi := m.items[0].(*menuItem)
 	r1 := cache.Renderer(mi).(*menuItemRenderer)
 	assert.False(t, r1.background.Visible())
 	mi.HoverIn(nil)
-	assert.Equal(t, theme.StateLayerFocus(theme.Color(theme.ColorNameOnSurface)), r1.background.FillColor)
+	assert.Equal(t, theme.StateLayerFocus(theme.Color(theme.ColorNameOnSurface)), r1.background.FillColor())
 	assert.True(t, r1.background.Visible())
 	mi.HoverOut()
 	assert.False(t, r1.background.Visible())
 
-	sub1Widget := m.Items[3].(*menuItem)
+	sub1Widget := m.items[3].(*menuItem)
 	assert.Equal(t, sub1, sub1Widget.Item)
-	sub2Widget := m.Items[4].(*menuItem)
+	sub2Widget := m.items[4].(*menuItem)
 	assert.Equal(t, sub2, sub2Widget.Item)
 	assert.False(t, sub1Widget.child.Visible(), "submenu is invisible initially")
 	assert.False(t, sub2Widget.child.Visible(), "submenu is invisible initially")
@@ -71,7 +71,7 @@ func TestMenu_ItemHovered(t *testing.T) {
 	assert.False(t, sub1Widget.child.Visible(), "hovering other item hides current submenu")
 	assert.True(t, sub2Widget.child.Visible(), "other child menu shows up")
 
-	sub2subWidget := sub2Widget.child.Items[2].(*menuItem)
+	sub2subWidget := sub2Widget.child.items[2].(*menuItem)
 	assert.Equal(t, sub2sub, sub2subWidget.Item)
 	assert.False(t, sub2subWidget.child.Visible(), "2nd level submenu is invisible initially")
 	sub2Widget.HoverOut()
@@ -95,7 +95,7 @@ func TestMenu_ItemWithChildTapped(t *testing.T) {
 	size := m.MinSize()
 	m.Resize(size)
 
-	subWidget := m.Items[0].(*menuItem)
+	subWidget := m.items[0].(*menuItem)
 	assert.Equal(t, sub, subWidget.Item)
 	assert.False(t, subWidget.child.Visible(), "submenu is invisible")
 	test.Tap(subWidget)

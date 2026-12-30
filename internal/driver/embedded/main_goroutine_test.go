@@ -7,12 +7,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/embedded"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/build"
-	intNoos "github.com/belluikit/bellui/internal/driver/embedded"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/embedded"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/build"
+	intNoos "github.com/belluikit/bellui/v2/internal/driver/embedded"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // The driver's loop is the main goroutine, as the glfw and mobile drivers
@@ -38,8 +38,7 @@ func TestNoOSDriver_LoopIsMainGoroutine(t *testing.T) {
 			t.Error("the driver loop did not stop: it is stuck")
 		}
 	})
-	// The queue is unbuffered: once this send returns, the loop is running.
-	d.DoFromGoroutine(func() {}, false)
+	waitForLoop(d)
 
 	assert.False(t, bellui.IsMainGoroutine(), "the test's goroutine is not main")
 	var onLoop bool
@@ -64,4 +63,15 @@ func TestNoOSDriver_LoopIsMainGoroutine(t *testing.T) {
 			t.Fatalf("%s: not within 2s, the loop is deadlocked", name)
 		}
 	}
+}
+
+// waitForLoop returns once the loop of d is running. Until then a call from
+// the goroutine that made the driver runs at once on that goroutine, not on the
+// loop (#2128), so a test that runs the loop on a goroutine of its own waits
+// for it before it posts work for the loop. A call from another goroutine is
+// queued for the loop.
+func waitForLoop(d bellui.Driver) {
+	ran := make(chan struct{})
+	go d.DoFromGoroutine(func() { close(ran) }, false)
+	<-ran
 }

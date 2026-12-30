@@ -6,8 +6,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // TestRectCoordsTransform covers pre-rebrand tracker #233/#960: under a non-trivial world transform

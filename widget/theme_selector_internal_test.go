@@ -5,24 +5,24 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	internalapp "github.com/belluikit/bellui/internal/app"
-	internaltheme "github.com/belluikit/bellui/internal/theme"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	internalapp "github.com/belluikit/bellui/v2/internal/app"
+	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func TestThemeSelector_New(t *testing.T) {
 	test.NewTempApp(t)
 
 	sel := NewThemeSelector(nil)
-	assert.Equal(t, ThemeVariantSystem, sel.Selection.Variant)
-	assert.Equal(t, theme.ColorBlue, sel.Selection.Primary)
+	assert.Equal(t, ThemeVariantSystem, sel.selection.Variant)
+	assert.Equal(t, theme.ColorBlue, sel.selection.Primary)
 
 	r := test.TempWidgetRenderer(t, sel).(*themeSelectorRenderer)
 	assert.Len(t, r.swatches, len(theme.PrimaryColorNames()))
-	assert.Equal(t, 0, r.variants.Selected)
+	assert.Equal(t, 0, r.variants.selected)
 	min := sel.MinSize()
 	assert.Positive(t, min.Width)
 	assert.Positive(t, min.Height)
@@ -38,14 +38,14 @@ func TestThemeSelector_TapSwatch(t *testing.T) {
 
 	// pick a swatch that is not already selected
 	target := r.swatches[0]
-	if target.name == sel.Selection.Primary {
+	if target.name == sel.selection.Primary {
 		target = r.swatches[1]
 	}
 
 	test.Tap(target)
 	assert.Equal(t, 1, fired)
 	assert.Equal(t, target.name, got.Primary)
-	assert.Equal(t, target.name, sel.Selection.Primary)
+	assert.Equal(t, target.name, sel.selection.Primary)
 
 	// tapping the already selected swatch is a no-op
 	test.Tap(target)
@@ -64,7 +64,7 @@ func TestThemeSelector_VariantChange(t *testing.T) {
 	r.variants.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 	assert.Equal(t, 1, fired)
 	assert.Equal(t, ThemeVariantLight, got.Variant)
-	assert.Equal(t, ThemeVariantLight, sel.Selection.Variant)
+	assert.Equal(t, ThemeVariantLight, sel.selection.Variant)
 }
 
 func TestThemeSelector_SetSelection(t *testing.T) {
@@ -77,8 +77,8 @@ func TestThemeSelector_SetSelection(t *testing.T) {
 	want := ThemeSelection{Variant: ThemeVariantDark, Primary: theme.ColorRed}
 	sel.SetSelection(want)
 	assert.Equal(t, 1, fired)
-	assert.Equal(t, want, sel.Selection)
-	assert.Equal(t, int(ThemeVariantDark), r.variants.Selected)
+	assert.Equal(t, want, sel.selection)
+	assert.Equal(t, int(ThemeVariantDark), r.variants.selected)
 
 	// setting the same selection again does not fire
 	sel.SetSelection(want)
@@ -153,10 +153,10 @@ func TestThemeSelector_SwatchRing(t *testing.T) {
 
 	for _, s := range r.swatches {
 		sr := test.TempWidgetRenderer(t, s).(*themeSwatchRenderer)
-		if s.name == sel.Selection.Primary {
-			assert.Equal(t, internaltheme.PrimaryColorNamed(s.name), sr.ring.StrokeColor)
+		if s.name == sel.selection.Primary {
+			assert.Equal(t, internaltheme.PrimaryColorNamed(s.name), sr.ring.StrokeColor())
 		} else {
-			assert.NotEqual(t, internaltheme.PrimaryColorNamed(s.name), sr.ring.StrokeColor)
+			assert.NotEqual(t, internaltheme.PrimaryColorNamed(s.name), sr.ring.StrokeColor())
 		}
 	}
 }

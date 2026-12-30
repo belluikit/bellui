@@ -15,14 +15,18 @@ name: X Submodule Tests
 # because a CLI break is only a CLI break; here the cross-module edge is the
 # point.
 #
+# On the v2 branch a module joins when it is ported (#2127): one that still
+# requires v1 can't build against that checkout, and is left out by name.
+#
 # staticcheck runs here too (#1397), once its findings in all five modules
 # were fixed. gocyclo and `buf lint` for x/ run in static_analysis.yml: both
 # read the files alone, so neither needs the modules resolved (#13).
 
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
   pull_request:
+    branches: [main, v2]
     # A PR that changes only Markdown, changelog fragments or docs/ cannot
     # fail these tests, so it skips them (#1788). Pushes to main stay
     # unfiltered: the release gate needs a run on the tagged commit.
@@ -114,10 +118,10 @@ jobs:
       # the pin, not of this job.
       - name: Resolve the toolkit from this checkout
         run: |
-          set -e
-          for m in $X_MODULES; do
-            (cd "x/$m" && go mod edit -replace github.com/belluikit/bellui=../..)
-          done
+          set -eo pipefail
+          on=$(.github/scripts/on-toolkit --replace $(printf 'x/%s ' $X_MODULES) | sed 's#^x/##' | xargs)
+          echo "::notice::x/ modules tested against this checkout: ${on:-none, they are all on another major version}"
+          echo "X_MODULES=$on" >> "$GITHUB_ENV"
           git diff --stat -- 'x/*/go.mod'
 
       # staticcheck is package-based like vet, so the root static_analysis.yml
@@ -162,7 +166,7 @@ jobs:
       # the exit status. On failure the actual images are uploaded: after an
       # intended rendering change they are the new masters.
       - name: x/editor golden images
-        if: ${{ matrix.platform == 'linux' }}
+        if: ${{ matrix.platform == 'linux' && contains(env.X_MODULES, 'editor') }}
         env:
           FYCODER_GOLDEN: "1"
         run: |
@@ -194,6 +198,7 @@ jobs:
       # through internal/codecset. No coverage profile: the floor below is the
       # default build's.
       - name: Test x/mmedia with goffmpeg's audio codec set
+        if: ${{ contains(env.X_MODULES, 'mmedia') }}
         run: |
           set -e
           runner=""

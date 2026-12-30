@@ -34,16 +34,16 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/dialog"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/dialog"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // gesturePad is a widget implementing the full gesture vocabulary, logging
@@ -78,7 +78,7 @@ func main() {
 	w := a.NewWindow("touchprobe (#266)")
 
 	status := widget.NewLabel("gestures: none yet — touch the pad")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	count := 0
 	logf := func(kind string) {
 		count++
@@ -109,9 +109,9 @@ func main() {
 		items = append(items, widget.NewLabel(fmt.Sprintf("row %02d — drag/flick me", i)))
 	}
 	list := container.NewVScroll(container.NewVBox(items...))
-	list.OnScrolled = func(off geo.Position) {
+	list.SetOnScrolled(func(off geo.Position) {
 		log.Printf("touchprobe scroll y=%.1f", off.Y)
-	}
+	})
 
 	w.SetContent(container.NewBorder(
 		widget.NewLabel("touchprobe: tap / hold / drag / double-tap the pad; drag/flick the list (#291)"),

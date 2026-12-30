@@ -14,16 +14,13 @@ package dirhook
 import (
 	"sync/atomic"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 var (
 	inUse atomic.Bool
-	epoch atomic.Uint64
 	enter atomic.Pointer[func(core.CanvasObject) bool]
 	exit  atomic.Pointer[func()]
-	moved atomic.Pointer[func(parent, obj core.CanvasObject, added bool)]
-	fresh atomic.Pointer[func(obj core.CanvasObject)]
 )
 
 // Note records that a direction other than the process-wide one may now
@@ -34,57 +31,6 @@ func Note() { inUse.Store(true) }
 // InUse reports whether [Note] has been called. Until it has, every object is
 // in the process-wide direction and [Run] has nothing to push.
 func InUse() bool { return inUse.Load() }
-
-// Changed records a change that can move an object into or out of a
-// direction scope (an object removed from a container, a canvas' content or
-// overlays changed, a scope's direction changed), and a frame boundary. The
-// driver's direction cache is rebuilt after it.
-func Changed() { epoch.Add(1) }
-
-// Added records that obj was added to parent's children (a Container's Add),
-// so it may now be inside a direction scope. The driver's direction cache
-// takes obj's subtree in where it stands rather than being rebuilt, so a loop
-// of Adds costs a walk of what it adds, not of every scope each time.
-func Added(parent, obj core.CanvasObject) { move(parent, obj, true) }
-
-// Removed records that obj left parent's children (a Container's Remove or
-// RemoveAll), so it may have left a direction scope; see [Added].
-func Removed(parent, obj core.CanvasObject) { move(parent, obj, false) }
-
-func move(parent, obj core.CanvasObject, added bool) {
-	if !InUse() {
-		return // nothing is in a scope, and the cache is unused
-	}
-	if h := moved.Load(); h != nil {
-		(*h)(parent, obj, added)
-		return
-	}
-	Changed()
-}
-
-// SetMoved installs f as the function [Added] and [Removed] report to.
-// internal/driver installs it at init.
-func SetMoved(f func(parent, obj core.CanvasObject, added bool)) { moved.Store(&f) }
-
-// Refreshed records that obj was refreshed: a widget's renderer, or code that
-// assigned a Container's Objects, may have given it children no [Added]
-// reported. The driver's direction cache takes them in where obj stands, so a
-// lookup before the next frame finds them (#773).
-func Refreshed(obj core.CanvasObject) {
-	if !InUse() {
-		return
-	}
-	if h := fresh.Load(); h != nil {
-		(*h)(obj)
-	}
-}
-
-// SetRefreshed installs f as the function [Refreshed] reports to.
-// internal/driver installs it at init.
-func SetRefreshed(f func(obj core.CanvasObject)) { fresh.Store(&f) }
-
-// Epoch returns the count [Changed] raises.
-func Epoch() uint64 { return epoch.Load() }
 
 // SetEnter installs enterF as the function [Enter] delegates to, and exitF
 // as the one [Exit] calls to undo a push. internal/driver installs them at

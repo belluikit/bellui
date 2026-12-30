@@ -1,5 +1,5 @@
 // Package theme defines how a Bellui app should look when rendered.
-package theme // import "github.com/belluikit/bellui/theme"
+package theme // import "github.com/belluikit/bellui/v2/theme"
 
 import (
 	"image/color"
@@ -7,11 +7,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/apphook"
-	"github.com/belluikit/bellui/internal/cache"
-	internaltheme "github.com/belluikit/bellui/internal/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/apphook"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
 )
 
 // Keep in mind to add new constants to the tests at test/theme.go.

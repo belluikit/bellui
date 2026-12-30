@@ -3,10 +3,10 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,7 +24,7 @@ func TestFilterChip_CheckMarkWhileSelected(t *testing.T) {
 	unselected := c.MinSize()
 
 	test.Tap(c)
-	assert.True(t, c.Selected)
+	assert.True(t, c.selected)
 	assert.True(t, r.check.Visible(), "selected: a check mark")
 	iconSz := c.Theme().Size(theme.SizeNameIconSize) * 0.75
 	assert.InDelta(t, unselected.Width+iconSz+8, c.MinSize().Width, 0.01, "the chip widens by the mark and its gap")
@@ -43,7 +43,7 @@ func TestFilterChip_CheckMarkWhileSelected(t *testing.T) {
 func TestFilterChip_CheckMarkReplacesTheIcon(t *testing.T) {
 	test.NewTempApp(t)
 	c := NewFilterChip("Pop", nil)
-	c.Icon = theme.HomeIcon()
+	c.icon = theme.HomeIcon()
 	r := test.TempWidgetRenderer(t, c).(*chipRenderer)
 	require.NotNil(t, r.icon)
 	before := c.MinSize()
@@ -62,12 +62,12 @@ func TestFilterChip_CheckMarkReplacesTheIcon(t *testing.T) {
 func TestFilterChip_CheckMarkDisabled(t *testing.T) {
 	test.NewTempApp(t)
 	c := NewFilterChip("Pop", nil)
-	c.Selected = true
+	c.selected = true
 	c.Disable()
 	r := test.TempWidgetRenderer(t, c).(*chipRenderer)
 	r.Refresh()
 	assert.True(t, r.check.Visible())
-	assert.Equal(t, theme.NewDisabledResource(theme.ConfirmIcon()).Name(), r.check.Resource.Name())
+	assert.Equal(t, theme.NewDisabledResource(theme.ConfirmIcon()).Name(), r.check.Resource().Name())
 }
 
 // Under RTL the mark leads from the right, as the rest of the row mirrors.
@@ -76,7 +76,7 @@ func TestFilterChip_CheckMarkRTL(t *testing.T) {
 	bellui.SetLayoutDirection(bellui.DirectionRTL)
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 	c := NewFilterChip("Pop", nil)
-	c.Selected = true
+	c.selected = true
 	w := test.NewWindow(c)
 	defer w.Close()
 	c.Resize(c.MinSize())
@@ -90,7 +90,7 @@ func TestFilterChip_CheckMarkRTL(t *testing.T) {
 func TestChip_NoCheckMarkUnlessFilter(t *testing.T) {
 	test.NewTempApp(t)
 	c := NewChip("Help", nil)
-	c.Selected = true
+	c.selected = true
 	r := test.TempWidgetRenderer(t, c).(*chipRenderer)
 	assert.Nil(t, r.check)
 }
@@ -118,11 +118,11 @@ func TestChipGroup_RelaysOutForTheCheckMark(t *testing.T) {
 func TestFilterChip_CrossWhileExcluded(t *testing.T) {
 	test.NewTempApp(t)
 	c := NewFilterChip("Pop", nil)
-	c.Icon = theme.HomeIcon()
+	c.icon = theme.HomeIcon()
 	r := test.TempWidgetRenderer(t, c).(*chipRenderer)
 	require.NotNil(t, r.cross)
 	assert.False(t, r.cross.Visible())
-	assert.False(t, r.label.TextStyle.Strikethrough)
+	assert.False(t, r.label.TextStyle().Strikethrough)
 	withIcon := c.MinSize()
 
 	c.excluded = true
@@ -130,23 +130,23 @@ func TestFilterChip_CrossWhileExcluded(t *testing.T) {
 	assert.True(t, r.cross.Visible(), "excluded: a cross")
 	assert.False(t, r.check.Visible())
 	assert.False(t, r.icon.Visible(), "the icon gives way to the cross")
-	assert.True(t, r.label.TextStyle.Strikethrough, "the label is struck through")
+	assert.True(t, r.label.TextStyle().Strikethrough, "the label is struck through")
 	assert.InDelta(t, withIcon.Width, c.MinSize().Width, 0.01)
 
 	// Disabled, the cross and the strike stay: only the colours dim.
 	c.Disable()
 	assert.True(t, r.cross.Visible())
-	assert.True(t, r.label.TextStyle.Strikethrough)
+	assert.True(t, r.label.TextStyle().Strikethrough)
 	c.Enable()
 
 	// Selected wins over excluded.
-	c.Selected = true
+	c.selected = true
 	c.Refresh()
 	assert.False(t, r.cross.Visible())
 	assert.True(t, r.check.Visible())
-	assert.False(t, r.label.TextStyle.Strikethrough)
+	assert.False(t, r.label.TextStyle().Strikethrough)
 
-	c.Selected, c.excluded, c.Icon = false, true, nil
+	c.selected, c.excluded, c.icon = false, true, nil
 	plain := NewFilterChip("Pop", nil)
 	c.Refresh()
 	iconSz := c.Theme().Size(theme.SizeNameIconSize) * 0.75

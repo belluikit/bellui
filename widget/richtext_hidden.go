@@ -220,6 +220,7 @@ func (t *RichText) anyHidden() bool { return len(t.hiddenRanges) > 0 }
 
 // rowHidden reports whether the logical row lies inside a folded range.
 func (t *RichText) rowHidden(row int) bool {
+	t.node.Place()
 	for _, r := range t.hiddenRanges {
 		if row < r.Start {
 			return false // ranges are sorted

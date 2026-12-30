@@ -30,7 +30,7 @@ func Version() *cli.Command {
 
 			ver := "(not found)"
 			if wd, err := lookupDirWithGoMod(wd); err == nil {
-				wdInfo := &report.GoMod{WorkDir: wd, Module: belluiModule}
+				wdInfo := &report.GoMod{WorkDir: wd, Module: belluiIn(wd)}
 				info2, err := wdInfo.Info()
 				if err != nil {
 					return err

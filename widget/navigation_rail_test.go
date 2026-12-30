@@ -3,10 +3,12 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -19,8 +21,8 @@ func TestNavigationRail_New(t *testing.T) {
 	}
 	rail := widget.NewNavigationRail(items, nil)
 	assert.NotNil(t, rail)
-	assert.True(t, rail.ShowLabels)
-	assert.Equal(t, 0, rail.Selected)
+	assert.True(t, rail.ShowLabels())
+	assert.Equal(t, 0, rail.Selected())
 }
 
 func TestNavigationRail_MinSize(t *testing.T) {
@@ -43,9 +45,9 @@ func TestNavigationRail_SelectedChange(t *testing.T) {
 		{Label: "B", Icon: theme.SearchIcon()},
 	}
 	rail := widget.NewNavigationRail(items, func(idx int) { selected = idx })
-	assert.Equal(t, 0, rail.Selected)
+	assert.Equal(t, 0, rail.Selected())
 
-	rail.OnChanged(1)
+	rail.OnChanged()(1)
 	assert.Equal(t, 1, selected)
 }
 
@@ -64,7 +66,7 @@ func TestNavigationRail_ItemTap(t *testing.T) {
 	assert.Len(t, taps, 3)
 
 	test.Tap(taps[1])
-	assert.Equal(t, 1, rail.Selected)
+	assert.Equal(t, 1, rail.Selected())
 	assert.Equal(t, 1, got)
 	assert.Equal(t, 1, calls)
 }
@@ -85,19 +87,21 @@ func TestNavigationRail_RefreshResyncsItems(t *testing.T) {
 
 	// Append: the new destination must draw, contribute to MinSize and select
 	// on tap.
-	rail.Items = append(rail.Items, &widget.NavigationRailItem{Label: "B", Icon: theme.SearchIcon()})
+	rail.SetItems(append(rail.Items(), &widget.NavigationRailItem{Label: "B", Icon: theme.SearchIcon()}))
 	rail.Refresh()
+	tree.CatchUpAll()
 	taps := tappableChildren(r.Objects())
 	assert.Len(t, taps, 2)
 	assert.Greater(t, r.MinSize().Height, minBefore.Height)
 	test.Tap(taps[1])
-	assert.Equal(t, 1, rail.Selected)
+	assert.Equal(t, 1, rail.Selected())
 	assert.Equal(t, 1, got)
 
 	// Wholesale replacement re-points the surviving widget at the new item.
-	rail.Items = []*widget.NavigationRailItem{{Label: "C", Icon: theme.AccountIcon()}}
-	rail.Selected = 0
+	rail.SetItems([]*widget.NavigationRailItem{{Label: "C", Icon: theme.AccountIcon()}})
+	rail.SetSelectedSilently(0)
 	rail.Refresh()
+	tree.CatchUpAll()
 	taps = tappableChildren(r.Objects())
 	assert.Len(t, taps, 1)
 	assert.Equal(t, "C", taps[0].(core.Accessible).AccessibleLabel())

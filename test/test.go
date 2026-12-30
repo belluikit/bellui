@@ -4,17 +4,18 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/activity"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/memcanvas"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/activity"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/memcanvas"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
-// RenderObjectToMarkup renders the given [github.com/belluikit/bellui.CanvasObject] to a markup string.
+// RenderObjectToMarkup renders the given [github.com/belluikit/bellui/v2.CanvasObject] to a markup string.
 //
 // Since: 1.0
 func RenderObjectToMarkup(o core.CanvasObject) string {
@@ -27,7 +28,7 @@ func RenderObjectToMarkup(o core.CanvasObject) string {
 	return snapshot(c)
 }
 
-// RenderToMarkup renders the given [github.com/belluikit/bellui.Canvas] to a markup string.
+// RenderToMarkup renders the given [github.com/belluikit/bellui/v2.Canvas] to a markup string.
 //
 // Since: 1.0
 func RenderToMarkup(c core.Canvas) string {
@@ -37,14 +38,14 @@ func RenderToMarkup(c core.Canvas) string {
 // Drag drags at an absolute position on the canvas.
 // deltaX/Y is the dragging distance: <0 for dragging up/left, >0 for dragging down/right.
 //
-// The dispatched [github.com/belluikit/bellui/event.DragEvent] carries an
+// The dispatched [github.com/belluikit/bellui/v2/event.DragEvent] carries an
 // AbsolutePosition of pos, matching the real driver, so widgets that resolve the
 // cursor via AbsolutePosition − driver.AbsolutePositionForObject can be driven
 // headlessly. Drag sends a single Dragged event followed immediately by DragEnd;
 // use [DragSteps] to observe intermediate drag state.
 //
 // Like every helper here that simulates the user's input, it moves
-// [github.com/belluikit/bellui.LastUserActivity] forward, whether or not
+// [github.com/belluikit/bellui/v2.LastUserActivity] forward, whether or not
 // anything is there to receive it, as the real drivers do.
 func Drag(c core.Canvas, pos geo.Position, deltaX, deltaY float32) {
 	activity.Stamp()
@@ -257,6 +258,47 @@ func LongPressAt(obj event.LongPressable, pos geo.Position) {
 	obj.LongPressed(ev)
 }
 
+// PressKey presses a key while mods are held, as the real drivers handle it. Tab
+// moves the focus, unless the focused object keeps the key for itself. Escape
+// closes the innermost pop-up or dialog, unless the focused object uses it. Any
+// other press goes to the focused object, or to the canvas when there is none.
+//
+// It runs no shortcut, and calls no KeyDown or KeyUp.
+//
+// Since: 2.0
+func PressKey(c core.Canvas, key event.KeyName, mods event.KeyModifier) {
+	activity.Stamp()
+	tc, ok := c.(*memcanvas.Canvas)
+	if !ok {
+		bellui.LogError("PressKey can only be called with a test canvas", nil)
+		return
+	}
+	if tc.TabEscape().MoveTabFocus(tc, key, mods) {
+		return
+	}
+	if key == event.KeyEscape {
+		if intdriver.HandleEscape(c) {
+			return
+		}
+		tc.TabEscape().EscapeNotConsumed(c.Focused())
+	}
+
+	ev := &event.KeyEvent{Name: key, Modifier: mods}
+	focused := c.Focused()
+	if focused == nil {
+		if typed := c.OnTypedKey(); typed != nil {
+			typed(ev)
+		}
+		return
+	}
+	if act, ok := focused.(event.Activatable); ok && act.ActivatedByKey(ev) {
+		if obj, ok := focused.(core.CanvasObject); ok {
+			core.NotifyActivation(obj, true)
+		}
+	}
+	focused.TypedKey(ev)
+}
+
 // Type performs a series of key events to simulate typing of a value into the specified object.
 // The focusable object will be focused before typing begins.
 // The chars parameter will be input one rune at a time to the focused object.
@@ -312,6 +354,8 @@ func ComposeCancel(c core.Canvas) {
 
 // WidgetRenderer allows test scripts to gain access to the current renderer for a widget.
 // This can be used for verifying correctness of rendered components for a widget in unit tests.
+// A widget in no window loses its renderer with the next frame, or the next content, of any window.
+// [TempWidgetRenderer] keeps it.
 func WidgetRenderer(wid core.Widget) core.WidgetRenderer {
 	return cache.Renderer(wid)
 }
@@ -376,4 +420,20 @@ func writeMarkup(path string, markup string) error {
 		return err
 	}
 	return os.WriteFile(path, []byte(markup), 0o644)
+}
+
+// Frame does what a window does before it paints a frame: it brings every
+// widget and container that changed up to date. The helpers of this package do
+// it where they need to. Call it before looking inside a renderer that a test
+// already holds, as a change shows there from the next frame on.
+//
+// Since: 2.0
+func Frame(c core.Canvas) {
+	syncPoint()
+	defer published()
+	if m, ok := c.(interface{ EnsureMinSize() bool }); ok {
+		m.EnsureMinSize()
+		return
+	}
+	tree.Settle()
 }

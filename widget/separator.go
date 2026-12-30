@@ -3,11 +3,11 @@ package widget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var _ core.Widget = (*Separator)(nil)
@@ -56,6 +56,14 @@ func (s *Separator) MinSize() geo.Size {
 	return s.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (s *Separator) HeightForWidth(width float32) float32 {
+	s.ExtendBaseWidget(s)
+	return s.BaseWidget.HeightForWidth(width)
+}
+
 var _ core.WidgetRenderer = (*separatorRenderer)(nil)
 
 type separatorRenderer struct {
@@ -73,9 +81,9 @@ func (r *separatorRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	if r.d.invert {
-		r.bar.FillColor = th.Color(theme.ColorNameOnSurface, v)
+		r.bar.SetFillColor(th.Color(theme.ColorNameOnSurface, v))
 	} else {
-		r.bar.FillColor = th.Color(theme.ColorNameOutlineVariant, v)
+		r.bar.SetFillColor(th.Color(theme.ColorNameOutlineVariant, v))
 	}
 	canvas.Refresh(r.d)
 }

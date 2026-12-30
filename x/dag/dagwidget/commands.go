@@ -3,7 +3,7 @@ package dagwidget
 import (
 	"encoding/json"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // Command represents an undoable graph mutation.
@@ -30,11 +30,8 @@ type CommandStack struct {
 	undoStack []Command
 	redoStack []Command
 
-	// OnChange fires after every stack operation that mutated the graph: a
-	// recorded Do, PushDone, and each successful Undo/Redo. DAGCanvas wires
-	// it to OnGraphChanged, making the stack the single notification source
-	// for command-driven mutations.
-	OnChange func()
+	canvases callback[func()] // the canvases that use the stack
+	change   callback[func()]
 }
 
 // NewCommandStack creates an empty command stack.
@@ -42,10 +39,22 @@ func NewCommandStack() *CommandStack {
 	return &CommandStack{}
 }
 
+// OnChange returns the handler of SetOnChange.
+func (s *CommandStack) OnChange() func() { return s.change.handler }
+
+// SetOnChange sets the handler that is called after every operation that changed the
+// graph: a Do that was recorded, PushDone, Undo and Redo. A canvas that uses the stack
+// reports its OnGraphChanged before that.
+func (s *CommandStack) SetOnChange(f func()) { s.change.set(f, f != nil) }
+
+// AddChangeListener adds a function that is called after the handler of SetOnChange,
+// and returns what removes it.
+func (s *CommandStack) AddChangeListener(f func()) (remove func()) { return s.change.add(f) }
+
 func (s *CommandStack) notify() {
-	if s.OnChange != nil {
-		s.OnChange()
-	}
+	call := func(f func()) { f() }
+	s.canvases.fire(call)
+	s.change.fire(call)
 }
 
 // Do executes a command and pushes it onto the undo stack. A command that
@@ -163,7 +172,7 @@ type RemoveNodeCommand struct {
 }
 
 func (c *RemoveNodeCommand) Execute() {
-	g := c.Canvas.Graph
+	g := c.Canvas.graph
 	c.RemovedEdges = nil
 	c.removedAnnotations = g.AnnotationsFor(dag.AnchorNode, c.Node.ID)
 	for _, e := range g.EdgesForNode(c.Node.ID) {
@@ -186,10 +195,10 @@ func (c *RemoveNodeCommand) Undo() {
 	}
 	c.Canvas.addNode(c.Node)
 	if c.oldGroupID != "" {
-		c.Canvas.Graph.AssignNodeToGroup(c.Node.ID, c.oldGroupID)
+		c.Canvas.graph.AssignNodeToGroup(c.Node.ID, c.oldGroupID)
 	}
 	for _, e := range c.RemovedEdges {
-		c.Canvas.Graph.AddEdge(e)
+		c.Canvas.graph.AddEdge(e)
 		ew := NewEdgeWidget(e.ID, e.Source, e.Target, c.Canvas)
 		c.Canvas.edges[e.ID] = ew
 	}
@@ -213,7 +222,7 @@ type AddEdgeCommand struct {
 }
 
 func (c *AddEdgeCommand) Execute() {
-	if err := c.Canvas.Graph.AddEdge(c.Edge); err != nil {
+	if err := c.Canvas.graph.AddEdge(c.Edge); err != nil {
 		c.rejected = true
 		return
 	}
@@ -230,7 +239,7 @@ func (c *AddEdgeCommand) Undo() {
 	if c.rejected {
 		return
 	}
-	c.Canvas.Graph.RemoveEdge(c.Edge.ID)
+	c.Canvas.graph.RemoveEdge(c.Edge.ID)
 	delete(c.Canvas.edges, c.Edge.ID)
 	c.Canvas.reconcileWidgets()
 	c.Canvas.syncPortConnections()
@@ -248,8 +257,8 @@ type RemoveEdgeCommand struct {
 }
 
 func (c *RemoveEdgeCommand) Execute() {
-	c.removedAnnotations = c.Canvas.Graph.AnnotationsFor(dag.AnchorEdge, c.Edge.ID)
-	if err := c.Canvas.Graph.RemoveEdge(c.Edge.ID); err != nil {
+	c.removedAnnotations = c.Canvas.graph.AnnotationsFor(dag.AnchorEdge, c.Edge.ID)
+	if err := c.Canvas.graph.RemoveEdge(c.Edge.ID); err != nil {
 		c.rejected = true
 		return
 	}
@@ -266,7 +275,7 @@ func (c *RemoveEdgeCommand) Undo() {
 	if c.rejected {
 		return
 	}
-	c.Canvas.Graph.AddEdge(c.Edge)
+	c.Canvas.graph.AddEdge(c.Edge)
 	ew := NewEdgeWidget(c.Edge.ID, c.Edge.Source, c.Edge.Target, c.Canvas)
 	c.Canvas.edges[c.Edge.ID] = ew
 	for _, a := range c.removedAnnotations {
@@ -285,14 +294,14 @@ type MoveNodeCommand struct {
 }
 
 func (c *MoveNodeCommand) Execute() {
-	if n := c.Canvas.Graph.Nodes[c.NodeID]; n != nil {
+	if n := c.Canvas.graph.Nodes[c.NodeID]; n != nil {
 		n.Position = c.NewPos
 	}
 	c.Canvas.Refresh()
 }
 
 func (c *MoveNodeCommand) Undo() {
-	if n := c.Canvas.Graph.Nodes[c.NodeID]; n != nil {
+	if n := c.Canvas.graph.Nodes[c.NodeID]; n != nil {
 		n.Position = c.OldPos
 	}
 	c.Canvas.Refresh()
@@ -311,7 +320,7 @@ type ResizeNodeCommand struct {
 }
 
 func (c *ResizeNodeCommand) Execute() {
-	if n := c.Canvas.Graph.Nodes[c.NodeID]; n != nil {
+	if n := c.Canvas.graph.Nodes[c.NodeID]; n != nil {
 		n.Position = c.NewPos
 		n.Size = c.NewSize
 	}
@@ -319,7 +328,7 @@ func (c *ResizeNodeCommand) Execute() {
 }
 
 func (c *ResizeNodeCommand) Undo() {
-	if n := c.Canvas.Graph.Nodes[c.NodeID]; n != nil {
+	if n := c.Canvas.graph.Nodes[c.NodeID]; n != nil {
 		n.Position = c.OldPos
 		n.Size = c.OldSize
 	}
@@ -357,7 +366,7 @@ type RemoveGroupCommand struct {
 }
 
 func (c *RemoveGroupCommand) Execute() {
-	edges, anns, err := c.Canvas.Graph.RemoveGroup(c.Group.ID)
+	edges, anns, err := c.Canvas.graph.RemoveGroup(c.Group.ID)
 	if err != nil {
 		c.rejected = true
 		return
@@ -398,11 +407,11 @@ type MoveGroupCommand struct {
 }
 
 func (c *MoveGroupCommand) Execute() {
-	if g := c.Canvas.Graph.Groups[c.GroupID]; g != nil {
+	if g := c.Canvas.graph.Groups[c.GroupID]; g != nil {
 		g.Position = c.NewPos
 	}
 	for id, pos := range c.MemberNew {
-		if n := c.Canvas.Graph.Nodes[id]; n != nil {
+		if n := c.Canvas.graph.Nodes[id]; n != nil {
 			n.Position = pos
 		}
 	}
@@ -410,11 +419,11 @@ func (c *MoveGroupCommand) Execute() {
 }
 
 func (c *MoveGroupCommand) Undo() {
-	if g := c.Canvas.Graph.Groups[c.GroupID]; g != nil {
+	if g := c.Canvas.graph.Groups[c.GroupID]; g != nil {
 		g.Position = c.OldPos
 	}
 	for id, pos := range c.MemberOld {
-		if n := c.Canvas.Graph.Nodes[id]; n != nil {
+		if n := c.Canvas.graph.Nodes[id]; n != nil {
 			n.Position = pos
 		}
 	}
@@ -432,7 +441,7 @@ type ResizeGroupCommand struct {
 }
 
 func (c *ResizeGroupCommand) Execute() {
-	if g := c.Canvas.Graph.Groups[c.GroupID]; g != nil {
+	if g := c.Canvas.graph.Groups[c.GroupID]; g != nil {
 		g.Position = c.NewPos
 		g.Size = c.NewSize
 	}
@@ -440,7 +449,7 @@ func (c *ResizeGroupCommand) Execute() {
 }
 
 func (c *ResizeGroupCommand) Undo() {
-	if g := c.Canvas.Graph.Groups[c.GroupID]; g != nil {
+	if g := c.Canvas.graph.Groups[c.GroupID]; g != nil {
 		g.Position = c.OldPos
 		g.Size = c.OldSize
 	}
@@ -458,7 +467,7 @@ func (c *ToggleGroupCollapseCommand) Execute() { c.setCollapsed(c.Collapsed) }
 func (c *ToggleGroupCollapseCommand) Undo()    { c.setCollapsed(!c.Collapsed) }
 
 func (c *ToggleGroupCollapseCommand) setCollapsed(collapsed bool) {
-	if g := c.Canvas.Graph.Groups[c.GroupID]; g != nil {
+	if g := c.Canvas.graph.Groups[c.GroupID]; g != nil {
 		g.Collapsed = collapsed
 	}
 	c.Canvas.Refresh()
@@ -476,7 +485,7 @@ type AssignNodeToGroupCommand struct {
 }
 
 func (c *AssignNodeToGroupCommand) Execute() {
-	c.rejected = c.Canvas.Graph.AssignNodeToGroup(c.NodeID, c.NewGroupID) != nil
+	c.rejected = c.Canvas.graph.AssignNodeToGroup(c.NodeID, c.NewGroupID) != nil
 	c.Canvas.Refresh()
 }
 
@@ -486,7 +495,7 @@ func (c *AssignNodeToGroupCommand) Undo() {
 	if c.rejected {
 		return
 	}
-	c.Canvas.Graph.AssignNodeToGroup(c.NodeID, c.OldGroupID)
+	c.Canvas.graph.AssignNodeToGroup(c.NodeID, c.OldGroupID)
 	c.Canvas.Refresh()
 }
 
@@ -555,7 +564,7 @@ type RemoveLinkEdgeCommand struct {
 }
 
 func (c *RemoveLinkEdgeCommand) Execute() {
-	c.removedAnnotations = c.Canvas.Graph.AnnotationsFor(dag.AnchorLinkEdge, c.Edge.ID)
+	c.removedAnnotations = c.Canvas.graph.AnnotationsFor(dag.AnchorLinkEdge, c.Edge.ID)
 	c.rejected = c.Canvas.removeLinkEdge(c.Edge.ID) != nil
 }
 
@@ -584,7 +593,7 @@ func (c *SetLinkEdgeLabelCommand) Execute() { c.setLabel(c.New) }
 func (c *SetLinkEdgeLabelCommand) Undo()    { c.setLabel(c.Old) }
 
 func (c *SetLinkEdgeLabelCommand) setLabel(label string) {
-	if le := c.Canvas.Graph.LinkEdges[c.EdgeID]; le != nil {
+	if le := c.Canvas.graph.LinkEdges[c.EdgeID]; le != nil {
 		le.Label = label
 	}
 	c.Canvas.Refresh()
@@ -639,14 +648,14 @@ type MoveAnnotationCommand struct {
 }
 
 func (c *MoveAnnotationCommand) Execute() {
-	if a := c.Canvas.Graph.Annotations[c.AnnotationID]; a != nil {
+	if a := c.Canvas.graph.Annotations[c.AnnotationID]; a != nil {
 		a.Position = c.NewPos
 	}
 	c.Canvas.Refresh()
 }
 
 func (c *MoveAnnotationCommand) Undo() {
-	if a := c.Canvas.Graph.Annotations[c.AnnotationID]; a != nil {
+	if a := c.Canvas.graph.Annotations[c.AnnotationID]; a != nil {
 		a.Position = c.OldPos
 	}
 	c.Canvas.Refresh()
@@ -663,7 +672,7 @@ type ResizeAnnotationCommand struct {
 }
 
 func (c *ResizeAnnotationCommand) Execute() {
-	if a := c.Canvas.Graph.Annotations[c.AnnotationID]; a != nil {
+	if a := c.Canvas.graph.Annotations[c.AnnotationID]; a != nil {
 		a.Position = c.NewPos
 		a.Size = c.NewSize
 	}
@@ -671,7 +680,7 @@ func (c *ResizeAnnotationCommand) Execute() {
 }
 
 func (c *ResizeAnnotationCommand) Undo() {
-	if a := c.Canvas.Graph.Annotations[c.AnnotationID]; a != nil {
+	if a := c.Canvas.graph.Annotations[c.AnnotationID]; a != nil {
 		a.Position = c.OldPos
 		a.Size = c.OldSize
 	}
@@ -692,7 +701,7 @@ func (c *SetAnnotationTextCommand) Execute() { c.setText(c.NewText) }
 func (c *SetAnnotationTextCommand) Undo()    { c.setText(c.OldText) }
 
 func (c *SetAnnotationTextCommand) setText(text string) {
-	if a := c.Canvas.Graph.Annotations[c.AnnotationID]; a != nil {
+	if a := c.Canvas.graph.Annotations[c.AnnotationID]; a != nil {
 		a.Text = text
 	}
 	c.Canvas.Refresh()
@@ -733,20 +742,20 @@ func (c *SetAnnotationAnchorCommand) setAnchor(kind dag.AnchorKind, anchorID str
 			c.OnDone()
 		}
 	}()
-	a := c.Canvas.Graph.Annotations[c.AnnotationID]
+	a := c.Canvas.graph.Annotations[c.AnnotationID]
 	if a == nil {
 		return false
 	}
 	updated := *a
 	updated.AnchorKind = kind
 	updated.AnchorID = anchorID
-	if err := c.Canvas.Graph.RemoveAnnotation(a.ID); err != nil {
+	if err := c.Canvas.graph.RemoveAnnotation(a.ID); err != nil {
 		return false
 	}
 	ok = true
-	if err := c.Canvas.Graph.AddAnnotation(&updated); err != nil {
+	if err := c.Canvas.graph.AddAnnotation(&updated); err != nil {
 		// Invalid target — restore the previous annotation unchanged.
-		c.Canvas.Graph.AddAnnotation(a)
+		c.Canvas.graph.AddAnnotation(a)
 		ok = false
 	}
 	c.Canvas.reconcileWidgets()
@@ -768,7 +777,7 @@ func (c *SetGroupLabelCommand) Execute() { c.setLabel(c.New) }
 func (c *SetGroupLabelCommand) Undo()    { c.setLabel(c.Old) }
 
 func (c *SetGroupLabelCommand) setLabel(label string) {
-	if g := c.Canvas.Graph.Groups[c.GroupID]; g != nil {
+	if g := c.Canvas.graph.Groups[c.GroupID]; g != nil {
 		g.Label = label
 	}
 	c.Canvas.Refresh()
@@ -790,11 +799,11 @@ func (c *RenameNodeCommand) Execute() { c.setLabel(c.New) }
 func (c *RenameNodeCommand) Undo()    { c.setLabel(c.Old) }
 
 func (c *RenameNodeCommand) setLabel(label string) {
-	if n := c.Canvas.Graph.Nodes[c.NodeID]; n != nil {
+	if n := c.Canvas.graph.Nodes[c.NodeID]; n != nil {
 		n.Label = label
 	}
 	if nw := c.Canvas.nodes[c.NodeID]; nw != nil {
-		nw.Label = label
+		nw.label = label
 		nw.Refresh()
 	}
 	c.Canvas.Refresh()
@@ -816,7 +825,7 @@ func (c *SetGroupColorCommand) Execute() { c.setColor(c.New) }
 func (c *SetGroupColorCommand) Undo()    { c.setColor(c.Old) }
 
 func (c *SetGroupColorCommand) setColor(col string) {
-	if g := c.Canvas.Graph.Groups[c.GroupID]; g != nil {
+	if g := c.Canvas.graph.Groups[c.GroupID]; g != nil {
 		g.Color = col
 	}
 	c.Canvas.Refresh()

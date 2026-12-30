@@ -3,7 +3,7 @@ package theme
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // MD3Scheme holds all Material Design 3 color roles for a single variant (dark or light).

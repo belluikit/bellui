@@ -2,7 +2,7 @@
 
 package mobile
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 const tapYOffset = -8.0 // to compensate for how we hold our fingers on the device
 

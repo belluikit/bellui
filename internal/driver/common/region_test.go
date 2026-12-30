@@ -11,19 +11,20 @@ import (
 	"math/rand"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // twinSizeable is fakeSizeable for two canvases showing the same content: c,
@@ -40,6 +41,7 @@ func (f *twinSizeable) Size() geo.Size { return f.size }
 func (f *twinSizeable) MarkPlacementDirty(o core.CanvasObject) { f.c.MarkPlacementDirty(o) }
 
 func (f *twinSizeable) MarkMinSizeDirty(o core.CanvasObject) { f.c.MarkMinSizeDirty(o) }
+func (f *twinSizeable) Remeasure(o core.CanvasObject)        { f.c.Remeasure(o) }
 
 func (f *twinSizeable) SetDirty() {}
 
@@ -67,12 +69,6 @@ func newTwinCanvases(content core.CanvasObject, size geo.Size) (c, ref *Canvas) 
 		cv.Initialize(impl, func() {})
 		cv.SetContentTreeAndFocusMgr(content)
 	}
-	// What a min-size pass registers, which a widget's refresh looks up
-	// (BaseWidget.Refresh, #619).
-	driver.WalkCompleteObjectTree(content, func(obj core.CanvasObject, _, _ geo.Position, _ geo.Size) bool {
-		cache.SetCanvasForObject(obj, impl, nil)
-		return false
-	}, nil)
 	a := bellui.CurrentApp()
 	bellui.SetCurrentApp(&regionApp{App: a, d: &regionDriver{Driver: a.Driver(), c: impl}})
 	return c, ref
@@ -84,6 +80,7 @@ func newTwinCanvases(content core.CanvasObject, size geo.Size) (c, ref *Canvas) 
 // reaching outside c's. It reports whether c walked less than ref.
 func frame(t *testing.T, c, ref *Canvas, step string) (fewer bool) {
 	t.Helper()
+	tree.Settle() // as the driver does before it paints
 	ref.placeAll.Store(true)
 	rPos, rSize, rSet := ref.PartialDirtyRegion()
 	cPos, cSize, cSet := c.PartialDirtyRegion()
@@ -137,16 +134,18 @@ type ownObject struct {
 	hidden bool
 }
 
-func (o *ownObject) MinSize() geo.Size      { return geo.NewSize(1, 1) }
-func (o *ownObject) Move(p geo.Position)    { o.pos = p }
-func (o *ownObject) Position() geo.Position { return o.pos }
-func (o *ownObject) Resize(s geo.Size)      { o.size = s }
-func (o *ownObject) Size() geo.Size         { return o.size }
-func (o *ownObject) Hide()                  { o.hidden = true }
-func (o *ownObject) Visible() bool          { return !o.hidden }
-func (o *ownObject) Show()                  { o.hidden = false }
-func (o *ownObject) Refresh()               {}
-func (o *ownObject) String() string         { return fmt.Sprintf("own%p", o) }
+func (o *ownObject) MinSize() geo.Size { return geo.NewSize(1, 1) }
+
+func (o *ownObject) HeightForWidth(float32) float32 { return o.MinSize().Height }
+func (o *ownObject) Move(p geo.Position)            { o.pos = p }
+func (o *ownObject) Position() geo.Position         { return o.pos }
+func (o *ownObject) Resize(s geo.Size)              { o.size = s }
+func (o *ownObject) Size() geo.Size                 { return o.size }
+func (o *ownObject) Hide()                          { o.hidden = true }
+func (o *ownObject) Visible() bool                  { return !o.hidden }
+func (o *ownObject) Show()                          { o.hidden = false }
+func (o *ownObject) Refresh()                       {}
+func (o *ownObject) String() string                 { return fmt.Sprintf("own%p", o) }
 
 // ownWidget is a widget an app implements without BaseWidget: neither it nor
 // its own layout of its children reports anything.
@@ -212,40 +211,41 @@ func TestPartialDirtyRegion_FromReported(t *testing.T) {
 			l.Hide()
 			return container.NewWithoutLayout(l), l.Show
 		}, 2},
-		{"shown by field", func() (core.CanvasObject, func()) {
-			// Not through Show, which counts in paintgen: the field set and
-			// the object refreshed, which reaches a canvas with no node for
-			// it (#619).
-			r := rect(10, 10, 20, 20)
-			return container.NewWithoutLayout(r, rect(100, 100, 5, 5)), func() {
-				r.Hidden = !r.Hidden
-				r.Refresh()
+		{"decides itself that it shows", func() (core.CanvasObject, func()) {
+			// Not through Show, which counts in paintgen: only its refresh
+			// tells, and reaches a canvas with no node for it (#619).
+			l := newOwnVisible()
+			l.away = true
+			return container.NewWithoutLayout(l, rect(100, 100, 5, 5)), func() {
+				l.away = !l.away
+				l.Refresh()
 			}
-		}, 2},
-		{"widget shown by field", func() (core.CanvasObject, func()) {
+		}, 3},
+		{"widget shown", func() (core.CanvasObject, func()) {
 			l := widget.NewLabel("shown")
 			l.Resize(geo.NewSize(80, 30))
 			return container.NewWithoutLayout(l, rect(100, 100, 5, 5)), func() {
-				l.Hidden = !l.Hidden
-				l.Refresh()
+				if l.Visible() {
+					l.Hide()
+				} else {
+					l.Show()
+				}
 			}
 		}, 2},
-		{"shown by field in a hidden container", func() (core.CanvasObject, func()) {
-			// Shown under a container still hidden: nothing to draw, until
-			// the container is shown by its field too.
-			r := rect(10, 10, 20, 20)
-			r.Hidden = true
-			inner := container.NewWithoutLayout(r)
+		{"decides itself, in a hidden container", func() (core.CanvasObject, func()) {
+			// Nothing to draw until the container is shown too.
+			l := newOwnVisible()
+			l.away = true
+			inner := container.NewWithoutLayout(l)
 			inner.Resize(geo.NewSize(50, 50))
-			inner.Hidden = true
+			inner.Hide()
 			step := 0
 			return container.NewWithoutLayout(inner, rect(100, 100, 5, 5)), func() {
 				if step == 0 {
-					r.Hidden = false
-					r.Refresh()
+					l.away = false
+					l.Refresh()
 				} else {
-					inner.Hidden = false
-					inner.Refresh()
+					inner.Show()
 				}
 				step++
 			}
@@ -264,7 +264,7 @@ func TestPartialDirtyRegion_FromReported(t *testing.T) {
 			inner := container.NewWithoutLayout(rect(0, 0, 10, 10))
 			inner.Resize(geo.NewSize(50, 50))
 			return container.NewWithoutLayout(inner), func() {
-				inner.Objects = []core.CanvasObject{rect(70, 0, 10, 10)}
+				kids.Set(inner, []core.CanvasObject{rect(70, 0, 10, 10)})
 				inner.Refresh()
 			}
 		}, 1},
@@ -320,11 +320,11 @@ func TestPartialDirtyRegion_FromReported(t *testing.T) {
 		}, 1},
 		{"clip-owner scrolled off and back", func() (core.CanvasObject, func()) {
 			owner := container.NewWithoutLayout(rect(-10, -10, 50, 50))
-			owner.ClipToBounds = true
+			owner.SetClipToBounds(true)
 			owner.Resize(geo.NewSize(30, 30))
 			owner.Move(geo.NewPos(40, 40))
 			clip := container.NewWithoutLayout(owner)
-			clip.ClipToBounds = true
+			clip.SetClipToBounds(true)
 			clip.Resize(geo.NewSize(200, 200))
 			off := true
 			return container.NewWithoutLayout(clip), func() {
@@ -375,13 +375,15 @@ func TestPartialDirtyRegion_FromReportedRandom(t *testing.T) {
 			parents := map[core.CanvasObject]*bellui.Container{}
 			leaf := func() core.CanvasObject {
 				var o core.CanvasObject
-				switch rnd.Intn(5) {
+				switch rnd.Intn(6) {
 				case 0, 1:
 					o = canvas.NewRectangle(color.White)
 				case 2:
 					o = canvas.NewText(fmt.Sprint("text ", rnd.Intn(1000)), color.White)
 				case 3:
 					o = widget.NewLabel(fmt.Sprint("label ", rnd.Intn(1000)))
+				case 4:
+					o = newOwnVisible()
 				default:
 					o = &ownObject{}
 				}
@@ -397,7 +399,7 @@ func TestPartialDirtyRegion_FromReportedRandom(t *testing.T) {
 			containers = append(containers, root)
 			for range 4 {
 				inner := container.NewWithoutLayout()
-				inner.ClipToBounds = rnd.Intn(2) == 0
+				inner.SetClipToBounds(rnd.Intn(2) == 0)
 				inner.Move(pos())
 				inner.Resize(size().AddWidthHeight(100, 100))
 				root.Add(inner)
@@ -449,28 +451,15 @@ func TestPartialDirtyRegion_FromReportedRandom(t *testing.T) {
 							did = append(did, "transform")
 						}
 					case 8:
-						// Hidden or shown by the field, and refreshed: no
-						// report but the refresh (#619).
-						var flip *bool
-						switch o := o.(type) {
-						case *canvas.Rectangle:
-							flip = &o.Hidden
-						case *canvas.Text:
-							flip = &o.Hidden
-						case *widget.Label:
-							flip = &o.Hidden
-						case *bellui.Container:
-							flip = &o.Hidden
-						}
-						if flip != nil {
-							cache.SetCanvasForObject(o, c.impl, nil) // as a min-size pass would have
-							*flip = !*flip
-							o.Refresh()
-							did = append(did, fmt.Sprintf("hidden field %v %T", *flip, o))
+						// No report but the refresh (#619).
+						if l, ok := o.(*ownVisible); ok {
+							l.away = !l.away
+							l.Refresh()
+							did = append(did, fmt.Sprintf("away %v", l.away))
 						}
 					default:
 						if txt, ok := o.(*canvas.Text); ok {
-							txt.Text = fmt.Sprint("changed ", rnd.Intn(100000))
+							txt.SetText(fmt.Sprint("changed ", rnd.Intn(100000)))
 							txt.Refresh()
 							did = append(did, "text")
 						}
@@ -504,50 +493,63 @@ func TestPartialDirtyRegion_NodeAddedByAnotherWalk(t *testing.T) {
 	added := canvas.NewRectangle(color.White)
 	added.Move(geo.NewPos(120, 120))
 	added.Resize(geo.NewSize(30, 30))
-	inner.Objects = append(inner.Objects, added) // as a renderer's layout might
+	kids.Set(inner, append(inner.Objects(), added)) // as a renderer's layout might
 	for _, cv := range []*Canvas{c, ref} {
 		cv.WalkTrees(nil, nil) // the min-size pass
 	}
 	frame(t, c, ref, "added")
 }
 
-// TestPartialDirtyRegion_ShownByFieldAfterFullWalks pins that the full walk
-// keeps what it records of an object still hidden, so showing it by its field
-// later is still noticed, and drops it once the object left the tree (#619).
-func TestPartialDirtyRegion_ShownByFieldAfterFullWalks(t *testing.T) {
+// TestPartialDirtyRegion_ShownByItselfAfterFullWalks pins that a widget that
+// decides itself when it shows is noticed however many walks passed it hidden (#619).
+func TestPartialDirtyRegion_ShownByItselfAfterFullWalks(t *testing.T) {
 	test.NewTempApp(t)
 
-	r := canvas.NewRectangle(color.White)
+	r := newOwnVisible()
 	r.Move(geo.NewPos(10, 10))
-	r.Resize(geo.NewSize(20, 20))
-	r.Hidden = true
+	r.away = true
 	gone := canvas.NewRectangle(color.White)
-	gone.Hidden = true
+	gone.Hide()
 	inner := container.NewWithoutLayout(r, gone)
 	inner.Resize(geo.NewSize(200, 200))
 	content := container.NewWithoutLayout(inner)
 	content.Resize(geo.NewSize(400, 400))
 	c, ref := newTwinCanvases(content, geo.NewSize(400, 400))
 	frame(t, c, ref, "first frame")
-	_, ok := c.hiddenUnder.Load(gone)
-	require.True(t, ok, "a hidden object is recorded")
 
 	r.Refresh()
 	frame(t, c, ref, "refreshed while hidden")
 	assert.Zero(t, c.RegionVisits(), "a refresh of a hidden object visits nothing")
 
-	inner.Objects = inner.Objects[:1] // gone leaves without a report
+	kids.Set(inner, inner.Objects()[:1]) // gone leaves without a report
 	for range 2 {
 		for _, cv := range []*Canvas{c, ref} {
 			cv.WalkTrees(nil, nil) // the min-size pass
 		}
 	}
-	_, ok = c.hiddenUnder.Load(gone)
-	assert.False(t, ok, "an object that left the tree is dropped")
 
-	r.Hidden = false
+	r.away = false
 	r.Refresh()
-	frame(t, c, ref, "shown by field after full walks")
+	frame(t, c, ref, "shown after full walks")
+}
+
+// TestPartialDirtyRegion_UnderSomethingHidden pins that a refresh of what is in a
+// hidden container, which has no node, walks nothing.
+func TestPartialDirtyRegion_UnderSomethingHidden(t *testing.T) {
+	test.NewTempApp(t)
+
+	r := canvas.NewRectangle(color.White)
+	r.Resize(geo.NewSize(20, 20))
+	inner := container.NewWithoutLayout(r)
+	inner.Hide()
+	content := container.NewWithoutLayout(inner)
+	content.Resize(geo.NewSize(400, 400))
+	c, ref := newTwinCanvases(content, geo.NewSize(400, 400))
+	frame(t, c, ref, "first frame")
+
+	r.Refresh()
+	frame(t, c, ref, "refreshed")
+	assert.Zero(t, c.RegionVisits())
 }
 
 // TestPartialDirtyRegion_WalksOnlyWhatChanged pins the point of #599: a frame
@@ -578,14 +580,14 @@ func TestPartialDirtyRegion_WalksOnlyWhatChanged(t *testing.T) {
 	assert.True(t, set)
 	assert.Equal(t, 1, c.RegionVisits(), "a moved object is visited alone (of %d)", full)
 
-	mark.FillColor = color.Black
+	mark.SetFillColor(color.Black)
 	mark.Refresh()
 	_, _, set = c.PartialDirtyRegion()
 	assert.True(t, set)
 	assert.Equal(t, 1, c.RegionVisits(), "a refreshed object is visited alone (of %d)", full)
 
-	grid := scroll.Content.(*bellui.Container)
-	grid.Layout.Layout(grid.Objects, grid.Size()) // as a relayout does: every card moved to where it is
+	grid := scroll.Content().(*bellui.Container)
+	grid.Layout().Layout(grid.Objects(), grid.Size()) // as a relayout does: every card moved to where it is
 	_, _, set = c.PartialDirtyRegion()
 	assert.False(t, set)
 	assert.Zero(t, c.RegionVisits(), "a relayout that moves nothing visits nothing (of %d)", full)
@@ -681,13 +683,11 @@ func TestReportsPlacement_ListedTypesReport(t *testing.T) {
 	test.NewTempApp(t)
 
 	examples := map[string]core.CanvasObject{
-		"bellui.Container":    container.NewWithoutLayout(),
-		"canvas.Arc":          &canvas.Arc{},
-		"canvas.BackdropBlur": &canvas.BackdropBlur{},
-		"canvas.BoxShadow":    &canvas.BoxShadow{},
-		"canvas.Circle":       &canvas.Circle{},
-		//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
-		"canvas.GLView":         &canvas.GLView{},
+		"bellui.Container":      container.NewWithoutLayout(),
+		"canvas.Arc":            &canvas.Arc{},
+		"canvas.BackdropBlur":   &canvas.BackdropBlur{},
+		"canvas.BoxShadow":      &canvas.BoxShadow{},
+		"canvas.Circle":         &canvas.Circle{},
 		"canvas.Image":          &canvas.Image{},
 		"canvas.Line":           &canvas.Line{},
 		"canvas.LinearGradient": &canvas.LinearGradient{},

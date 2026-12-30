@@ -12,14 +12,14 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/gpu"
-	paint "github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Verify painter implements the backend-neutral painter interface.
@@ -95,6 +95,8 @@ type painter struct {
 	lineBuf, rectBuf, vecBuf, aabbBuf []float32
 	// stencilRect is the rectangle drawStencilRect draws a clip with.
 	stencilRect *canvas.Rectangle
+
+	seeThrough bool // see SeeThrough
 }
 
 // renderTarget is one entry of the painter's render-target stack.
@@ -222,11 +224,19 @@ func (p *painter) Clear() {
 		p.drawInitFailure()
 		return
 	}
-	r, g, b, a := theme.Color(theme.ColorNameBackground).RGBA()
-	p.ctx.ClearColor(float32(r)/max16bit, float32(g)/max16bit, float32(b)/max16bit, float32(a)/max16bit)
+	if p.seeThrough {
+		p.ctx.ClearColor(0, 0, 0, 0)
+	} else {
+		r, g, b, a := theme.Color(theme.ColorNameBackground).RGBA()
+		p.ctx.ClearColor(float32(r)/max16bit, float32(g)/max16bit, float32(b)/max16bit, float32(a)/max16bit)
+	}
 	p.ctx.Clear(bitColorBuffer | bitDepthBuffer)
 	p.logError()
 }
+
+// SeeThrough makes the painter draw on nothing instead of the theme's
+// background, so that what is behind the window shows.
+func (p *painter) SeeThrough() { p.seeThrough = true }
 
 // drawInitFailure renders a clear, intentional diagnostic instead of the blank
 // or garbled output that program-0 draws produce when shader programs fail to
@@ -251,8 +261,8 @@ func (p *painter) drawInitFailure() {
 
 	if p.initFailureText == nil {
 		t := canvas.NewText("Graphics unavailable — try updating your graphics drivers", theme.Color(theme.ColorNameError))
-		t.Alignment = bellui.TextAlignCenter
-		t.TextSize = theme.Size(theme.SizeNameText)
+		t.SetAlignment(bellui.TextAlignCenter)
+		t.SetTextSize(theme.Size(theme.SizeNameText))
 		p.initFailureText = t
 	}
 	p.initFailureText.Resize(size)
@@ -523,7 +533,7 @@ func (p *painter) drawStencilRect(pos geo.Position, size geo.Size, radius float3
 	r := p.stencilRect // reused: drawRectangle reads only its geometry (#1831)
 	r.Resize(size)
 	r.Move(pos)
-	r.CornerRadius = radius
+	r.SetCornerRadius(radius)
 	p.drawRectangle(r, pos, p.targetFrame())
 	p.currentTransform = prev
 	p.ctx.ColorMask(true, true, true, true)

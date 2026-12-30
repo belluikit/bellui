@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2/internal/async"
 )
 
 // TestCloseQueue_WhilePosting pins #1814, the mobile half of glfw's #1021:

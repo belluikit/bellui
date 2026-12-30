@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package bellui.metadata.v1;
 
-option go_package = "github.com/belluikit/bellui/internal/metadata/belluiapppb;belluiapppb";
+option go_package = "github.com/belluikit/bellui/v2/internal/metadata/belluiapppb;belluiapppb";
 
 // BelluiApp is the wire schema for the manifest.pxf application metadata file.
 // It mirrors the metadata.BelluiApp Go struct field-for-field so the two can be

@@ -3,10 +3,10 @@
 package mobile
 
 import (
-	"github.com/belluikit/bellui/core"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/gpu"
-	pgl "github.com/belluikit/bellui/internal/painter/gl"
+	"github.com/belluikit/bellui/v2/core"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	pgl "github.com/belluikit/bellui/v2/internal/painter/gl"
 )
 
 // Legacy GL fallback mobile backend: OpenGL ES via gomobile's EGL context,

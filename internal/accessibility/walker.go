@@ -5,11 +5,12 @@ package accessibility
 import (
 	"sort"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 )
 
 // Node is one element of the semantic tree: the accessibility properties of
@@ -348,7 +349,7 @@ func (s *orderStack) enter(obj core.CanvasObject, stack []*Node, forest *[]*Node
 	if !ok {
 		return
 	}
-	if _, ok := c.Layout.(ReadingOrderLayout); !ok {
+	if _, ok := c.Layout().(ReadingOrderLayout); !ok {
 		return
 	}
 	f := &orderFrame{container: c, forest: forest, runs: map[core.CanvasObject][2]int{}}
@@ -397,10 +398,10 @@ func (f *orderFrame) reorder() {
 			ordered = append(ordered, list[r[0]:r[1]]...)
 		}
 	}
-	for _, o := range f.container.Layout.(ReadingOrderLayout).ReadingOrder(f.container.Objects) {
+	for _, o := range f.container.Layout().(ReadingOrderLayout).ReadingOrder(kids.Of(f.container)) {
 		take(o)
 	}
-	for _, o := range f.container.Objects {
+	for _, o := range kids.Of(f.container) {
 		take(o)
 	}
 	copy(nodes, ordered)

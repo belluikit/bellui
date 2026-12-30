@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # api-compat [MODULE_DIR...]
 #
-# Compares each module's exported API with its latest stable tag and fails on
-# an incompatible change (#1602). With no arguments it checks every published
+# Compares each module's exported API with its latest stable tag of the same
+# major version and fails on an incompatible change (#1602). The major version
+# is the one in the module's path, and v2 or later has nothing to compare with
+# until its first stable tag. With no arguments it checks every published
 # library module. cmd/bellui is not one: it is a program, and everything else
 # in it is internal, which is asserted below.
 #
 # apidiff rather than gorelease, which is built on it: gorelease builds each x/
 # module against the toolkit release it pins, so it would fail on a module that
 # uses toolkit API not released yet. Here the x/ modules get this checkout, as
-# x_tests.yml gives them. The tagged side is built as it was released.
+# x_tests.yml gives them; one still on another major version keeps its pin. The tagged side is built as it was released.
 #
 # An intended change is listed in .github/api-compat-allow.txt. It checks the
 # host platform's build only.
@@ -19,7 +21,7 @@
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
-root=github.com/belluikit/bellui
+module_path() { awk '$1 == "module" {print $2; exit}' "$1/go.mod"; }
 allow=.github/api-compat-allow.txt
 mods=("$@")
 [ ${#mods[@]} -gt 0 ] || mods=(. x/charts x/dag x/editor x/mmedia x/tables)
@@ -57,15 +59,25 @@ done | tar --null -T - -cf - | tar -xf - -C "$tmp/new"
 
 bad=0
 for m in "${mods[@]}"; do
-	path=$root/$m prefix=$m/
-	[ "$m" != . ] || { path=$root prefix=; }
-	tag=$(git tag --list "${prefix}v1.*" --sort=-v:refname | grep -v -- - | head -1 || true)
-	[ -n "$tag" ] || { echo "::error::$path has no stable v1 tag here: fetch the tags"; exit 1; }
+	path=$(module_path "$m") prefix=$m/ major=v1
+	[ "$m" != . ] || prefix=
+	[[ ! $path =~ /(v[0-9]+)$ ]] || major=${BASH_REMATCH[1]}
+	stable() { git tag --list "$prefix$1.*" --sort=-v:refname | grep -v -- - | head -1 || true; }
+	tag=$(stable "$major")
+	if [ -z "$tag" ]; then
+		# Every module has v1 tags, so a checkout without them has no tags.
+		[ "$major" != v1 ] && [ -n "$(stable v1)" ] ||
+			{ echo "::error::$path has no stable $major tag here: fetch the tags"; exit 1; }
+		echo "$path: no stable $major release yet, nothing to compare with"
+		continue
+	fi
 	id=$(tr '/.' '__' <<<"$m")
 
 	git worktree add -q --detach "$tmp/old$id" "$tag"
 	export_api "$tmp/old$id/$m" "$path" "$tmp/$id.old"
-	[ "$m" = . ] || (cd "$tmp/new/$m" && go mod edit -replace "$root=$tmp/new" && go mod tidy >/dev/null 2>&1)
+	if [ "$m" != . ] && [ -n "$(.github/scripts/on-toolkit "$m" 2>/dev/null)" ]; then
+		(cd "$tmp/new/$m" && go mod edit -replace "$(module_path "$tmp/new")=$tmp/new" && go mod tidy >/dev/null 2>&1)
+	fi
 	export_api "$tmp/new/$m" "$path" "$tmp/$id.new"
 
 	apidiff -m -incompatible "$tmp/$id.old" "$tmp/$id.new" 2>/dev/null >"$tmp/$id.diff"
@@ -88,7 +100,7 @@ for m in "${mods[@]}"; do
 done
 
 if [ "$bad" -ne 0 ]; then
-	echo "A v1 module keeps its exported API. Keep the old form, or, if the change is"
+	echo "A released major version keeps its exported API. Keep the old form, or, if the change is"
 	echo "meant (API marked Experimental:, say), add the line to $allow."
 fi
 exit "$bad"

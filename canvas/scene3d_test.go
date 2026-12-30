@@ -6,7 +6,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -275,16 +275,16 @@ func TestNewScene3D(t *testing.T) {
 	assert.NotNil(t, s)
 
 	// Default camera
-	assert.Equal(t, float32(45), s.Camera.FOV)
-	assert.InDelta(t, 0.1, s.Camera.Near, 1e-5)
-	assert.Equal(t, float32(1000), s.Camera.Far)
+	assert.Equal(t, float32(45), s.camera.FOV)
+	assert.InDelta(t, 0.1, s.camera.Near, 1e-5)
+	assert.Equal(t, float32(1000), s.camera.Far)
 
 	// Default light
-	assert.Len(t, s.Lights, 1)
-	assert.InDelta(t, 0.3, s.Lights[0].Ambient, 1e-5)
+	assert.Len(t, s.lights, 1)
+	assert.InDelta(t, 0.3, s.lights[0].Ambient, 1e-5)
 
 	// No meshes
-	assert.Empty(t, s.Meshes)
+	assert.Empty(t, s.meshes)
 }
 
 func TestDefaultCamera(t *testing.T) {
@@ -303,17 +303,17 @@ func TestDefaultLight(t *testing.T) {
 
 func TestScene3D_AddMesh(t *testing.T) {
 	s := NewScene3D()
-	assert.Empty(t, s.Meshes)
+	assert.Empty(t, s.meshes)
 
 	s.AddMesh(Mesh3D{
 		Vertices:  []Vec3{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}},
 		Faces:     []Face{{0, 1, 2}},
 		FillColor: color.White,
 	})
-	assert.Len(t, s.Meshes, 1)
+	assert.Len(t, s.meshes, 1)
 
 	s.AddMesh(Mesh3D{})
-	assert.Len(t, s.Meshes, 2)
+	assert.Len(t, s.meshes, 2)
 }
 
 func TestScene3D_MoveResize(t *testing.T) {
@@ -363,7 +363,7 @@ func TestScene3D_Render_InvalidDimensions(t *testing.T) {
 func TestScene3D_Render_Background(t *testing.T) {
 	s := NewScene3D()
 	bg := color.NRGBA{R: 0, G: 0, B: 255, A: 255}
-	s.Background = bg
+	s.background = bg
 
 	img := s.Render(50, 50)
 
@@ -381,7 +381,7 @@ func TestScene3D_Render_Background(t *testing.T) {
 
 func TestScene3D_Render_SingleTriangle(t *testing.T) {
 	s := NewScene3D()
-	s.Camera = Camera3D{
+	s.camera = Camera3D{
 		Position: Vec3{0, 0, 3},
 		Target:   Vec3{0, 0, 0},
 		Up:       Vec3{0, 1, 0},
@@ -413,7 +413,7 @@ func TestScene3D_Render_SingleTriangle(t *testing.T) {
 
 func TestScene3D_Render_PerFaceColor(t *testing.T) {
 	s := NewScene3D()
-	s.Camera = Camera3D{
+	s.camera = Camera3D{
 		Position: Vec3{0, 0, 5},
 		Target:   Vec3{0, 0, 0},
 		Up:       Vec3{0, 1, 0},
@@ -444,7 +444,7 @@ func TestScene3D_Render_PerFaceColor(t *testing.T) {
 
 func TestScene3D_Render_ZBuffer(t *testing.T) {
 	s := NewScene3D()
-	s.Camera = Camera3D{
+	s.camera = Camera3D{
 		Position: Vec3{0, 0, 5},
 		Target:   Vec3{0, 0, 0},
 		Up:       Vec3{0, 1, 0},
@@ -484,7 +484,7 @@ func TestScene3D_Render_ZBuffer(t *testing.T) {
 
 func TestScene3D_Render_InvalidFaceIndices(t *testing.T) {
 	s := NewScene3D()
-	s.Camera = DefaultCamera()
+	s.camera = DefaultCamera()
 
 	// Face references out-of-bounds vertex indices — should be skipped, not panic
 	s.AddMesh(Mesh3D{
@@ -502,9 +502,9 @@ func TestScene3D_Render_InvalidFaceIndices(t *testing.T) {
 func TestScene3D_Render_CameraDefaults(t *testing.T) {
 	s := NewScene3D()
 	// Set FOV/Near/Far to zero — Render should use sensible defaults
-	s.Camera.FOV = 0
-	s.Camera.Near = 0
-	s.Camera.Far = 0
+	cam := s.camera
+	cam.FOV, cam.Near, cam.Far = 0, 0, 0
+	s.camera = cam
 
 	assert.NotPanics(t, func() {
 		img := s.Render(50, 50)
@@ -516,8 +516,8 @@ func TestScene3D_Render_CameraDefaults(t *testing.T) {
 
 func TestScene3D_BackfaceCulling_SkipsBackFaces(t *testing.T) {
 	s := NewScene3D()
-	s.BackfaceCulling = true
-	s.Camera = Camera3D{
+	s.backfaceCulling = true
+	s.camera = Camera3D{
 		Position: Vec3{0, 0, 3},
 		Target:   Vec3{0, 0, 0},
 		Up:       Vec3{0, 1, 0},
@@ -548,7 +548,7 @@ func TestScene3D_BackfaceCulling_SkipsBackFaces(t *testing.T) {
 func TestScene3D_DoubleSided_RendersBackFaces(t *testing.T) {
 	s := NewScene3D()
 	// BackfaceCulling defaults to false — both sides should render.
-	s.Camera = Camera3D{
+	s.camera = Camera3D{
 		Position: Vec3{0, 0, 3},
 		Target:   Vec3{0, 0, 0},
 		Up:       Vec3{0, 1, 0},
@@ -579,8 +579,8 @@ func TestScene3D_DoubleSided_RendersBackFaces(t *testing.T) {
 
 func TestScene3D_BackfaceCulling_KeepsFrontFaces(t *testing.T) {
 	s := NewScene3D()
-	s.BackfaceCulling = true
-	s.Camera = Camera3D{
+	s.backfaceCulling = true
+	s.camera = Camera3D{
 		Position: Vec3{0, 0, 3},
 		Target:   Vec3{0, 0, 0},
 		Up:       Vec3{0, 1, 0},
@@ -629,7 +629,7 @@ func countOpaque(img *image.NRGBA) int {
 func TestScene3D_Render_NearPlaneClip_StraddlingTriangleVisible(t *testing.T) {
 	s := NewScene3D()
 	// Camera at z=2 looking toward -z; near plane sits at world z = 1.9.
-	s.Camera = Camera3D{
+	s.camera = Camera3D{
 		Position: Vec3{0, 0, 2},
 		Target:   Vec3{0, 0, 0},
 		Up:       Vec3{0, 1, 0},
@@ -658,7 +658,7 @@ func TestScene3D_Render_NearPlaneClip_StraddlingTriangleVisible(t *testing.T) {
 // A triangle entirely behind the near plane must render nothing.
 func TestScene3D_Render_NearPlaneClip_FullyBehindSkipped(t *testing.T) {
 	s := NewScene3D()
-	s.Camera = Camera3D{
+	s.camera = Camera3D{
 		Position: Vec3{0, 0, 2},
 		Target:   Vec3{0, 0, 0},
 		Up:       Vec3{0, 1, 0},
@@ -689,7 +689,7 @@ func TestScene3D_Render_NearPlaneClip_FullyBehindSkipped(t *testing.T) {
 func TestScene3D_Render_FarPlaneClip_StraddlingTriangleVisible(t *testing.T) {
 	s := NewScene3D()
 	// Camera at z=10 looking toward -z; far plane sits at world z = 10-far.
-	s.Camera = Camera3D{
+	s.camera = Camera3D{
 		Position: Vec3{0, 0, 10},
 		Target:   Vec3{0, 0, 0},
 		Up:       Vec3{0, 1, 0},
@@ -718,7 +718,7 @@ func TestScene3D_Render_FarPlaneClip_StraddlingTriangleVisible(t *testing.T) {
 // A triangle entirely beyond the far plane must render nothing.
 func TestScene3D_Render_FarPlaneClip_FullyBeyondSkipped(t *testing.T) {
 	s := NewScene3D()
-	s.Camera = Camera3D{
+	s.camera = Camera3D{
 		Position: Vec3{0, 0, 10},
 		Target:   Vec3{0, 0, 0},
 		Up:       Vec3{0, 1, 0},

@@ -5,7 +5,7 @@ package glfw
 import (
 	"image"
 
-	"github.com/belluikit/bellui/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/desktop"
 )
 
 // startNativeDrag has no backend on this platform (macOS is in

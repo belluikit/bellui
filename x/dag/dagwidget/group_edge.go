@@ -3,12 +3,12 @@ package dagwidget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // GroupEdgeWidget renders a group dependency as a straight dashed arrow
@@ -19,10 +19,11 @@ import (
 type GroupEdgeWidget struct {
 	widget.BaseWidget
 
-	EdgeID   string
-	Source   string // group ID
-	Target   string // group ID
-	Selected bool
+	edgeID   string
+	source   string // group ID
+	target   string // group ID
+	selected bool
+	rendered bool // CreateRenderer has run
 
 	// Computed screen endpoints (border points of the two group rects).
 	p0, p1 geo.Position
@@ -35,9 +36,9 @@ var _ core.Widget = (*GroupEdgeWidget)(nil)
 // NewGroupEdgeWidget creates a widget for a dag.GroupEdge.
 func NewGroupEdgeWidget(id, src, tgt string, dc *DAGCanvas) *GroupEdgeWidget {
 	e := &GroupEdgeWidget{
-		EdgeID:    id,
-		Source:    src,
-		Target:    tgt,
+		edgeID:    id,
+		source:    src,
+		target:    tgt,
 		dagCanvas: dc,
 	}
 	e.ExtendBaseWidget(e)
@@ -48,8 +49,8 @@ func NewGroupEdgeWidget(id, src, tgt string, dc *DAGCanvas) *GroupEdgeWidget {
 // groups' current screen rectangles.
 func (e *GroupEdgeWidget) updateEndpoints() {
 	c := e.dagCanvas
-	src := c.Graph.Groups[e.Source]
-	tgt := c.Graph.Groups[e.Target]
+	src := c.graph.Groups[e.source]
+	tgt := c.graph.Groups[e.target]
 	if src == nil || tgt == nil {
 		e.Hide()
 		return
@@ -70,11 +71,14 @@ func (e *GroupEdgeWidget) MinSize() geo.Size {
 }
 
 func (e *GroupEdgeWidget) CreateRenderer() core.WidgetRenderer {
-	return &groupEdgeRenderer{
+	e.rendered = true
+	r := &groupEdgeRenderer{
 		edge:  e,
 		line:  &canvas.Path{},
 		arrow: [2]*canvas.Line{canvas.NewLine(color.Transparent), canvas.NewLine(color.Transparent)},
 	}
+	r.Refresh() // it draws nothing before
+	return r
 }
 
 type groupEdgeRenderer struct {
@@ -96,12 +100,12 @@ func (r *groupEdgeRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	z := float32(1.0)
 	if c != nil {
-		z = c.Zoom
+		z = c.zoom
 	}
 
 	col := th.Color(theme.ColorNameOutline, v)
 	width := 2 * z
-	if e.Selected {
+	if e.selected {
 		col = th.Color(theme.ColorNamePrimary, v)
 		width = 3 * z
 	}
@@ -112,19 +116,19 @@ func (r *groupEdgeRenderer) Refresh() {
 	r.line.Reset()
 	r.line.MoveTo(e.p0.X, e.p0.Y)
 	r.line.LineTo(tip.X, tip.Y)
-	r.line.StrokeColor = col
-	r.line.StrokeWidth = width
-	r.line.FillColor = color.Transparent
-	r.line.DashPattern = []float32{6 * z, 4 * z}
+	r.line.SetStrokeColor(col)
+	r.line.SetStrokeWidth(width)
+	r.line.SetFillColor(color.Transparent)
+	r.line.SetDashPattern([]float32{6 * z, 4 * z})
 	r.line.Refresh()
 
 	wingL, wingR := ArrowheadPoints(e.p0, tip, arrowSize*z)
 	for i, wing := range []geo.Position{wingL, wingR} {
 		a := r.arrow[i]
-		a.Position1 = tip
-		a.Position2 = wing
-		a.StrokeColor = col
-		a.StrokeWidth = width
+		a.SetPosition1(tip)
+		a.SetPosition2(wing)
+		a.SetStrokeColor(col)
+		a.SetStrokeWidth(width)
 		a.Refresh()
 	}
 }

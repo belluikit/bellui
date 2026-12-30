@@ -6,17 +6,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // inRTLScope shows obj inside a right-to-left container.DirectionScope in a
@@ -39,7 +39,7 @@ func TestCarousel_SwipeInRTLScope(t *testing.T) {
 	w := inRTLScope(t, c)
 
 	test.Drag(w.Canvas(), geo.NewPos(150, 80), 150, 0) // a right swipe advances under RTL
-	assert.Equal(t, 1, c.CurrentItem)
+	assert.Equal(t, 1, c.CurrentItem())
 }
 
 func TestCarousel_ControlsStayMirroredAfterNextInRTLScope(t *testing.T) {
@@ -59,8 +59,8 @@ func TestCarousel_ControlsStayMirroredAfterNextInRTLScope(t *testing.T) {
 func TestInputChip_DeleteRegionInRTLScope(t *testing.T) {
 	var tapped, deleted bool
 	c := widget.NewChip("Tag", func() { tapped = true })
-	c.Style = widget.ChipStyleInput
-	c.OnDeleted = func() { deleted = true }
+	c.SetStyle(widget.ChipStyleInput)
+	c.SetOnDeleted(func() { deleted = true })
 	inRTLScope(t, container.NewHBox(c))
 
 	// Under RTL the X sits on the leading (left) edge.
@@ -71,13 +71,13 @@ func TestInputChip_DeleteRegionInRTLScope(t *testing.T) {
 
 func TestSegmentedButton_ArrowKeysInRTLScope(t *testing.T) {
 	sb := widget.NewSegmentedButton([]string{"A", "B", "C"}, nil)
-	sb.Selected = 1
+	sb.SetSelectedSilently(1)
 	inRTLScope(t, sb)
 
 	sb.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, 0, sb.Selected, "RTL KeyRight retreats")
+	assert.Equal(t, 0, sb.Selected(), "RTL KeyRight retreats")
 	sb.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-	assert.Equal(t, 1, sb.Selected, "RTL KeyLeft advances")
+	assert.Equal(t, 1, sb.Selected(), "RTL KeyLeft advances")
 }
 
 func TestSelect_ArrowKeysInRTLScope(t *testing.T) {
@@ -86,9 +86,9 @@ func TestSelect_ArrowKeysInRTLScope(t *testing.T) {
 	inRTLScope(t, s)
 
 	s.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, "A", s.Selected, "RTL KeyRight steps to the previous option")
+	assert.Equal(t, "A", s.Selected(), "RTL KeyRight steps to the previous option")
 	s.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-	assert.Equal(t, "B", s.Selected, "RTL KeyLeft steps to the next option")
+	assert.Equal(t, "B", s.Selected(), "RTL KeyLeft steps to the next option")
 }
 
 func TestGridWrap_ArrowKeysInRTLScope(t *testing.T) {
@@ -98,7 +98,7 @@ func TestGridWrap_ArrowKeysInRTLScope(t *testing.T) {
 		func() core.CanvasObject { return widget.NewLabel("item") },
 		func(widget.GridWrapItemID, core.CanvasObject) {},
 	)
-	g.OnSelected = func(id widget.GridWrapItemID) { selected = id }
+	g.SetOnSelected(func(id widget.GridWrapItemID) { selected = id })
 	inRTLScope(t, g)
 
 	g.TypedKey(&event.KeyEvent{Name: event.KeyLeft}) // RTL: the left arrow advances
@@ -111,14 +111,14 @@ func TestDirectionScope_ReadersOutsideScopeFollowApp(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
 	sb := widget.NewSegmentedButton([]string{"A", "B", "C"}, nil)
-	sb.Selected = 1
+	sb.SetSelectedSilently(1)
 	c := widget.NewCarousel(widget.NewLabel("1"), widget.NewLabel("2"))
 	scoped := widget.NewLabel("scoped")
 	w := test.NewTempWindow(t, container.NewVBox(sb, c, container.NewDirectionScope(scoped, bellui.DirectionRTL)))
 	w.Resize(geo.NewSize(300, 300))
 
 	sb.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, 2, sb.Selected, "LTR KeyRight advances outside the scope")
+	assert.Equal(t, 2, sb.Selected(), "LTR KeyRight advances outside the scope")
 	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(sb))
 	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(scoped))
 }
@@ -167,13 +167,13 @@ func TestDirectionOf_ScopeInEarlierWindow(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
 	sb := widget.NewSegmentedButton([]string{"A", "B", "C"}, nil)
-	sb.Selected = 1
+	sb.SetSelectedSilently(1)
 	test.NewTempWindow(t, container.NewDirectionScope(sb, bellui.DirectionRTL))
 	test.NewTempWindow(t, widget.NewLabel("opened later"))
 
 	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(sb))
 	sb.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, 0, sb.Selected, "RTL KeyRight retreats")
+	assert.Equal(t, 0, sb.Selected(), "RTL KeyRight retreats")
 }
 
 // A renderer that lays itself out from its own Refresh — here the badge —
@@ -194,7 +194,7 @@ func TestBadge_RefreshKeepsMirrorInRTLScope(t *testing.T) {
 	require.NotNil(t, pill, "the count pill")
 	require.Less(t, pill.Position().X, float32(50), "laid out mirrored: the pill leads on the left")
 
-	b.Count = 12
+	b.SetCount(12)
 	b.Refresh() // Refresh -> Layout outside any layout walk
 	assert.Less(t, pill.Position().X, float32(50), "still on the left after Refresh")
 }
@@ -237,15 +237,15 @@ func TestSelect_PopUpInRTLScope(t *testing.T) {
 		}
 	}
 	require.NotNil(t, menu, "the popup menu")
-	require.NotEmpty(t, menu.Items)
-	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(menu.Items[0]), "the menu lays out right to left")
+	require.NotEmpty(t, menu.Items())
+	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(menu.Items()[0]), "the menu lays out right to left")
 
 	outside := widget.NewSelect([]string{"A", "B"}, nil)
 	w.SetContent(container.NewVBox(outside))
 	test.Tap(outside)
 	for _, o := range cache.Renderer(w.Canvas().Overlays().Top().(core.Widget)).Objects() {
 		if m, ok := o.(*widget.PopUpMenu); ok {
-			assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(m.Items[0]), "outside a scope the menu follows the app")
+			assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(m.Items()[0]), "outside a scope the menu follows the app")
 		}
 	}
 }
@@ -255,13 +255,13 @@ func TestSelect_PopUpInRTLScope(t *testing.T) {
 func TestDateEntry_PopUpButtonsMirrorInRTLScope(t *testing.T) {
 	e := widget.NewDateEntry()
 	w := inRTLScope(t, container.NewVBox(e))
-	test.Tap(e.ActionItem.(event.Tappable))
+	test.Tap(e.ActionItem().(event.Tappable))
 
 	pop, ok := w.Canvas().Overlays().Top().(*widget.PopUp)
 	require.True(t, ok, "the calendar popup is open")
-	content := pop.Content.(*bellui.Container)
-	buttons := content.Objects[1].(*bellui.Container)
-	cancel, okBtn := buttons.Objects[1], buttons.Objects[2]
+	content := pop.Content().(*bellui.Container)
+	buttons := content.Objects()[1].(*bellui.Container)
+	cancel, okBtn := buttons.Objects()[1], buttons.Objects()[2]
 	assert.Less(t, okBtn.Position().X, cancel.Position().X, "OK leads on the left under RTL")
 }
 
@@ -272,9 +272,9 @@ func searchSelectPopUp(t *testing.T, w bellui.Window, s *widget.SearchSelect) (*
 	test.Tap(s)
 	pop, ok := w.Canvas().Overlays().Top().(*widget.PopUp)
 	require.True(t, ok, "the search popup is open")
-	content := pop.Content.(*bellui.Container)
-	entry := content.Objects[0].(*widget.Entry)
-	list := content.Objects[1].(*bellui.Container).Objects[0].(*widget.List)
+	content := pop.Content().(*bellui.Container)
+	entry := content.Objects()[0].(*widget.Entry)
+	list := content.Objects()[1].(*bellui.Container).Objects()[0].(*widget.List)
 	return entry, list
 }
 

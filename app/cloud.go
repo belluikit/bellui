@@ -1,6 +1,6 @@
 package app
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 func (a *belluiApp) SetCloudProvider(p bellui.CloudProvider) {
 	if p == nil {

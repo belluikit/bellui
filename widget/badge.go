@@ -3,12 +3,15 @@ package widget
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/same"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 const (
@@ -19,8 +22,8 @@ const (
 // Badge is an MD3 notification indicator (dot or count) attached to a widget.
 type Badge struct {
 	BaseWidget
-	Count   int               // 0 = dot only, >0 = shows number (capped at 999+)
-	Content core.CanvasObject // the widget to attach the badge to
+	count   int
+	content core.CanvasObject
 }
 
 var _ core.Accessible = (*Badge)(nil)
@@ -30,24 +33,65 @@ func (b *Badge) AccessibleRole() core.AccessibleRole { return core.RoleBadge }
 
 // AccessibleLabel returns the badge count as a string, or "new" for dot-only badges.
 func (b *Badge) AccessibleLabel() string {
-	if b.Count > 0 {
-		return fmt.Sprintf("%d", b.Count)
+	if b.count > 0 {
+		return fmt.Sprintf("%d", b.count)
 	}
 	return "new"
 }
 
 // NewBadge creates a dot badge on the given content.
 func NewBadge(content core.CanvasObject) *Badge {
-	b := &Badge{Content: content}
+	b := &Badge{content: content}
 	b.ExtendBaseWidget(b)
 	return b
 }
 
 // NewBadgeWithCount creates a numbered badge on the given content.
 func NewBadgeWithCount(content core.CanvasObject, count int) *Badge {
-	b := &Badge{Content: content, Count: count}
+	b := &Badge{content: content, count: count}
 	b.ExtendBaseWidget(b)
 	return b
+}
+
+// Count is the number the badge shows, or 0 for a dot.
+//
+// Since: 2.0
+func (b *Badge) Count() int {
+	own.Check()
+	return b.count
+}
+
+// SetCount sets the number the badge shows. 0 shows a dot, and more than 999
+// shows "999+".
+//
+// Since: 2.0
+func (b *Badge) SetCount(count int) {
+	own.Check()
+	if b.count == count {
+		return
+	}
+	b.count = count
+	b.stateChanged(tree.Paint)
+}
+
+// Content is the object the badge is attached to.
+//
+// Since: 2.0
+func (b *Badge) Content() core.CanvasObject {
+	own.Check()
+	return b.content
+}
+
+// SetContent sets the object the badge is attached to.
+//
+// Since: 2.0
+func (b *Badge) SetContent(content core.CanvasObject) {
+	own.Check()
+	if same.Value(b.content, content) {
+		return
+	}
+	b.content = content
+	b.stateChanged(tree.Layout)
 }
 
 func (b *Badge) MinSize() geo.Size {
@@ -55,22 +99,24 @@ func (b *Badge) MinSize() geo.Size {
 	return b.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (b *Badge) HeightForWidth(width float32) float32 {
+	b.ExtendBaseWidget(b)
+	return b.BaseWidget.HeightForWidth(width)
+}
+
 func (b *Badge) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
 	dot := &canvas.Circle{}
 	pill := canvas.NewRectangle(nil)
 	label := canvas.NewText("", nil)
-	label.TextStyle.Bold = true
+	style := label.TextStyle()
+	style.Bold = true
+	label.SetTextStyle(style)
 
-	objects := []core.CanvasObject{b.Content, dot, pill, label}
-
-	r := &badgeRenderer{
-		BaseRenderer: internalWidget.NewBaseRenderer(objects),
-		dot:          dot,
-		pill:         pill,
-		label:        label,
-		badge:        b,
-	}
+	r := &badgeRenderer{dot: dot, pill: pill, label: label, badge: b}
 	r.Refresh()
 	return r
 }
@@ -84,16 +130,23 @@ type badgeRenderer struct {
 }
 
 func (r *badgeRenderer) MinSize() geo.Size {
-	if r.badge.Content != nil {
-		return r.badge.Content.MinSize()
+	if r.badge.content != nil {
+		return r.badge.content.MinSize()
 	}
 	return geo.NewSize(0, 0)
 }
 
+func (r *badgeRenderer) HeightForWidth(width float32) float32 {
+	if r.badge.content != nil {
+		return r.badge.content.HeightForWidth(width)
+	}
+	return 0
+}
+
 func (r *badgeRenderer) Layout(size geo.Size) {
-	if r.badge.Content != nil {
-		r.badge.Content.Resize(size)
-		r.badge.Content.Move(geo.NewPos(0, 0))
+	if r.badge.content != nil {
+		r.badge.content.Resize(size)
+		r.badge.content.Move(geo.NewPos(0, 0))
 	}
 
 	th := r.badge.Theme()
@@ -105,13 +158,13 @@ func (r *badgeRenderer) Layout(size geo.Size) {
 	// top-right corner is at approximately (32, 8).
 	// We want the badge to overlap that corner.
 
-	if r.badge.Count > 0 {
-		text := fmt.Sprintf("%d", r.badge.Count)
-		if r.badge.Count > 999 {
+	if r.badge.count > 0 {
+		text := fmt.Sprintf("%d", r.badge.count)
+		if r.badge.count > 999 {
 			text = "999+"
 		}
-		r.label.Text = text
-		r.label.TextSize = labelSmall
+		r.label.SetText(text)
+		r.label.SetTextSize(labelSmall)
 		r.label.Show()
 		r.dot.Hide()
 
@@ -127,7 +180,7 @@ func (r *badgeRenderer) Layout(size geo.Size) {
 			by = 0
 		}
 
-		r.pill.CornerRadius = badgeH / 2
+		r.pill.SetCornerRadius(badgeH / 2)
 		r.pill.Resize(geo.NewSize(badgeW, badgeH))
 		r.pill.Move(geo.NewPos(bx, by))
 		r.pill.Show()
@@ -158,21 +211,27 @@ func (r *badgeRenderer) Layout(size geo.Size) {
 }
 
 func (r *badgeRenderer) Refresh() {
+	objects := make([]core.CanvasObject, 0, 4)
+	if r.badge.content != nil {
+		objects = append(objects, r.badge.content)
+	}
+	r.SetObjects(append(objects, r.dot, r.pill, r.label))
+
 	th := r.badge.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	errColor := th.Color(theme.ColorNameError, v)
-	r.dot.FillColor = errColor
+	r.dot.SetFillColor(errColor)
 	r.dot.Refresh()
 
-	r.pill.FillColor = errColor
+	r.pill.SetFillColor(errColor)
 	r.pill.Refresh()
 
-	r.label.Color = th.Color(theme.ColorNameForegroundOnError, v)
+	r.label.SetColor(th.Color(theme.ColorNameForegroundOnError, v))
 	r.label.Refresh()
 
-	if r.badge.Content != nil {
-		r.badge.Content.Refresh()
+	if r.badge.content != nil {
+		r.badge.content.Refresh()
 	}
 
 	r.Layout(r.badge.Size())

@@ -7,9 +7,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // A Scroll asks for momentum after a touch release (#751), unless it scrolls
@@ -19,7 +19,7 @@ func TestScroll_DragMomentum(t *testing.T) {
 	assert.True(t, m.DragMomentum())
 
 	none := NewScroll(canvas.NewRectangle(nil))
-	none.Direction = ScrollNone
+	none.direction = ScrollNone
 	assert.False(t, none.DragMomentum())
 }
 
@@ -34,12 +34,12 @@ func TestScroll_DraggedHonoursScrollNone(t *testing.T) {
 	s.Resize(geo.NewSize(100, 100))
 	drag := &event.DragEvent{Dragged: geo.NewDelta(0, -50)}
 
-	s.Direction = ScrollNone
+	s.direction = ScrollNone
 	s.Dragged(drag)
 	s.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -50)})
-	assert.Equal(t, geo.Position{}, s.Offset, "a ScrollNone scroll does not move")
+	assert.Equal(t, geo.Position{}, s.offset, "a ScrollNone scroll does not move")
 
-	s.Direction = ScrollBoth
+	s.direction = ScrollBoth
 	s.Dragged(drag)
-	assert.Equal(t, float32(50), s.Offset.Y, "with a direction, the drag scrolls")
+	assert.Equal(t, float32(50), s.offset.Y, "with a direction, the drag scrolls")
 }

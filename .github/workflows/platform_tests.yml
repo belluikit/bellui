@@ -1,7 +1,7 @@
 name: Platform Tests
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
   pull_request:
     # A PR that changes only Markdown, changelog fragments or docs/ cannot
     # fail these tests, so it skips them (#1788). Pushes to main stay
@@ -15,7 +15,7 @@ on:
 concurrency:
   # cancel superseded runs on PR/feature branches, but never on main
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/v2' }}
 
 permissions:
   contents: read
@@ -287,6 +287,24 @@ jobs:
             CGO_CFLAGS="$flags -w" CGO_LDFLAGS="$flags" go vet ./app/ ./internal/app/
           echo "ios: vetted"
         if: ${{ runner.os == 'macOS' }}
+
+      # The embedded tags (tamago, noos, tinygo) put app_other.go, app_noos.go
+      # and the other stand-ins in place of the platform's files, so every
+      # platform file has to leave all three out. Several did not, and ./app
+      # built with none of the tags on any host. Each leg builds for its own
+      # platform with cgo, since nearly all of the darwin files are cgo files,
+      # and for Windows, whose files in ./app use no cgo. Built, not vetted:
+      # vet compiles the tests too, and bellui/test leaves out noos and tamago
+      # (#2133).
+      - name: Build app with the embedded tags
+        run: |
+          set -euo pipefail
+          for tag in tamago noos tinygo; do
+            go build -tags "$tag" -o /dev/null ./app/
+            echo "$(go env GOOS) -tags $tag: built"
+            GOOS=windows CGO_ENABLED=0 go build -tags "$tag" -o /dev/null ./app/
+            echo "windows -tags $tag: built"
+          done
 
 
   windows_tests:

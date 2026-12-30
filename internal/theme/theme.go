@@ -3,7 +3,7 @@ package theme
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // Primary color names.

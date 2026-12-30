@@ -4,10 +4,10 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // An Inverse Y axis (axis.Config.Inverse, applied through
@@ -66,7 +66,7 @@ func TestCandlestick_InverseY(t *testing.T) {
 		if !ok {
 			continue
 		}
-		y1, y2 := l.Position1.Y, l.Position2.Y
+		y1, y2 := l.Position1().Y, l.Position2().Y
 		if (y1 == cls && y2 == high) || (y1 == high && y2 == cls) {
 			toHigh = true
 		}

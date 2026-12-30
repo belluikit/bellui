@@ -1,17 +1,17 @@
 package dagwidget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // Palette displays registered components grouped by category.
@@ -19,8 +19,8 @@ import (
 type Palette struct {
 	widget.BaseWidget
 
-	Registry  *dag.Registry
-	DAGCanvas *DAGCanvas
+	registry  *dag.Registry
+	dagCanvas *DAGCanvas
 
 	content *bellui.Container
 }
@@ -28,30 +28,52 @@ type Palette struct {
 // NewPalette creates a new component palette.
 func NewPalette(registry *dag.Registry, dc *DAGCanvas) *Palette {
 	p := &Palette{
-		Registry:  registry,
-		DAGCanvas: dc,
+		registry:  registry,
+		dagCanvas: dc,
+		content:   container.NewVBox(),
 	}
 	p.rebuild()
 	p.ExtendBaseWidget(p)
 	return p
 }
 
-// Rebuild reconstructs the palette UI from the current registry.
+// Registry returns the components on offer.
+func (p *Palette) Registry() *dag.Registry { return p.registry }
+
+// SetRegistry offers the components of another registry. After adding to the one
+// it has, call [Palette.Rebuild].
+func (p *Palette) SetRegistry(registry *dag.Registry) {
+	if p.registry == registry {
+		return
+	}
+	p.registry = registry
+	p.rebuild()
+}
+
+// DAGCanvas returns the canvas that gets the nodes, or nil.
+func (p *Palette) DAGCanvas() *DAGCanvas { return p.dagCanvas }
+
+// SetDAGCanvas sets the canvas that gets the nodes. With nil, nothing can be added.
+func (p *Palette) SetDAGCanvas(dc *DAGCanvas) { p.dagCanvas = dc }
+
+// Rebuild shows what is in the registry now, after components were added to it.
 func (p *Palette) Rebuild() {
 	p.rebuild()
-	p.Refresh()
 }
 
 func (p *Palette) rebuild() {
 	var items []core.CanvasObject
 
-	categories := p.Registry.Categories()
+	var categories []string
+	if p.registry != nil {
+		categories = p.registry.Categories()
+	}
 	for _, cat := range categories {
 		// Category header
 		header := widget.NewRichTextFromMarkdown("**" + cat + "**")
 		items = append(items, header)
 
-		comps := p.Registry.ByCategory(cat)
+		comps := p.registry.ByCategory(cat)
 		for _, comp := range comps {
 			item := newPaletteItem(comp, p)
 			items = append(items, item)
@@ -61,7 +83,7 @@ func (p *Palette) rebuild() {
 		items = append(items, widget.NewSeparator())
 	}
 
-	p.content = container.NewVBox(items...)
+	p.content.SetObjects(items...)
 }
 
 func (p *Palette) CreateRenderer() core.WidgetRenderer {
@@ -148,12 +170,11 @@ func (item *paletteItem) Cursor() desktop.Cursor {
 func (item *paletteItem) DragImage() core.CanvasObject {
 	th := item.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	bg := &canvas.Rectangle{
-		FillColor:    withAlpha(th.Color(theme.ColorNameButton, v), 220),
-		StrokeColor:  th.Color(theme.ColorNamePrimary, v),
-		StrokeWidth:  1.5,
-		CornerRadius: 8,
-	}
+	bg := bellui.With(canvas.NewRectangle(withAlpha(th.Color(theme.ColorNameButton, v), 220)), func(r *canvas.Rectangle) {
+		r.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+		r.SetStrokeWidth(1.5)
+		r.SetCornerRadius(8)
+	})
 	label := widget.NewLabel(item.component.Name)
 	return container.NewStack(bg, container.NewPadded(label))
 }
@@ -161,8 +182,8 @@ func (item *paletteItem) DragImage() core.CanvasObject {
 // Tapped adds this component at the viewport center, or the nearest free spot
 // around it (fallback when not dragged).
 func (item *paletteItem) Tapped(_ *event.PointEvent) {
-	dc := item.palette.DAGCanvas
-	if dc == nil || !dc.Capabilities.AddNodes {
+	dc := item.palette.dagCanvas
+	if dc == nil || !dc.capabilities.AddNodes {
 		return
 	}
 	size := dc.Size()
@@ -185,8 +206,8 @@ func (item *paletteItem) DragEnd() {
 	}
 	item.dragging = false
 
-	dc := item.palette.DAGCanvas
-	if dc == nil || !dc.Capabilities.AddNodes {
+	dc := item.palette.dagCanvas
+	if dc == nil || !dc.capabilities.AddNodes {
 		return
 	}
 
@@ -205,16 +226,16 @@ func (item *paletteItem) DragEnd() {
 }
 
 func (item *paletteItem) CreateRenderer() core.WidgetRenderer {
-	bg := &canvas.Rectangle{
-		CornerRadius: 4,
-	}
+	bg := bellui.With(canvas.NewRectangle(nil), func(r *canvas.Rectangle) {
+		r.SetCornerRadius(4)
+	})
 	name := canvas.NewText(item.component.Name, nil)
-	name.TextSize = 13
+	name.SetTextSize(13)
 
 	// Stream type summary line
 	summary := streamSummary(item.component)
 	desc := canvas.NewText(summary, nil)
-	desc.TextSize = 11
+	desc.SetTextSize(11)
 
 	r := &paletteItemRenderer{
 		item: item,
@@ -259,7 +280,7 @@ func (r *paletteItemRenderer) MinSize() geo.Size {
 }
 
 func (r *paletteItemRenderer) Refresh() {
-	r.name.Text = r.item.component.Name
+	r.name.SetText(r.item.component.Name)
 	r.applyTheme()
 	r.name.Refresh()
 	r.desc.Refresh()
@@ -275,9 +296,9 @@ func (r *paletteItemRenderer) Destroy() {}
 func (r *paletteItemRenderer) applyTheme() {
 	th := r.item.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.bg.FillColor = th.Color(theme.ColorNameButton, v)
-	r.name.Color = th.Color(theme.ColorNameForeground, v)
-	r.desc.Color = th.Color(theme.ColorNamePlaceHolder, v)
+	r.bg.SetFillColor(th.Color(theme.ColorNameButton, v))
+	r.name.SetColor(th.Color(theme.ColorNameForeground, v))
+	r.desc.SetColor(th.Color(theme.ColorNamePlaceHolder, v))
 }
 
 // streamSummary returns a short string describing a component's port types.

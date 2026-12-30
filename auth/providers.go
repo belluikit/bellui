@@ -4,7 +4,7 @@ import (
 	_ "embed"
 	"image/color"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 //go:embed logos/google.svg

@@ -5,10 +5,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // selectRange forces the given selection columns on a RichText's selection
@@ -33,8 +33,8 @@ func TestSelectable_CopyIncludesInlineSegment(t *testing.T) {
 		&HyperlinkSegment{Text: "docs"},
 		&TextSegment{Text: " now", Style: RichTextStyleInline},
 	)
-	rt.Wrapping = bellui.TextWrapOff
-	rt.Selectable = true
+	rt.wrapping = bellui.TextWrapOff
+	rt.selectable = true
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(320, 80))
 
@@ -69,8 +69,8 @@ func TestSelectable_CopyIncludesInlineSegmentRTL(t *testing.T) {
 		&HyperlinkSegment{Text: "lnk"},
 		&TextSegment{Text: " דהו", Style: RichTextStyleInline},
 	)
-	rt.Wrapping = bellui.TextWrapOff
-	rt.Selectable = true
+	rt.wrapping = bellui.TextWrapOff
+	rt.selectable = true
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(320, 80))
 

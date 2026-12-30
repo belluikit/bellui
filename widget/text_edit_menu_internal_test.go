@@ -6,13 +6,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // editMenuApp is the test app with a driver that has a platform edit menu, as
@@ -127,7 +127,7 @@ func TestEntry_TypingClosesThePlatformEditMenu(t *testing.T) {
 	entry, _ := entryWithMenuOpen(t)
 
 	entry.TypedRune('J')
-	assert.Equal(t, "J World", entry.Text)
+	assert.Equal(t, "J World", entry.text)
 	assert.Equal(t, 1, d.hides)
 
 	entry.TypedRune('o')
@@ -167,7 +167,7 @@ func TestEntry_PlatformEditMenuCut(t *testing.T) {
 	entry, _ := entryWithMenuOpen(t)
 
 	d.pick(t, "Cut")
-	assert.Equal(t, " World", entry.Text)
+	assert.Equal(t, " World", entry.text)
 	assert.Equal(t, "Hello", bellui.CurrentApp().Clipboard().Content())
 }
 
@@ -222,7 +222,7 @@ func TestRichEntry_EditMenuIsThePlatformsOwn(t *testing.T) {
 func TestSelectableLabel_EditMenuIsThePlatformsOwn(t *testing.T) {
 	d := withEditMenuDriver(t)
 	l := NewLabel("Hello World")
-	l.Selectable = true
+	l.selectable = true
 	w := test.NewWindow(l)
 	defer w.Close()
 	w.Resize(geo.NewSize(300, 100))

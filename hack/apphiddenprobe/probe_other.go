@@ -8,8 +8,8 @@ import (
 	"os/exec"
 	"strconv"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver"
 )
 
 // ICCCM: mapping a window withdrawn while iconic brings it back normal.

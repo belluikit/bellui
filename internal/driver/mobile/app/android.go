@@ -75,15 +75,15 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/driver/mobile/app/callfn"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/config"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/paint"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/size"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
-	"github.com/belluikit/bellui/internal/driver/mobile/mobileinit"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app/callfn"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/config"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/lifecycle"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/paint"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/size"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/touch"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/mobileinit"
 )
 
 // mimeMap contains standard mime entries that are missing on Android

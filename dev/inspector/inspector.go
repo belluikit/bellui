@@ -1,14 +1,15 @@
 package inspector
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Inspector is a live, read-only view of a target window's widget tree. It
@@ -56,7 +57,7 @@ func (ins *Inspector) build() {
 			o.(*widget.Label).SetText(nodeLabel(ins.snap.byUID[uid]))
 		},
 	)
-	ins.tree.OnSelected = ins.selectNode
+	ins.tree.SetOnSelected(ins.selectNode)
 
 	ins.detail = container.NewVBox(widget.NewLabelWithStyle(
 		"Select a node", bellui.TextAlignLeading, bellui.TextStyle{Italic: true},
@@ -127,7 +128,7 @@ func (ins *Inspector) showDetail(rows []detailRow) {
 			widget.NewLabel(r.Value),
 		))
 	}
-	ins.detail.Objects = objs
+	kids.Set(ins.detail, objs)
 	ins.detail.Refresh()
 }
 

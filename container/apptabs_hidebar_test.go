@@ -3,10 +3,10 @@ package container
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -29,14 +29,13 @@ func TestAppTabs_HideTabBar(t *testing.T) {
 	assert.Contains(t, r.Objects(), r.bar)
 
 	assert.Equal(t, core.RoleTabList, tabs.AccessibleRole())
-	tabs.HideTabBar = true
-	tabs.Refresh()
+	tabs.SetHideTabBar(true)
 	assert.Equal(t, core.RoleNone, tabs.AccessibleRole(), "no tabs are shown, so no tab list")
 
 	assert.Equal(t, geo.NewPos(0, 0), c1.Position())
 	assert.Equal(t, size, c1.Size(), "the selected content fills the widget")
 	assert.False(t, c2.Visible())
-	assert.Equal(t, []any{c1}, toAny(r.Objects()), "only the selected content is drawn")
+	assert.Equal(t, []any{c1, c2}, toAny(r.Objects()), "the content and nothing of the bar; c2 is hidden")
 	assert.Equal(t, c1.MinSize().Max(c2.MinSize()), tabs.MinSize())
 	assert.Less(t, tabs.MinSize().Height, withBar.Height)
 
@@ -45,10 +44,9 @@ func TestAppTabs_HideTabBar(t *testing.T) {
 	assert.Equal(t, geo.NewPos(0, 0), c2.Position())
 	assert.Equal(t, size, c2.Size())
 	assert.False(t, c1.Visible())
-	assert.Equal(t, []any{c2}, toAny(r.Objects()))
+	assert.Equal(t, []any{c1, c2}, toAny(r.Objects()))
 
-	tabs.HideTabBar = false
-	tabs.Refresh()
+	tabs.SetHideTabBar(false)
 	assert.Greater(t, c2.Position().Y, float32(0), "the bar is back above the content")
 	assert.Contains(t, r.Objects(), r.bar)
 	assert.Equal(t, withBar, tabs.MinSize())

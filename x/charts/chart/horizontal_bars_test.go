@@ -5,15 +5,15 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/component"
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/component"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // horizontalChart renders a chart with its categories a, b and c on the Y axis.
@@ -37,8 +37,8 @@ func horizontalChart(t *testing.T, opt Option) (*Chart, *chartRenderer) {
 func labelMiddle(t *testing.T, r *chartRenderer, text string) float32 {
 	t.Helper()
 	for _, o := range r.objects {
-		if l, ok := o.(*canvas.Text); ok && l.Text == text {
-			return l.Position().Y + l.TextSize/2
+		if l, ok := o.(*canvas.Text); ok && l.Text() == text {
+			return l.Position().Y + l.TextSize()/2
 		}
 	}
 	t.Fatalf("no label %q", text)

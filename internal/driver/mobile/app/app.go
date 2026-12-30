@@ -9,13 +9,13 @@ package app
 import (
 	"time"
 
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/size"
-	"github.com/belluikit/bellui/internal/driver/mobile/gl"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/lifecycle"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/size"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/gl"
 
 	// Initialize necessary mobile functionality, such as logging.
-	_ "github.com/belluikit/bellui/internal/driver/mobile/mobileinit"
+	_ "github.com/belluikit/bellui/v2/internal/driver/mobile/mobileinit"
 )
 
 // Main is called by the main.main function to run the mobile application.

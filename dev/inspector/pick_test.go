@@ -7,10 +7,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func TestResolveObjectAt_DeepestUnderCursor(t *testing.T) {
@@ -37,5 +37,5 @@ func TestNewHighlight_HiddenByDefault(t *testing.T) {
 	test.NewTempApp(t)
 	h := newHighlight()
 	assert.False(t, h.Visible(), "highlight starts hidden until a node is selected")
-	assert.Equal(t, float32(2), h.StrokeWidth)
+	assert.Equal(t, float32(2), h.StrokeWidth())
 }

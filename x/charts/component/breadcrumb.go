@@ -1,12 +1,12 @@
 package component
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/style"
+	"github.com/belluikit/bellui/x/charts/v2/style"
 )
 
 // BreadcrumbLayout holds positions for hit testing breadcrumb clicks.
@@ -58,15 +58,15 @@ func RenderBreadcrumb(path []string, resolver *style.Resolver, x, y, maxWidth fl
 	// Back button [<]
 	backW := float32(24)
 	backBg := canvas.NewRectangle(bgColor)
-	backBg.CornerRadius = 3
-	backBg.StrokeColor = accentColor
-	backBg.StrokeWidth = 0.5
+	backBg.SetCornerRadius(3)
+	backBg.SetStrokeColor(accentColor)
+	backBg.SetStrokeWidth(0.5)
 	backBg.Move(geo.NewPos(currentX, y))
 	backBg.Resize(geo.NewSize(backW, height))
 	backLabel := canvas.NewText("<", textColor)
-	backLabel.TextSize = 14
-	backLabel.TextStyle = bellui.TextStyle{Bold: true}
-	backLabel.Alignment = bellui.TextAlignCenter
+	backLabel.SetTextSize(14)
+	backLabel.SetTextStyle(bellui.TextStyle{Bold: true})
+	backLabel.SetAlignment(bellui.TextAlignCenter)
 	backLabel.Move(geo.NewPos(currentX, y+2))
 	backLabel.Resize(geo.NewSize(backW, height-2))
 	objects = append(objects, backBg, backLabel)
@@ -77,7 +77,7 @@ func RenderBreadcrumb(path []string, resolver *style.Resolver, x, y, maxWidth fl
 	rootText := "Root"
 	rootW := float32(len(rootText))*7 + 4
 	rootLabel := canvas.NewText(rootText, accentColor)
-	rootLabel.TextSize = 11
+	rootLabel.SetTextSize(11)
 	rootLabel.Move(geo.NewPos(currentX, y+4))
 	rootLabel.Resize(geo.NewSize(rootW, height-4))
 	objects = append(objects, rootLabel)
@@ -91,7 +91,7 @@ func RenderBreadcrumb(path []string, resolver *style.Resolver, x, y, maxWidth fl
 	for i, segment := range path {
 		// Separator " > "
 		sep := canvas.NewText(" > ", sepColor)
-		sep.TextSize = 11
+		sep.SetTextSize(11)
 		sep.Move(geo.NewPos(currentX, y+4))
 		sep.Resize(geo.NewSize(20, height-4))
 		objects = append(objects, sep)
@@ -104,7 +104,7 @@ func RenderBreadcrumb(path []string, resolver *style.Resolver, x, y, maxWidth fl
 			segColor = textColor // current level is not clickable
 		}
 		segLabel := canvas.NewText(segment, segColor)
-		segLabel.TextSize = 11
+		segLabel.SetTextSize(11)
 		segLabel.Move(geo.NewPos(currentX, y+4))
 		segLabel.Resize(geo.NewSize(segW, height-4))
 		objects = append(objects, segLabel)

@@ -5,9 +5,9 @@ package glfw
 import (
 	"github.com/godbus/dbus/v5"
 
-	bellui "github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/accessibility"
+	bellui "github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
 )
 
 // P1 of the Linux AT-SPI2 backend (pre-rebrand tracker #986): the Action, Value, Text and

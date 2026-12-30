@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+
+	"github.com/belluikit/bellui/cmd/bellui/internal/toolkit"
 )
 
 // checkActivityNatives refuses an app library that lacks a JNI function this
@@ -35,9 +37,20 @@ func checkActivityNatives(lib string) error {
 	if len(missing) == 0 {
 		return nil
 	}
+	path, version := library(lib)
 	return fmt.Errorf("%s, built with %s, lacks %s, which this bellui command's Android activity calls: "+
-		"move the app to github.com/belluikit/bellui %s, or package it with the bellui command of its library's release (#1992)",
-		filepath.Base(lib), libraryVersion(lib), strings.Join(missing, ", "), commandVersion())
+		"move the app to %s, or package it with the bellui command of its library's release (#1992)",
+		filepath.Base(lib), version, strings.Join(missing, ", "), libraryToMoveTo(path))
+}
+
+// libraryToMoveTo names a bellui with the functions this command needs, for
+// an app now built with the one at path. The command's version says nothing
+// about a library of another major version.
+func libraryToMoveTo(path string) string {
+	if path != "" && path != toolkit.Default {
+		return "a newer " + path
+	}
+	return toolkit.Default + " " + commandVersion()
 }
 
 // missingNatives returns the method name of each function in want that have
@@ -52,23 +65,23 @@ func missingNatives(have map[string]bool, want []string) []string {
 	return missing
 }
 
-// libraryVersion names the bellui library lib was built with, from the
-// module record Go keeps in it.
-func libraryVersion(lib string) string {
+// library returns the module path of the bellui library lib was built with,
+// and a name for its version, from the module record Go keeps in it.
+func library(lib string) (path, version string) {
 	info, err := buildinfo.ReadFile(lib)
 	if err != nil {
-		return "an unknown bellui library"
+		return "", "an unknown bellui library"
 	}
 	for _, d := range info.Deps {
-		if d.Path != "github.com/belluikit/bellui" {
+		if !toolkit.Is(d.Path) {
 			continue
 		}
 		if d.Replace != nil {
-			return "bellui " + d.Version + " replaced by " + d.Replace.Path + " " + d.Replace.Version
+			return d.Path, "bellui " + d.Version + " replaced by " + d.Replace.Path + " " + d.Replace.Version
 		}
-		return "bellui " + d.Version
+		return d.Path, "bellui " + d.Version
 	}
-	return "an unknown bellui library"
+	return "", "an unknown bellui library"
 }
 
 // commandVersion is this command's version, which a library of the same

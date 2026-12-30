@@ -1,4 +1,4 @@
-//go:build !ci && !ios && !wasm && !test_web_driver && !mobile
+//go:build !ci && !ios && !wasm && !test_web_driver && !mobile && !tinygo && !noos && !tamago
 
 #import <Foundation/Foundation.h>
 #import <CoreServices/CoreServices.h>

@@ -1,9 +1,9 @@
 package layout
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // CrossAlign says where a flex box places a child on its cross axis: the
@@ -135,28 +135,25 @@ func (l *FlexHBoxLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return geo.NewSize(w, h)
 }
 
-func (l *FlexHBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
-	pad := l.padding()
-
+// widths returns the width each child gets in a row of width, 0 for one that
+// is hidden. more, if any, is added to the least a child without flex gets.
+func (l *FlexHBoxLayout) widths(objects []core.CanvasObject, width float32, more []float32) []float32 {
 	// Pass 1: compute fixed widths and total flex. A child with no flex gets
 	// its MinSize width plus what its FitWidth asks beyond that, given back as
 	// the row runs out of room (#1195).
 	var totalFixed, totalFlex, totalGive float32
-	fixed := make([]float32, len(objects))
+	widths := make([]float32, len(objects))
 	give := make([]float32, len(objects))
 	visible := 0
 	for i, o := range objects {
 		if !o.Visible() {
 			continue
 		}
-		if i < len(l.Flex) && l.Flex[i] > 0 {
+		if entry(l.Flex, i) > 0 {
 			totalFlex += l.Flex[i]
 		} else {
-			w := o.MinSize().Width
-			if i < len(l.MinWidth) && l.MinWidth[i] > w {
-				w = l.MinWidth[i]
-			}
-			fixed[i] = w
+			w := max(o.MinSize().Width, entry(l.MinWidth, i)) + entry(more, i)
+			widths[i] = w
 			give[i] = fitGive(o, w, entry(l.MaxWidth, i))
 			totalFixed += w
 			totalGive += give[i]
@@ -164,15 +161,90 @@ func (l *FlexHBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		visible++
 	}
 
-	spacing := pad * float32(max(0, visible-1))
-	keep := fitKeep(totalFixed+totalGive+spacing-size.Width, totalGive)
-	totalFixed += totalGive * keep
-	available := size.Width - totalFixed - spacing
-	if available < 0 {
-		available = 0
-	}
+	spacing := l.padding() * float32(max(0, visible-1))
+	keep := fitKeep(totalFixed+totalGive+spacing-width, totalGive)
+	available := max(width-(totalFixed+totalGive*keep)-spacing, 0)
 
-	// Pass 2: position and size each child.
+	// Pass 2: share what is left.
+	for i, o := range objects {
+		if !o.Visible() {
+			continue
+		}
+		w := widths[i] + give[i]*keep
+		if f := entry(l.Flex, i); f > 0 {
+			w = available * (f / totalFlex)
+		}
+		if minW := entry(l.MinWidth, i); minW > 0 && w < minW {
+			w = minW
+		}
+		if maxW := entry(l.MaxWidth, i); maxW > 0 && w > maxW {
+			w = maxW
+		}
+		widths[i] = w
+	}
+	return widths
+}
+
+// ask is who is asked for a width in a row that is height high. A child with
+// flex has a width already. One that is not stretched is as tall as it needs, so
+// it is asked at its MinHeight, if it has one.
+func (l *FlexHBoxLayout) ask(height float32) asked {
+	return func(i int) (float32, float32) {
+		if entry(l.Flex, i) > 0 {
+			return 0, 0
+		}
+		_, h := l.CrossAlign.place(height, 0, entry(l.MinHeight, i), entry(l.MaxHeight, i))
+		return h, entry(l.MaxWidth, i)
+	}
+}
+
+// widthsIn returns the width each child gets in a row of size: widths, and what
+// a child asks for because of its height as far as the row has room.
+func (l *FlexHBoxLayout) widthsIn(objects []core.CanvasObject, size geo.Size) []float32 {
+	widths := l.widths(objects, size.Width, nil)
+	return grant(objects, size.Height, widths, wishes(objects, widths, l.ask(size.Height)), func(more []float32) []float32 {
+		got := l.widths(objects, size.Width, more)
+		used, n := float32(0), 0
+		for i, o := range objects {
+			if o.Visible() {
+				used += got[i]
+				n++
+			}
+		}
+		if used+l.padding()*float32(max(n-1, 0)) > size.Width+0.01 {
+			return nil
+		}
+		return got
+	})
+}
+
+// WidthForHeight is the width of the row when each child gets the width it would
+// like at height: see [core.WidthForHeighter].
+//
+// Since: 2.0
+func (l *FlexHBoxLayout) WidthForHeight(objects []core.CanvasObject, height float32) float32 {
+	return rowWidthAt(objects, l.padding(), func(i int) float32 { return entry(l.MinWidth, i) }, l.ask(height))
+}
+
+// HeightForWidth returns the height of the tallest child, each at the width it
+// gets in a row of width and no less than its MinHeight.
+//
+// Since: 2.0
+func (l *FlexHBoxLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	widths := l.widths(objects, width, nil)
+	height := float32(0)
+	for i, o := range objects {
+		if o.Visible() {
+			height = max(height, o.HeightForWidth(widths[i]), entry(l.MinHeight, i))
+		}
+	}
+	return height
+}
+
+func (l *FlexHBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
+	pad := l.padding()
+	widths := l.widthsIn(objects, size)
+
 	x := float32(0)
 	first := true
 	for i, o := range objects {
@@ -182,23 +254,14 @@ func (l *FlexHBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		if !first {
 			x += pad
 		}
-
-		var w float32
-		if i < len(l.Flex) && l.Flex[i] > 0 && totalFlex > 0 {
-			w = available * (l.Flex[i] / totalFlex)
-		} else {
-			w = fixed[i] + give[i]*keep
-		}
-
-		if i < len(l.MinWidth) && l.MinWidth[i] > 0 && w < l.MinWidth[i] {
-			w = l.MinWidth[i]
-		}
-		if i < len(l.MaxWidth) && l.MaxWidth[i] > 0 && w > l.MaxWidth[i] {
-			w = l.MaxWidth[i]
-		}
+		w := widths[i]
 
 		// Cross axis (height): full stretch by default, clamped to [MinHeight, MaxHeight].
-		y, h := l.CrossAlign.place(size.Height, o.MinSize().Height, entry(l.MinHeight, i), entry(l.MaxHeight, i))
+		natural := float32(0)
+		if l.CrossAlign != CrossStretch {
+			natural = o.HeightForWidth(w)
+		}
+		y, h := l.CrossAlign.place(size.Height, natural, entry(l.MinHeight, i), entry(l.MaxHeight, i))
 
 		o.Move(geo.NewPos(x, y))
 		o.Resize(geo.NewSize(w, h))
@@ -282,6 +345,37 @@ func (l *FlexVBoxLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return geo.NewSize(w, h)
 }
 
+// across returns where child i, which is o, sits across a column of width, and
+// how wide it is: the full width by default, clamped to [MinWidth, MaxWidth].
+func (l *FlexVBoxLayout) across(o core.CanvasObject, i int, width float32) (x, w float32) {
+	natural := float32(0)
+	if l.CrossAlign != CrossStretch {
+		natural = o.MinSize().Width
+		if width > 0 {
+			natural += fitGive(o, natural, width) // #1198
+		}
+	}
+	return l.CrossAlign.place(width, natural, entry(l.MinWidth, i), entry(l.MaxWidth, i))
+}
+
+// HeightForWidth returns the sum of the heights the children need, each at the
+// width it gets in a column of width and no less than its MinHeight, with
+// padding between them.
+//
+// Since: 2.0
+func (l *FlexVBoxLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	height, count := float32(0), 0
+	for i, o := range objects {
+		if !o.Visible() {
+			continue
+		}
+		_, w := l.across(o, i, width)
+		height += max(o.HeightForWidth(w), entry(l.MinHeight, i))
+		count++
+	}
+	return height + l.padding()*float32(max(count-1, 0))
+}
+
 func (l *FlexVBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	pad := l.padding()
 
@@ -294,7 +388,8 @@ func (l *FlexVBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		if i < len(l.Flex) && l.Flex[i] > 0 {
 			totalFlex += l.Flex[i]
 		} else {
-			h := o.MinSize().Height
+			_, w := l.across(o, i, size.Width)
+			h := o.HeightForWidth(w)
 			if i < len(l.MinHeight) && l.MinHeight[i] > h {
 				h = l.MinHeight[i]
 			}
@@ -319,11 +414,13 @@ func (l *FlexVBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 			y += pad
 		}
 
+		x, w := l.across(o, i, size.Width)
+
 		var h float32
 		if i < len(l.Flex) && l.Flex[i] > 0 && totalFlex > 0 {
 			h = available * (l.Flex[i] / totalFlex)
 		} else {
-			h = o.MinSize().Height
+			h = o.HeightForWidth(w)
 		}
 
 		if i < len(l.MinHeight) && l.MinHeight[i] > 0 && h < l.MinHeight[i] {
@@ -332,13 +429,6 @@ func (l *FlexVBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		if i < len(l.MaxHeight) && l.MaxHeight[i] > 0 && h > l.MaxHeight[i] {
 			h = l.MaxHeight[i]
 		}
-
-		// Cross axis (width): full stretch by default, clamped to [MinWidth, MaxWidth].
-		natural := o.MinSize().Width
-		if l.CrossAlign != CrossStretch && size.Width > 0 {
-			natural += fitGive(o, natural, size.Width) // #1198
-		}
-		x, w := l.CrossAlign.place(size.Width, natural, entry(l.MinWidth, i), entry(l.MaxWidth, i))
 
 		o.Move(geo.NewPos(x, y))
 		o.Resize(geo.NewSize(w, h))

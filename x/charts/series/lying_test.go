@@ -6,12 +6,12 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // exchanged returns the coordinate system of an upright plot, 300 by 200, and of
@@ -40,7 +40,7 @@ func exchanged(inverse bool) (up, lying *coord.Cartesian2D) {
 func corners(o core.CanvasObject) (geo.Position, geo.Position) {
 	p, q := o.Position(), geo.Position{}
 	if l, ok := o.(*canvas.Line); ok {
-		p, q = l.Position1, l.Position2
+		p, q = l.Position1(), l.Position2()
 	} else {
 		q = geo.NewPos(p.X+o.Size().Width, p.Y+o.Size().Height)
 	}
@@ -225,10 +225,10 @@ func TestBoxplot_WhiskersOutsideTheBox(t *testing.T) {
 		})
 		whiskers := 0
 		for _, o := range objs {
-			if l, ok := o.(*canvas.Line); ok && l.Position1.X == l.Position2.X {
+			if l, ok := o.(*canvas.Line); ok && l.Position1().X == l.Position2().X {
 				whiskers++
-				if h := max(l.Position1.Y, l.Position2.Y) - min(l.Position1.Y, l.Position2.Y); math.Abs(float64(h-10)) > 0.02 {
-					t.Errorf("inverse=%v: a whisker from %v to %v, want it 10 long", inverse, l.Position1, l.Position2)
+				if h := max(l.Position1().Y, l.Position2().Y) - min(l.Position1().Y, l.Position2().Y); math.Abs(float64(h-10)) > 0.02 {
+					t.Errorf("inverse=%v: a whisker from %v to %v, want it 10 long", inverse, l.Position1(), l.Position2())
 				}
 			}
 		}

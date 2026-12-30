@@ -4,18 +4,18 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver"
-	internal_widget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	_ "github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	internal_widget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	_ "github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -521,6 +521,8 @@ func (o *objectTree) MinSize() geo.Size {
 	return o.size
 }
 
+func (o *objectTree) HeightForWidth(float32) float32 { return o.MinSize().Height }
+
 func (o objectTree) Visible() bool {
 	return !o.hidden
 }
@@ -575,6 +577,8 @@ func (s *scrollable) Hide() {
 func (s *scrollable) MinSize() geo.Size {
 	return geo.NewSize(1, 1)
 }
+
+func (s *scrollable) HeightForWidth(float32) float32 { return s.MinSize().Height }
 
 func (s *scrollable) Move(position geo.Position) {
 	s.pos = position
@@ -638,7 +642,7 @@ func TestClipsOfMatchesSeparateChecks(t *testing.T) {
 
 	for name, obj := range map[string]core.CanvasObject{
 		"scroll":          container.NewVScroll(widget.NewLabel("x")),
-		"clip container":  &bellui.Container{ClipToBounds: true},
+		"clip container":  bellui.With(&bellui.Container{}, func(c *bellui.Container) { c.SetClipToBounds(true) }),
 		"plain container": &bellui.Container{},
 		"card":            card,
 		"path clip":       pathClip,
@@ -737,16 +741,16 @@ func TestFindObjectAtPositionMatching_NestedClip(t *testing.T) {
 func TestWalkVisibleObjectTree_NestedClip(t *testing.T) {
 	inside := canvas.NewRectangle(color.White)
 	inner := container.NewWithoutLayout(inside)
-	inner.ClipToBounds = true
+	inner.SetClipToBounds(true)
 	inner.Resize(geo.NewSize(100, 100))
 	inner.Move(geo.NewPos(50, -40))
 	away := canvas.NewRectangle(color.White)
 	gone := container.NewWithoutLayout(away)
-	gone.ClipToBounds = true
+	gone.SetClipToBounds(true)
 	gone.Resize(geo.NewSize(20, 20))
 	gone.Move(geo.NewPos(300, 0))
 	outer := container.NewWithoutLayout(inner, gone)
-	outer.ClipToBounds = true
+	outer.SetClipToBounds(true)
 	outer.Resize(geo.NewSize(120, 80))
 	outer.Move(geo.NewPos(10, 10))
 

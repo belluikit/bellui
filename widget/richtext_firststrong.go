@@ -1,9 +1,9 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/textdir"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/textdir"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // A RichText paragraph whose text takes its direction from its letters

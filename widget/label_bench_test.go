@@ -4,11 +4,11 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // BenchmarkLabelSetText measures re-texting a shown label, the per-label cost
@@ -21,7 +21,7 @@ func BenchmarkLabelSetText(b *testing.B) {
 		labels[i] = NewLabel("0")
 		objs[i] = labels[i]
 	}
-	box := &bellui.Container{Layout: layout.NewGridWrapLayout(geo.NewSize(48, 20)), Objects: objs}
+	box := bellui.NewContainer(layout.NewGridWrapLayout(geo.NewSize(48, 20)), objs...)
 	w := test.NewTempWindow(b, box)
 	w.Resize(geo.NewSize(800, 600))
 	texts := make([]string, 1000)

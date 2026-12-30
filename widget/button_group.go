@@ -1,21 +1,25 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
+	"slices"
+
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 )
 
 // ButtonGroup is an MD3 connected group of buttons sharing borders.
 //
-// Disabling the group disables each of its buttons, including one added to
-// Buttons while it is disabled, and enabling it enables again only the
+// Disabling the group disables each of its buttons, including one added
+// while it is disabled, and enabling it enables again only the
 // buttons the group disabled: a button the app disabled on its own stays
 // disabled (#1212).
 type ButtonGroup struct {
 	DisableableWidget
-	Buttons []*Button
+	buttons []*Button
 
 	// disabledByGroup holds the buttons Disable switched off, for Enable to
 	// switch back on.
@@ -45,7 +49,7 @@ func (g *ButtonGroup) disableButtons() {
 	if !g.Disabled() {
 		return
 	}
-	for _, btn := range g.Buttons {
+	for _, btn := range g.buttons {
 		if btn == nil || btn.Disabled() {
 			continue
 		}
@@ -59,14 +63,55 @@ func NewButtonGroup(buttons ...*Button) *ButtonGroup {
 	for _, btn := range buttons {
 		btn.ExtendBaseWidget(btn)
 	}
-	g := &ButtonGroup{Buttons: buttons}
+	g := &ButtonGroup{buttons: slices.Clone(buttons)}
 	g.ExtendBaseWidget(g)
 	return g
+}
+
+// Buttons is the list of buttons in the group. It is a copy.
+//
+// Since: 2.0
+func (g *ButtonGroup) Buttons() []*Button {
+	own.Check()
+	return slices.Clone(g.buttons)
+}
+
+// SetButtons replaces the buttons in the group. In a disabled group the new ones
+// are disabled too, and those that leave it are enabled again if the group had
+// disabled them.
+//
+// Since: 2.0
+func (g *ButtonGroup) SetButtons(buttons []*Button) {
+	own.Check()
+	if slices.Equal(g.buttons, buttons) {
+		return
+	}
+	g.buttons = slices.Clone(buttons)
+	for _, btn := range g.buttons {
+		btn.ExtendBaseWidget(btn)
+	}
+	g.disabledByGroup = slices.DeleteFunc(g.disabledByGroup, func(btn *Button) bool {
+		left := !slices.Contains(g.buttons, btn)
+		if left {
+			btn.Enable()
+		}
+		return left
+	})
+	g.disableButtons()
+	g.stateChanged(tree.Layout)
 }
 
 func (g *ButtonGroup) MinSize() geo.Size {
 	g.ExtendBaseWidget(g)
 	return g.BaseWidget.MinSize()
+}
+
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (g *ButtonGroup) HeightForWidth(width float32) float32 {
+	g.ExtendBaseWidget(g)
+	return g.BaseWidget.HeightForWidth(width)
 }
 
 func (g *ButtonGroup) CreateRenderer() core.WidgetRenderer {
@@ -87,7 +132,7 @@ type buttonGroupRenderer struct {
 func (r *buttonGroupRenderer) MinSize() geo.Size {
 	w := float32(0)
 	h := float32(0)
-	for _, btn := range r.group.Buttons {
+	for _, btn := range r.group.buttons {
 		min := btn.MinSize()
 		w += min.Width
 		if min.Height > h {
@@ -98,12 +143,12 @@ func (r *buttonGroupRenderer) MinSize() geo.Size {
 }
 
 func (r *buttonGroupRenderer) Layout(size geo.Size) {
-	n := len(r.group.Buttons)
+	n := len(r.group.buttons)
 	if n == 0 {
 		return
 	}
 	btnW := size.Width / float32(n)
-	for i, btn := range r.group.Buttons {
+	for i, btn := range r.group.buttons {
 		btn.Move(geo.NewPos(float32(i)*btnW, 0))
 		btn.Resize(geo.NewSize(btnW, size.Height))
 	}
@@ -114,28 +159,18 @@ func (r *buttonGroupRenderer) Layout(size geo.Size) {
 
 func (r *buttonGroupRenderer) Refresh() {
 	r.updateButtons()
-	r.group.disableButtons() // a button added while the group is disabled
-	for _, btn := range r.group.Buttons {
+	r.group.disableButtons() // one the app enabled meanwhile
+	for _, btn := range r.group.buttons {
 		btn.Refresh()
 	}
 	r.Layout(r.group.Size())
 	canvas.Refresh(r.group.super())
 }
 
-// updateButtons re-syncs the drawn objects with the group's current Buttons,
-// the radioGroupRenderer.updateItems pattern.
-//
-// Buttons is a public field, so it can be appended to, replaced or truncated
-// at any time. Capturing it once at CreateRenderer left the canvas drawing the
-// original buttons while Layout and MinSize measured the live slice — added
-// buttons never appeared, removed ones lingered, and the two disagreed about
-// sizing (#203). Buttons that arrive after construction are extended here,
-// since only NewButtonGroup does that at build time; ExtendBaseWidget is
-// idempotent, so re-extending the existing ones costs nothing.
+// updateButtons draws the buttons the group has now (#203).
 func (r *buttonGroupRenderer) updateButtons() {
-	objects := make([]core.CanvasObject, 0, len(r.group.Buttons))
-	for _, btn := range r.group.Buttons {
-		btn.ExtendBaseWidget(btn)
+	objects := make([]core.CanvasObject, 0, len(r.group.buttons))
+	for _, btn := range r.group.buttons {
 		objects = append(objects, btn)
 	}
 	r.SetObjects(objects)

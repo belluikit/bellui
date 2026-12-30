@@ -9,14 +9,14 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/internal/scale"
-	"github.com/belluikit/bellui/internal/textinput"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/internal/textinput"
 )
 
 // Platform-neutral half of the mobile screen-reader backends (pre-rebrand tracker #488): flattens
@@ -82,6 +82,7 @@ const (
 	mobileA11yFlagEscapes                   // the dismiss gesture closes the innermost overlay (#592)
 	mobileA11yFlagBackdrop                  // the backdrop behind a pop-up: under every other element at a touch (#592)
 	mobileA11yFlagReturnFocus               // a pop-up it opened closed this frame: the reader's cursor goes back to it (#592)
+	mobileA11yFlagCursor                    // the part the focused widget names, such as a calendar's day (#2113), or what Tab moved the focus to (#2135): the reader's cursor follows it
 )
 
 // Action kinds the bridges send back through the dispatch exports. 5 is the
@@ -207,6 +208,52 @@ type a11yWindowState struct {
 	// overlay when the reader's cursor was on no element, as it is while a
 	// field is edited.
 	focused core.CanvasObject
+	// activeDescendant is the part of focused that focused says the focus is
+	// on, or nil when it names none.
+	activeDescendant any
+	// cursor is the element activeDescendant last was, by its NodeID or else
+	// its object, and cursorAway says that it has been out of sight since;
+	// cursorSeen is per gather.
+	cursor                 any
+	cursorAway, cursorSeen bool
+	// tabMoves is canvas.tabMoves when the reader was last sent after Tab, and
+	// tabbedLabel what canvas.tabbedTo was called then.
+	tabMoves    uint
+	tabbedLabel string
+}
+
+// followsTab reports whether the reader's cursor should be on n, the focused
+// element, because Tab moved the focus there (#2135). Focus from a tap or from
+// code moves no reader. A text field is left to the editing code, which takes
+// the reader there itself. Once the label changes, as a running clock's does,
+// the reader is no longer sent: it may have gone on since.
+func (st *a11yWindowState) followsTab(c *canvas, n *accessibility.Node, role int) bool {
+	if c.tabbedTo == nil || st.activeDescendant != nil || mobileA11yTextInputRole(role) {
+		return false
+	}
+	if st.tabMoves != c.tabMoves {
+		st.tabMoves, st.tabbedLabel = c.tabMoves, n.Label
+		st.cursor = nil // a new move, also back to where the last one went
+	} else if n.Label != st.tabbedLabel {
+		c.tabbedTo = nil
+		return false
+	}
+	return true
+}
+
+// cursorOn records that the focused widget's cursor is on n, and reports
+// whether the reader's cursor should be there too. It should not when n was
+// only scrolled out of sight and back: the reader may have gone on since.
+func (st *a11yWindowState) cursorOn(n *accessibility.Node) bool {
+	at := n.NodeID
+	if at == nil {
+		at = n.Object
+	}
+	st.cursorSeen = true
+	if at != st.cursor {
+		st.cursor, st.cursorAway = at, false
+	}
+	return !st.cursorAway
 }
 
 // The gather runs on the main goroutine (from the paint loop), but the
@@ -268,12 +315,23 @@ func (w *window) mobileA11yGather() (nodes []mobileA11yNode, removed []uintptr) 
 
 	st.escapes = mobileA11yWindowEscapeCloser(w) != nil
 	returnTo := st.trackOpeners(w, c)
+	if focusedObj != st.focused {
+		st.cursor, st.cursorAway = nil, false
+	}
+	if c.tabbedTo != c.Focused() {
+		c.tabbedTo = nil
+	}
+	st.cursorSeen = false
 	st.focused = focusedObj
+	st.activeDescendant = accessibility.ActiveDescendant(focusedObj)
 	seen := make(map[core.CanvasObject]bool, len(st.handles))
 	seenVirtual := make(map[any]bool, len(st.virtual))
 	named := make(map[*accessibility.Node]bool) // texts read as part of a cell's name
 	for _, n := range forest {
 		nodes = w.flattenA11yNode(n, st, focusedObj, seen, seenVirtual, named, 0, nodes)
+	}
+	if !st.cursorSeen {
+		st.cursorAway = true
 	}
 	mobileA11ySortGridChildren(nodes)
 	for _, o := range returnTo {
@@ -450,8 +508,11 @@ func (w *window) a11yWireNode(n *accessibility.Node, st *a11yWindowState, focuse
 	if st.escapes {
 		flags |= mobileA11yFlagEscapes // a dismissable element still uses its own action first
 	}
-	if n.Object != nil && n.Object == focusedObj {
+	if accessibility.NodeFocused(n, focusedObj, st.activeDescendant) {
 		flags |= mobileA11yFlagFocused
+		if (st.activeDescendant != nil || st.followsTab(w.canvas, n, role)) && st.cursorOn(n) {
+			flags |= mobileA11yFlagCursor
+		}
 	}
 	node := mobileA11yNode{
 		handle:     handle,

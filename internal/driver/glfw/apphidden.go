@@ -7,7 +7,7 @@ import (
 
 	"github.com/belluikit/glfw"
 
-	"github.com/belluikit/bellui/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/desktop"
 )
 
 var _ desktop.AppVisibilityDriver = (*gLDriver)(nil)
@@ -78,6 +78,11 @@ func (w *window) minimized() bool {
 		w = parent
 	}
 	return false
+}
+
+// onScreen reports whether the window can be seen, though others may cover it.
+func (w *window) onScreen() bool {
+	return w.visible && !w.minimized() && !platformAppHidden()
 }
 
 // iconifyChanged is GLFW's callback for a window minimized or restored.

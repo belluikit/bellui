@@ -5,12 +5,14 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/internal/mathutil"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/internal/mathutil"
 )
 
 // CandlestickData holds OHLC data for one candlestick.
@@ -172,12 +174,11 @@ func (r *candlestickRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			if wick[0] >= bodyLo && wick[0] <= bodyHi {
 				continue
 			}
-			objects = append(objects, &canvas.Line{
-				Position1:   place.pos(cx, wick[0]),
-				Position2:   place.pos(cx, wick[1]),
-				StrokeColor: c,
-				StrokeWidth: wickWidth,
-			})
+			objects = append(objects, bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(place.pos(cx, wick[0]))
+				l.SetPosition2(place.pos(cx, wick[1]))
+				l.SetStrokeWidth(wickWidth)
+			}))
 		}
 
 		// Animation

@@ -7,9 +7,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestRichText_rowAtY_LazyAnalytic (pre-rebrand tracker #160) checks the lazy row-at-Y inverse is exact
@@ -17,7 +17,7 @@ import (
 // any additional lines (the click/gutter-tap hot path on a huge document).
 func TestRichText_rowAtY_LazyAnalytic(t *testing.T) {
 	e, _ := newLargeWrappedEntry(t, 50000)
-	p := &e.text
+	p := &e.textView
 	require.True(t, p.lazy)
 
 	s := p.stride()
@@ -45,10 +45,10 @@ func TestRichText_rowAtY_SkipsFolds(t *testing.T) {
 	line0 := rowsOfLine(e, 0)
 	require.GreaterOrEqual(t, len(line0), 2)
 
-	e.HiddenRanges = []LineRange{{Start: 0, End: 1}} // fold the wrapped first line
+	e.hiddenRanges = []LineRange{{Start: 0, End: 1}} // fold the wrapped first line
 	e.Refresh()
 
-	p := &e.text
+	p := &e.textView
 	s := p.stride()
 	top0 := p.contentTopOffset()
 
@@ -81,8 +81,8 @@ func TestLabel_SelectAcrossWrap_PreservesSpace(t *testing.T) {
 	test.NewTempApp(t)
 	const text = "the quick brown fox jumps over the lazy dog"
 	l := NewLabel(text)
-	l.Wrapping = bellui.TextWrapWord
-	l.Selectable = true
+	l.wrapping = bellui.TextWrapWord
+	l.selectable = true
 	w := test.NewWindow(l)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(90, 200)) // narrow ⇒ several word-wrapped rows
@@ -101,8 +101,8 @@ func TestRichText_SelectAcrossWrap_PreservesSpace(t *testing.T) {
 	test.NewTempApp(t)
 	const text = "alpha beta gamma delta epsilon zeta eta theta"
 	rt := NewRichTextWithText(text)
-	rt.Wrapping = bellui.TextWrapWord
-	rt.Selectable = true
+	rt.wrapping = bellui.TextWrapWord
+	rt.selectable = true
 	w := test.NewWindow(rt)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(90, 200))
@@ -124,8 +124,8 @@ func TestRichText_MixedSegment_SelectAcrossWrap_PreservesSpace(t *testing.T) {
 	seg1 := &TextSegment{Style: RichTextStyleInline, Text: "Alpha "}
 	seg2 := &TextSegment{Style: RichTextStyleInline, Text: "bravo charlie delta echo foxtrot golf hotel"}
 	rt := NewRichText(seg1, seg2)
-	rt.Wrapping = bellui.TextWrapWord
-	rt.Selectable = true
+	rt.wrapping = bellui.TextWrapWord
+	rt.selectable = true
 	w := test.NewWindow(rt)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(110, 200))
@@ -167,8 +167,8 @@ func TestRichText_MixedSegment_SelectAcrossWrap_WidthSweep(t *testing.T) {
 				segs[i] = &TextSegment{Style: RichTextStyleInline, Text: p}
 			}
 			rt := NewRichText(segs...)
-			rt.Wrapping = bellui.TextWrapWord
-			rt.Selectable = true
+			rt.wrapping = bellui.TextWrapWord
+			rt.selectable = true
 			w := test.NewWindow(rt)
 			w.Resize(geo.NewSize(wpx, 400))
 			rt.Refresh()

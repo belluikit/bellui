@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // TestStyledLineLayoutHitTestBoxesLTR pins the box-aware inverse of BoxCaretX in

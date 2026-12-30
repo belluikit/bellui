@@ -4,10 +4,10 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/driver/software"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/driver/software"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -104,7 +104,7 @@ func TestPath_RenderFill(t *testing.T) {
 		p.LineTo(50, 50)
 		p.Close()
 	})
-	p.FillColor = color.NRGBA{R: 255, A: 255}
+	p.SetFillColor(color.NRGBA{R: 255, A: 255})
 	p.Resize(geo.NewSize(50, 50))
 
 	c := software.NewCanvas()
@@ -121,8 +121,8 @@ func TestPath_RenderStroke(t *testing.T) {
 		p.LineTo(50, 50)
 		p.Close()
 	})
-	p.StrokeColor = color.NRGBA{B: 255, A: 255}
-	p.StrokeWidth = 2
+	p.SetStrokeColor(color.NRGBA{B: 255, A: 255})
+	p.SetStrokeWidth(2)
 	p.Resize(geo.NewSize(50, 50))
 
 	c := software.NewCanvas()
@@ -138,9 +138,9 @@ func TestPath_RenderCurve(t *testing.T) {
 		p.CubicTo(0, 0, 50, 0, 50, 50)
 		p.Close()
 	})
-	p.FillColor = color.NRGBA{G: 200, A: 255}
-	p.StrokeColor = color.Black
-	p.StrokeWidth = 2
+	p.SetFillColor(color.NRGBA{G: 200, A: 255})
+	p.SetStrokeColor(color.Black)
+	p.SetStrokeWidth(2)
 	p.Resize(geo.NewSize(50, 50))
 
 	c := software.NewCanvas()
@@ -155,9 +155,9 @@ func TestPath_RenderDash(t *testing.T) {
 		p.MoveTo(5, 25)
 		p.LineTo(95, 25)
 	})
-	p.StrokeColor = color.NRGBA{R: 255, A: 255}
-	p.StrokeWidth = 3
-	p.DashPattern = []float32{8, 4}
+	p.SetStrokeColor(color.NRGBA{R: 255, A: 255})
+	p.SetStrokeWidth(3)
+	p.SetDashPattern([]float32{8, 4})
 	p.Resize(geo.NewSize(100, 50))
 
 	c := software.NewCanvas()
@@ -184,8 +184,8 @@ func TestPath_FillRuleWinding(t *testing.T) {
 		p.LineTo(35, 15)
 		p.Close()
 	})
-	p.FillColor = color.NRGBA{R: 0, G: 150, B: 255, A: 255}
-	p.FillRule = canvas.FillRuleWinding
+	p.SetFillColor(color.NRGBA{R: 0, G: 150, B: 255, A: 255})
+	p.SetFillRule(canvas.FillRuleWinding)
 	p.Resize(geo.NewSize(50, 50))
 
 	c := software.NewCanvas()
@@ -212,8 +212,8 @@ func TestPath_FillRuleEvenOdd(t *testing.T) {
 		p.LineTo(15, 35)
 		p.Close()
 	})
-	p.FillColor = color.NRGBA{R: 255, G: 100, B: 0, A: 255}
-	p.FillRule = canvas.FillRuleEvenOdd
+	p.SetFillColor(color.NRGBA{R: 255, G: 100, B: 0, A: 255})
+	p.SetFillRule(canvas.FillRuleEvenOdd)
 	p.Resize(geo.NewSize(50, 50))
 
 	c := software.NewCanvas()

@@ -26,15 +26,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/dialog"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/dialog"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 type probe struct {
@@ -58,22 +58,21 @@ func main() {
 	p := &probe{shown: widget.NewLabel("")}
 
 	menuButton := widget.NewButton("Menu", nil)
-	menuButton.OnTapped = func() {
+	menuButton.SetOnTapped(func() {
 		picked := false
 		item := func(name string) *bellui.MenuItem {
 			return bellui.NewMenuItem(name, func() { picked = true; p.log("menu picked %s", name) })
 		}
 		m := widget.NewPopUpMenu(bellui.NewMenu("", item("One"), item("Two"), item("Three")), w.Canvas())
-		m.OnDismiss = func() {
+		m.SetOnDismiss(func() {
 			if !picked {
 				p.log("menu closed")
 			}
-			m.Hide()
-		}
+		})
 		pos := bellui.CurrentApp().Driver().AbsolutePositionForObject(menuButton)
 		m.ShowAtPosition(pos.Add(geo.NewPos(0, menuButton.Size().Height)))
 		p.log("menu opened")
-	}
+	})
 
 	dialogButton := widget.NewButton("Dialog", func() {
 		d := dialog.NewInformation("hwkeyprobe", "Nothing here has the focus. Press Escape.", w)

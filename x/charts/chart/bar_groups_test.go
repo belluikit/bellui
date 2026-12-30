@@ -5,15 +5,15 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/component"
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/component"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 var (
@@ -42,7 +42,7 @@ func drawnBars(c *Chart, objs []core.CanvasObject, col color.Color) (bars []coor
 	plot := c.renderSnap.plotRect
 	for _, o := range objs {
 		rect, ok := o.(*canvas.Rectangle)
-		if ok && rect.FillColor == col && rect.Position().Y+rect.Size().Height <= plot.Y+plot.H+0.5 {
+		if ok && rect.FillColor() == col && rect.Position().Y+rect.Size().Height <= plot.Y+plot.H+0.5 {
 			bars = append(bars, coord.Rect{X: rect.Position().X, Y: rect.Position().Y, W: rect.Size().Width, H: rect.Size().Height})
 		}
 	}

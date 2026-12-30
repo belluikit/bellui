@@ -5,17 +5,22 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/same"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 type titleBarButtonMode int
@@ -42,16 +47,20 @@ var _ core.Widget = (*InnerWindow)(nil)
 type InnerWindow struct {
 	widget.DisableableWidget
 
-	CloseIntercept                                      func()                 `json:"-"`
-	OnDragged, OnResized                                func(*event.DragEvent) `json:"-"`
-	OnMinimized, OnMaximized, OnTappedBar, OnTappedIcon func()                 `json:"-"`
-	Icon                                                bellui.Resource
+	closeIntercept func()
 
-	// Alignment allows an inner window to specify if the buttons should be on the left
-	// (`ButtonAlignLeading`) or right of the window border.
-	//
-	// Since: 1.0
-	Alignment widget.ButtonAlign
+	onDragged, onResized                                func(*event.DragEvent)
+	onMinimized, onMaximized, onTappedBar, onTappedIcon func()
+
+	draggedListeners, resizedListeners                                              listen.List[func(*event.DragEvent)]
+	minimizedListeners, maximizedListeners, tappedBarListeners, tappedIconListeners listen.List[func()]
+
+	icon      bellui.Resource
+	alignment widget.ButtonAlign // see SetAlignment
+
+	// manager moves, resizes and raises the window, when it is in a
+	// MultipleWindows. It hooks in here and leaves the handlers to the app.
+	manager *MultipleWindows
 
 	title     string
 	content   *bellui.Container
@@ -67,6 +76,293 @@ func NewInnerWindow(title string, content core.CanvasObject) *InnerWindow {
 	w := &InnerWindow{title: title, content: NewPadded(content)}
 	w.ExtendBaseWidget(w)
 	return w
+}
+
+// CloseIntercept returns the function [InnerWindow.SetCloseIntercept] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) CloseIntercept() func() {
+	own.Check()
+	return w.closeIntercept
+}
+
+// SetCloseIntercept sets what the close button does instead of closing the
+// window. With nil the button closes it.
+//
+// Since: 2.0
+func (w *InnerWindow) SetCloseIntercept(f func()) {
+	own.Check()
+	w.closeIntercept = f
+}
+
+// Icon returns the icon in the title bar, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) Icon() bellui.Resource {
+	own.Check()
+	return w.icon
+}
+
+// SetIcon changes the icon in the title bar. With nil there is none.
+//
+// Since: 2.0
+func (w *InnerWindow) SetIcon(icon bellui.Resource) {
+	own.Check()
+	if same.Value(w.icon, icon) {
+		return
+	}
+	w.icon = icon
+	intWidget.StateChanged(w, tree.Layout)
+}
+
+// Alignment returns the side of the title bar [InnerWindow.SetAlignment] put the
+// buttons on.
+//
+// Since: 2.0
+func (w *InnerWindow) Alignment() widget.ButtonAlign {
+	own.Check()
+	return w.alignment
+}
+
+// SetAlignment puts the buttons on the leading ([widget.ButtonAlignLeading]) or
+// trailing ([widget.ButtonAlignTrailing]) side of the title bar. The default,
+// [widget.ButtonAlignCenter], is the side the platform's own windows have them.
+//
+// Since: 2.0
+func (w *InnerWindow) SetAlignment(alignment widget.ButtonAlign) {
+	own.Check()
+	if w.alignment == alignment {
+		return
+	}
+	w.alignment = alignment
+	intWidget.StateChanged(w, tree.Layout)
+}
+
+// OnDragged returns the handler [InnerWindow.SetOnDragged] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) OnDragged() func(*event.DragEvent) {
+	own.Check()
+	return w.onDragged
+}
+
+// SetOnDragged sets the handler of a drag of the title bar. A window in a
+// [MultipleWindows] has moved by then.
+//
+// Since: 2.0
+func (w *InnerWindow) SetOnDragged(f func(*event.DragEvent)) {
+	own.Check()
+	w.onDragged = f
+}
+
+// AddDraggedListener adds a listener for a drag of the title bar. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (w *InnerWindow) AddDraggedListener(f func(*event.DragEvent)) (remove func()) {
+	own.Check()
+	return w.draggedListeners.Add(f)
+}
+
+// OnResized returns the handler [InnerWindow.SetOnResized] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) OnResized() func(*event.DragEvent) {
+	own.Check()
+	return w.onResized
+}
+
+// SetOnResized sets the handler of a drag of the resize corner. A window in a
+// [MultipleWindows] has its new size by then.
+//
+// Since: 2.0
+func (w *InnerWindow) SetOnResized(f func(*event.DragEvent)) {
+	own.Check()
+	w.onResized = f
+}
+
+// AddResizedListener adds a listener for a drag of the resize corner. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (w *InnerWindow) AddResizedListener(f func(*event.DragEvent)) (remove func()) {
+	own.Check()
+	return w.resizedListeners.Add(f)
+}
+
+// OnMinimized returns the handler [InnerWindow.SetOnMinimized] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) OnMinimized() func() {
+	own.Check()
+	return w.onMinimized
+}
+
+// SetOnMinimized sets what the minimise button does. Without it the button is disabled, and
+// hidden on a phone or tablet.
+//
+// Since: 2.0
+func (w *InnerWindow) SetOnMinimized(f func()) {
+	own.Check()
+	had := w.onMinimized != nil
+	w.onMinimized = f
+	if had != (f != nil) {
+		intWidget.StateChanged(w, tree.Layout) // the button comes or goes, or is disabled
+	}
+}
+
+// AddMinimizedListener adds a listener for a tap of the minimise button. It does not enable
+// the button, as a handler does. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (w *InnerWindow) AddMinimizedListener(f func()) (remove func()) {
+	own.Check()
+	return w.minimizedListeners.Add(f)
+}
+
+// OnMaximized returns the handler [InnerWindow.SetOnMaximized] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) OnMaximized() func() {
+	own.Check()
+	return w.onMaximized
+}
+
+// SetOnMaximized sets what the maximise button does. Without it the button is disabled, and
+// hidden on a phone or tablet.
+//
+// Since: 2.0
+func (w *InnerWindow) SetOnMaximized(f func()) {
+	own.Check()
+	had := w.onMaximized != nil
+	w.onMaximized = f
+	if had != (f != nil) {
+		intWidget.StateChanged(w, tree.Layout) // the button comes or goes, or is disabled
+	}
+}
+
+// AddMaximizedListener adds a listener for a tap of the maximise button. It does not enable
+// the button, as a handler does. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (w *InnerWindow) AddMaximizedListener(f func()) (remove func()) {
+	own.Check()
+	return w.maximizedListeners.Add(f)
+}
+
+// OnTappedBar returns the handler [InnerWindow.SetOnTappedBar] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) OnTappedBar() func() {
+	own.Check()
+	return w.onTappedBar
+}
+
+// SetOnTappedBar sets the handler of a tap on the title bar.
+//
+// Since: 2.0
+func (w *InnerWindow) SetOnTappedBar(f func()) {
+	own.Check()
+	w.onTappedBar = f
+}
+
+// AddTappedBarListener adds a listener for a tap on the title bar. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (w *InnerWindow) AddTappedBarListener(f func()) (remove func()) {
+	own.Check()
+	return w.tappedBarListeners.Add(f)
+}
+
+// OnTappedIcon returns the handler [InnerWindow.SetOnTappedIcon] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) OnTappedIcon() func() {
+	own.Check()
+	return w.onTappedIcon
+}
+
+// SetOnTappedIcon sets the handler of a tap on the icon. Without it the icon takes no
+// tap.
+//
+// Since: 2.0
+func (w *InnerWindow) SetOnTappedIcon(f func()) {
+	own.Check()
+	had := w.onTappedIcon != nil
+	w.onTappedIcon = f
+	if had != (f != nil) {
+		intWidget.StateChanged(w, tree.Layout) // the button comes or goes, or is disabled
+	}
+}
+
+// AddTappedIconListener adds a listener for a tap on the icon. It does not make the
+// icon take taps, as a handler does. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (w *InnerWindow) AddTappedIconListener(f func()) (remove func()) {
+	own.Check()
+	return w.tappedIconListeners.Add(f)
+}
+
+// fireDragged tells the handler and then the listeners of a drag of the title bar.
+func (w *InnerWindow) fireDragged(ev *event.DragEvent) {
+	if w.manager != nil {
+		w.manager.dragged(w, ev)
+	}
+	if f := w.onDragged; f != nil {
+		f(ev)
+	}
+	w.draggedListeners.Each(func(f func(*event.DragEvent)) { f(ev) })
+}
+
+// fireResized tells the handler and then the listeners of a drag of the resize corner.
+func (w *InnerWindow) fireResized(ev *event.DragEvent) {
+	if w.manager != nil {
+		w.manager.resized(w, ev)
+	}
+	if f := w.onResized; f != nil {
+		f(ev)
+	}
+	w.resizedListeners.Each(func(f func(*event.DragEvent)) { f(ev) })
+}
+
+// fireMinimized tells the handler and then the listeners that the minimise button was tapped.
+func (w *InnerWindow) fireMinimized() {
+	if f := w.onMinimized; f != nil {
+		f()
+	}
+	w.minimizedListeners.Each(func(f func()) { f() })
+}
+
+// fireMaximized tells the handler and then the listeners that the maximise button was tapped.
+func (w *InnerWindow) fireMaximized() {
+	if f := w.onMaximized; f != nil {
+		f()
+	}
+	w.maximizedListeners.Each(func(f func()) { f() })
+}
+
+// fireTappedBar tells the handler and then the listeners of a tap on the title bar.
+func (w *InnerWindow) fireTappedBar() {
+	if w.manager != nil {
+		w.manager.raise(w)
+	}
+	if f := w.onTappedBar; f != nil {
+		f()
+	}
+	w.tappedBarListeners.Each(func(f func()) { f() })
+}
+
+// fireTappedIcon tells the handler and then the listeners of a tap on the icon.
+func (w *InnerWindow) fireTappedIcon() {
+	if f := w.onTappedIcon; f != nil {
+		f()
+	}
+	w.tappedIconListeners.Each(func(f func()) { f() })
 }
 
 func (w *InnerWindow) Close() {
@@ -103,11 +399,11 @@ func (w *InnerWindow) CreateRenderer() core.WidgetRenderer {
 	th := w.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	min := newBorderButton(theme.WindowMinimizeIcon(), modeMinimize, th, w.OnMinimized)
-	max := newBorderButton(theme.WindowMaximizeIcon(), modeMaximize, th, w.OnMaximized)
+	min := newBorderButton(theme.WindowMinimizeIcon(), modeMinimize, th, w.fireMinimized)
+	max := newBorderButton(theme.WindowMaximizeIcon(), modeMaximize, th, w.fireMaximized)
 
 	close := newBorderButton(theme.WindowCloseIcon(), modeClose, th, func() {
-		if f := w.CloseIntercept; f != nil {
+		if f := w.closeIntercept; f != nil {
 			f()
 		} else {
 			w.Close()
@@ -115,16 +411,12 @@ func (w *InnerWindow) CreateRenderer() core.WidgetRenderer {
 	})
 	buttons := NewCenter(NewHBox(close, min, max))
 
-	borderIcon := newBorderButton(w.Icon, modeIcon, th, func() {
-		if f := w.OnTappedIcon; f != nil {
-			f()
-		}
-	})
-	if w.Icon == nil {
+	borderIcon := newBorderButton(w.icon, modeIcon, th, w.fireTappedIcon)
+	if w.icon == nil {
 		borderIcon.Hide()
 	}
 	title := newDraggableLabel(w.title, w)
-	title.Truncation = bellui.TextTruncateEllipsis
+	title.SetTruncation(bellui.TextTruncateEllipsis)
 
 	height := w.barHeight()
 	off := (height - title.labelMinSize().Height) / 2
@@ -134,9 +426,9 @@ func (w *InnerWindow) CreateRenderer() core.WidgetRenderer {
 	}
 
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameOverlayBackground, v))
-	bg.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	bg.SetCornerRadius(th.Size(theme.SizeNameShapeLarge))
 	contentBG := canvas.NewRectangle(th.Color(theme.ColorNameBackground, v))
-	contentBG.CornerRadius = geo.Max(0, th.Size(theme.SizeNameShapeLarge)-th.Size(theme.SizeNamePadding))
+	contentBG.SetCornerRadius(geo.Max(0, th.Size(theme.SizeNameShapeLarge)-th.Size(theme.SizeNamePadding)))
 	corner := newDraggableCorner(w)
 	bar := New(&titleBarLayout{buttons: buttons, icon: borderIcon, title: barMid, win: w},
 		buttons, borderIcon, barMid)
@@ -156,14 +448,13 @@ func (w *InnerWindow) CreateRenderer() core.WidgetRenderer {
 	return r
 }
 
-// setFrameButtonAction gives a minimise or maximise button its action. One
-// without an action is disabled on desktop, and hidden on a phone or tablet,
+// setFrameButtonAction shows whether a minimise or maximise button has an
+// action, which is the window's handler. One without is disabled on desktop, and hidden on a phone or tablet,
 // where there is nothing to minimise to and an inner window already fills
 // most of the screen: a dialog there shows only its close button (#654). One
 // with an action is disabled while the window is (off).
-func setFrameButtonAction(b *borderButton, action func(), off bool) {
-	if action != nil {
-		b.SetOnTapped(action)
+func setFrameButtonAction(b *borderButton, action, off bool) {
+	if action {
 		b.setDisabled(off)
 		b.Show()
 		return
@@ -178,17 +469,17 @@ func setFrameButtonAction(b *borderButton, action func(), off bool) {
 
 // Content returns the content of this inner window.
 func (w *InnerWindow) Content() core.CanvasObject {
-	if len(w.content.Objects) == 0 {
+	if len(kids.Of(w.content)) == 0 {
 		return nil
 	}
-	return w.content.Objects[0]
+	return kids.Of(w.content)[0]
 }
 
 // SetContent sets the content of this inner window. While the window is
 // disabled, the widgets inside the new content are disabled and those inside
 // the old one are released.
 func (w *InnerWindow) SetContent(obj core.CanvasObject) {
-	w.content.Objects[0] = obj
+	kids.SetAt(w.content, 0, obj)
 
 	w.content.Refresh()
 	w.syncDisabled()
@@ -198,22 +489,30 @@ func (w *InnerWindow) SetContent(obj core.CanvasObject) {
 //
 // Since: 1.0
 func (w *InnerWindow) SetMaximized(max bool) {
+	own.Check()
+	if w.maximized == max {
+		return
+	}
 	w.maximized = max
-	w.Refresh()
+	intWidget.StateChanged(w, tree.Layout)
 }
 
 func (w *InnerWindow) SetPadded(pad bool) {
 	if pad {
-		w.content.Layout = layout.NewPaddedLayout()
+		kids.SetLayout(w.content, layout.NewPaddedLayout())
 	} else {
-		w.content.Layout = layout.NewStackLayout()
+		kids.SetLayout(w.content, layout.NewStackLayout())
 	}
 	w.content.Refresh()
 }
 
 func (w *InnerWindow) SetTitle(title string) {
+	own.Check()
+	if w.title == title {
+		return
+	}
 	w.title = title
-	w.Refresh()
+	intWidget.StateChanged(w, tree.Layout)
 }
 
 // barHeight returns the title-bar height: the theme's desktop metric, raised
@@ -241,8 +540,8 @@ func frameButtonTouchTarget(th bellui.Theme) float32 {
 }
 
 func (w *InnerWindow) buttonPosition() widget.ButtonAlign {
-	if w.Alignment != widget.ButtonAlignCenter {
-		return w.Alignment
+	if w.alignment != widget.ButtonAlignCenter {
+		return w.alignment
 	}
 
 	if runtime.GOOS == "windows" || runtime.GOOS == "linux" || strings.Contains(runtime.GOOS, "bsd") {
@@ -304,27 +603,39 @@ func (i *innerWindowRenderer) MinSize() geo.Size {
 	return geo.NewSize(innerWidth+pad*2, contentMin.Height+pad+barHeight)
 }
 
+func (i *innerWindowRenderer) HeightForWidth(width float32) float32 {
+	pad := i.win.Theme().Size(theme.SizeNamePadding)
+	return i.win.content.HeightForWidth(width-pad*2) + pad + i.win.barHeight()
+}
+
 func (i *innerWindowRenderer) Refresh() {
 	th := i.win.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	i.bg.FillColor = th.Color(theme.ColorNameOverlayBackground, v)
-	i.bg.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	i.bg.SetFillColor(th.Color(theme.ColorNameOverlayBackground, v))
+	i.bg.SetCornerRadius(th.Size(theme.SizeNameShapeLarge))
 	i.bg.Refresh()
-	i.contentBG.FillColor = th.Color(theme.ColorNameBackground, v)
-	i.contentBG.CornerRadius = geo.Max(0, th.Size(theme.SizeNameShapeLarge)-th.Size(theme.SizeNamePadding))
+	i.contentBG.SetFillColor(th.Color(theme.ColorNameBackground, v))
+	i.contentBG.SetCornerRadius(geo.Max(0, th.Size(theme.SizeNameShapeLarge)-th.Size(theme.SizeNamePadding)))
 	i.contentBG.Refresh()
 
 	if i.win.buttonPosition() == widget.ButtonAlignTrailing {
-		i.buttonBox.Objects[0].(*bellui.Container).Objects = []core.CanvasObject{i.buttons[1], i.buttons[2], i.buttons[0]}
+		kids.Set(kids.Of(i.buttonBox)[0].(*bellui.Container), []core.CanvasObject{i.buttons[1], i.buttons[2], i.buttons[0]})
 	} else {
-		i.buttonBox.Objects[0].(*bellui.Container).Objects = []core.CanvasObject{i.buttons[0], i.buttons[1], i.buttons[2]}
+		kids.Set(kids.Of(i.buttonBox)[0].(*bellui.Container), []core.CanvasObject{i.buttons[0], i.buttons[1], i.buttons[2]})
 	}
 	for _, b := range i.buttons {
 		b.setTheme(th)
 	}
+	// The bar gives room to what shows in it, so that comes first.
+	i.syncChrome()
+	if i.win.icon != nil {
+		i.icon.b.SetIcon(i.win.icon)
+		i.icon.Show()
+	} else {
+		i.icon.Hide()
+	}
 	i.bar.Refresh()
 
-	i.syncChrome()
 	max := i.buttons[2]
 	if i.win.maximized {
 		max.b.SetIcon(theme.ViewRestoreIcon())
@@ -332,15 +643,9 @@ func (i *innerWindowRenderer) Refresh() {
 		max.b.SetIcon(theme.WindowMaximizeIcon())
 	}
 
-	title := i.bar.Objects[2].(*bellui.Container).Objects[0].(*draggableLabel)
+	title := kids.Of(kids.Of(i.bar)[2].(*bellui.Container))[0].(*draggableLabel)
 	title.SetText(i.win.title)
 	i.ShadowingRenderer.RefreshShadow()
-	if i.win.Icon != nil {
-		i.icon.b.SetIcon(i.win.Icon)
-		i.icon.Show()
-	} else {
-		i.icon.Hide()
-	}
 
 	// Cascade to the hosted content, mirroring bellui.Container semantics —
 	// otherwise theme changes applied while the window is hidden never
@@ -356,9 +661,9 @@ func (i *innerWindowRenderer) Refresh() {
 func (i *innerWindowRenderer) syncChrome() {
 	off := i.win.Disabled()
 	i.buttons[0].setDisabled(off)
-	setFrameButtonAction(i.buttons[1], i.win.OnMinimized, off)
-	setFrameButtonAction(i.buttons[2], i.win.OnMaximized, off)
-	i.icon.setDisabled(off || i.win.OnTappedIcon == nil)
+	setFrameButtonAction(i.buttons[1], i.win.onMinimized != nil, off)
+	setFrameButtonAction(i.buttons[2], i.win.onMaximized != nil, off)
+	i.icon.setDisabled(off || i.win.onTappedIcon == nil)
 }
 
 type draggableLabel struct {
@@ -369,7 +674,7 @@ type draggableLabel struct {
 func newDraggableLabel(title string, win *InnerWindow) *draggableLabel {
 	d := &draggableLabel{win: win}
 	d.ExtendBaseWidget(d)
-	d.Text = title
+	d.SetText(title)
 	return d
 }
 
@@ -377,9 +682,7 @@ func (d *draggableLabel) Dragged(ev *event.DragEvent) {
 	if d.win.Disabled() {
 		return
 	}
-	if f := d.win.OnDragged; f != nil {
-		f(ev)
-	}
+	d.win.fireDragged(ev)
 }
 
 func (d *draggableLabel) DragEnd() {
@@ -391,13 +694,15 @@ func (d *draggableLabel) MinSize() geo.Size {
 	return geo.NewSize(width, height)
 }
 
+func (d *draggableLabel) HeightForWidth(float32) float32 {
+	return d.MinSize().Height
+}
+
 func (d *draggableLabel) Tapped(_ *event.PointEvent) {
 	if d.win.Disabled() {
 		return
 	}
-	if f := d.win.OnTappedBar; f != nil {
-		f()
-	}
+	d.win.fireTappedBar()
 }
 
 func (d *draggableLabel) labelMinSize() geo.Size {
@@ -439,7 +744,7 @@ func (c *draggableCorner) updateIndicator() {
 	if _, svg := res.(*theme.ThemedResource); svg && c.win.Disabled() {
 		res = theme.NewDisabledResource(res)
 	}
-	c.prop.Resource = res
+	c.prop.SetResource(res)
 }
 
 func (c *draggableCorner) CreateRenderer() core.WidgetRenderer {
@@ -481,6 +786,10 @@ func (cornerIndicatorLayout) MinSize(objs []core.CanvasObject) geo.Size {
 	return min
 }
 
+func (l cornerIndicatorLayout) HeightForWidth(objs []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objs).Height
+}
+
 // MinSize spans the platform drag target: the indicator size on desktop,
 // raised to the frame-button touch target on mobile (#263) — the same 48dp
 // floor and tapYOffset reasoning as the frame buttons (#254). The renderer's
@@ -496,6 +805,10 @@ func (c *draggableCorner) MinSize() geo.Size {
 	return geo.NewSquareSize(dragCornerIndicatorSize)
 }
 
+func (c *draggableCorner) HeightForWidth(float32) float32 {
+	return c.MinSize().Height
+}
+
 // Cursor gives the corner a diagonal-resize pointer affordance on desktop
 // (#269): the corner sits bottom-right, so the northwest–southeast shape.
 // Without it the corner is indistinguishable from content until dragged.
@@ -507,9 +820,7 @@ func (c *draggableCorner) Dragged(ev *event.DragEvent) {
 	if c.win.Disabled() {
 		return
 	}
-	if f := c.win.OnResized; f != nil {
-		c.win.OnResized(ev)
-	}
+	c.win.fireResized(ev)
 }
 
 func (c *draggableCorner) DragEnd() {
@@ -528,7 +839,9 @@ func newBorderButton(icon bellui.Resource, mode titleBarButtonMode, th bellui.Th
 	if mode == modeIcon {
 		buttonImportance = widget.LowImportance
 	}
-	b := &widget.Button{Icon: icon, Importance: buttonImportance, OnTapped: fn}
+	b := bellui.With(widget.NewButtonWithIcon("", icon, fn), func(b *widget.Button) {
+		b.SetImportance(buttonImportance)
+	})
 	c := NewThemeOverride(b, &buttonTheme{Theme: th, mode: mode})
 
 	ret := &borderButton{b: b, c: c, mode: mode}
@@ -626,10 +939,6 @@ func (b *borderButton) setDisabled(off bool) {
 	}
 }
 
-func (b *borderButton) SetOnTapped(fn func()) {
-	b.b.OnTapped = fn
-}
-
 func (b *borderButton) MinSize() geo.Size {
 	th := b.Theme()
 	height := th.Size(theme.SizeNameWindowButtonHeight)
@@ -642,8 +951,12 @@ func (b *borderButton) MinSize() geo.Size {
 	return geo.NewSquareSize(height)
 }
 
+func (b *borderButton) HeightForWidth(float32) float32 {
+	return b.MinSize().Height
+}
+
 func (b *borderButton) setTheme(th bellui.Theme) {
-	b.c.Theme = &buttonTheme{Theme: th, mode: b.mode}
+	b.c.contentTheme = &buttonTheme{Theme: th, mode: b.mode}
 }
 
 type buttonTheme struct {
@@ -718,4 +1031,8 @@ func (t *titleBarLayout) MinSize(_ []core.CanvasObject) geo.Size {
 
 	return geo.NewSize(buttonMin.Width+iconMin.Width+titleMin.Width,
 		geo.Max(geo.Max(buttonMin.Height, iconMin.Height), titleMin.Height))
+}
+
+func (t *titleBarLayout) HeightForWidth(objs []core.CanvasObject, _ float32) float32 {
+	return t.MinSize(objs).Height // its title does not wrap
 }

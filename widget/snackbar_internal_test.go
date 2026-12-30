@@ -8,15 +8,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // findButtonIn walks a rendered tree for the first *Button.
@@ -26,7 +26,7 @@ func findButtonIn(obj core.CanvasObject) *Button {
 	}
 	switch o := obj.(type) {
 	case *bellui.Container:
-		for _, child := range o.Objects {
+		for _, child := range o.Objects() {
 			if b := findButtonIn(child); b != nil {
 				return b
 			}
@@ -51,8 +51,8 @@ func TestSnackbar_DoesNotBlockContentBeneath(t *testing.T) {
 	c := w.Canvas()
 
 	s := NewSnackbar("Saved", "Undo", func() { action.Add(1) })
-	s.Duration = time.Minute
-	s.Show(c)
+	s.duration = time.Minute
+	s.ShowOn(c)
 	t.Cleanup(s.Hide)
 
 	// A tap aimed at the button beneath the snackbar reaches it (pre-rebrand tracker #569) and
@@ -65,7 +65,7 @@ func TestSnackbar_DoesNotBlockContentBeneath(t *testing.T) {
 
 	// The snackbar's own action button is inside the content and still
 	// receives taps through the hit test.
-	actionBtn := findButtonIn(s.popUp.Content)
+	actionBtn := findButtonIn(s.popUp.content)
 	require.NotNil(t, actionBtn)
 	pos := intdriver.AbsolutePositionForObject(actionBtn, []core.CanvasObject{s.popUp})
 	test.TapCanvas(c, pos.Add(geo.NewPos(actionBtn.Size().Width/2, actionBtn.Size().Height/2)))
@@ -85,9 +85,9 @@ func TestSnackbar_BottomInset(t *testing.T) {
 
 	restingY := func(inset float32) float32 {
 		s := NewSnackbar("Message", "", nil)
-		s.Duration = time.Minute
-		s.BottomInset = inset
-		s.Show(w.Canvas())
+		s.duration = time.Minute
+		s.bottomInset = inset
+		s.ShowOn(w.Canvas())
 		defer s.Hide()
 		// Let the slide-up animation (if animations are on) come to rest.
 		time.Sleep(canvas.DurationShort4 + 100*time.Millisecond)
@@ -115,8 +115,8 @@ func TestSnackbar_HideWhileSlidingIn(t *testing.T) {
 	require.True(t, bellui.CurrentApp().Settings().ShowAnimations(), "the slide-up only runs with animations on")
 
 	s := NewSnackbar("Asking…", "", nil)
-	s.Duration = time.Minute
-	s.Show(w.Canvas())
+	s.duration = time.Minute
+	s.ShowOn(w.Canvas())
 	s.mu.Lock()
 	slide := s.slide
 	s.mu.Unlock()
@@ -143,8 +143,8 @@ func TestSnackbar_ShowAgainWhileFading(t *testing.T) {
 	c := w.Canvas()
 
 	s := NewSnackbar("Asking…", "", nil)
-	s.Duration = time.Minute
-	s.Show(c)
+	s.duration = time.Minute
+	s.ShowOn(c)
 	s.mu.Lock()
 	old := s.popUp
 	s.mu.Unlock()
@@ -155,8 +155,8 @@ func TestSnackbar_ShowAgainWhileFading(t *testing.T) {
 	c.Overlays().Add(old)
 	old.overlayShown = true
 
-	s.Text = "Loading the song…"
-	s.Show(c)
+	s.text = "Loading the song…"
+	s.ShowOn(c)
 	s.mu.Lock()
 	current := s.popUp
 	s.mu.Unlock()
@@ -182,7 +182,7 @@ func TestShowSnackbar_OneAtATime(t *testing.T) {
 	s, ok := canvasSnackbars.Load(c)
 	require.True(t, ok)
 	snack := s.(*Snackbar)
-	assert.Equal(t, "Second", snack.Text)
+	assert.Equal(t, "Second", snack.text)
 	assert.Same(t, snack.popUp, overlays[0])
 	snack.Hide()
 	_, ok = canvasSnackbars.Load(c)
@@ -194,11 +194,11 @@ func TestShowSnackbar_OneAtATime(t *testing.T) {
 func TestShowSnackbar_OneAtATimeWhileFading(t *testing.T) {
 	c := holdAnimations(t)
 	first := NewSnackbar("First", "", nil)
-	first.Duration = time.Minute
-	first.Show(c)
+	first.duration = time.Minute
+	first.ShowOn(c)
 	second := NewSnackbar("Second", "", nil)
-	second.Duration = time.Minute
-	second.Show(c)
+	second.duration = time.Minute
+	second.ShowOn(c)
 	t.Cleanup(second.Hide)
 	assert.Equal(t, []core.CanvasObject{second.popUp}, c.Overlays().List())
 }
@@ -214,8 +214,8 @@ func TestSnackbar_LongMessageWrapsInsideMargins(t *testing.T) {
 		c := w.Canvas()
 
 		s := NewSnackbar(message, actionText, func() {})
-		s.Duration = time.Minute
-		s.Show(c)
+		s.duration = time.Minute
+		s.ShowOn(c)
 		t.Cleanup(s.Hide)
 
 		margin := theme.Padding() * 2
@@ -224,7 +224,7 @@ func TestSnackbar_LongMessageWrapsInsideMargins(t *testing.T) {
 		assert.LessOrEqual(t, pos.X+size.Width, c.Size().Width-margin, "action %q: right edge inside the margin", actionText)
 
 		line := bellui.MeasureText("Hg", theme.TextSize(), bellui.TextStyle{}).Height
-		layout := s.popUp.Content.(*bellui.Container).Objects[0].(*bellui.Container).Layout.(*snackbarLayout)
+		layout := s.popUp.content.(*bellui.Container).Objects()[0].(*bellui.Container).Layout().(*snackbarLayout)
 		lines := layout.textSize().Height / line
 		assert.True(t, lines > 1.5 && lines < 2.5, "action %q: two lines, got %.2f", actionText, lines)
 	}
@@ -239,12 +239,12 @@ func TestSnackbar_RTLPutsActionFirst(t *testing.T) {
 	w.Canvas().(interface{ SetDirection(bellui.Direction) }).SetDirection(bellui.DirectionRTL)
 
 	s := NewSnackbar("Like not kept: DaySong can't be reached right now. Check your connection.", "Retry", func() {})
-	s.Duration = time.Minute
-	s.Show(w.Canvas())
+	s.duration = time.Minute
+	s.ShowOn(w.Canvas())
 	t.Cleanup(s.Hide)
 
-	content := s.popUp.Content.(*bellui.Container).Objects[0].(*bellui.Container)
-	l := content.Layout.(*snackbarLayout)
+	content := s.popUp.content.(*bellui.Container).Objects()[0].(*bellui.Container)
+	l := content.Layout().(*snackbarLayout)
 	assert.Less(t, l.action.Position().X, l.text.Position().X, "the action leads")
 	assert.Equal(t, content.Size().Width, l.text.Position().X+l.text.Size().Width-l.outset,
 		"the message ends at the content's right edge")

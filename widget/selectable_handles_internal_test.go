@@ -6,10 +6,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Desktop-leg coverage for the pre-rebrand tracker #944 selectable long-press machinery: the
@@ -22,7 +22,7 @@ func TestSelectableLabel_LongPressed_SelectsWord_NoHandlesOnDesktop(t *testing.T
 		t.Skip("the mobile leg exercises the overlay in selectable_handles_mobile_test.go")
 	}
 	l := NewLabel("hello world")
-	l.Selectable = true
+	l.selectable = true
 	w := test.NewTempWindow(t, l)
 	w.Resize(geo.NewSize(200, 60))
 
@@ -95,7 +95,7 @@ func TestSelectable_OwnsSelectionHandles(t *testing.T) {
 	test.NewTempApp(t)
 
 	l := NewLabel("hello")
-	l.Selectable = true
+	l.selectable = true
 	test.NewTempWindow(t, l)
 	assert.True(t, l.selection.ownsSelectionHandles(), "a standalone selectable owns its handles")
 

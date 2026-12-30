@@ -20,12 +20,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/hack/releasecheck/settle"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/hack/releasecheck/settle"
+	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/gallery/pages"
 )
 
@@ -149,10 +149,10 @@ func walkPage(w bellui.Window, slot *bellui.Container, page pages.PageDef, dir, 
 			if scroll == nil {
 				return
 			}
-			end := scroll.Content.Size().Height - scroll.Size().Height
-			if scroll.Offset.Y < end-0.5 {
+			end := scroll.Content().Size().Height - scroll.Size().Height
+			if scroll.Offset().Y < end-0.5 {
 				more = true
-				scroll.ScrollToOffset(geo.NewPos(scroll.Offset.X, min(end, scroll.Offset.Y+scroll.Size().Height)))
+				scroll.ScrollToOffset(geo.NewPos(scroll.Offset().X, min(end, scroll.Offset().Y+scroll.Size().Height)))
 			}
 		})
 		if !more {

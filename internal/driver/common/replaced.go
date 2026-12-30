@@ -1,13 +1,15 @@
 package common
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/gpu"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // noteReplaced records that a Set*Tree call is replacing old with a tree
-// rooted at next, for the next full walk to release what old held (#1075).
+// rooted at next, for the next full walk to free the GPU memory of what old
+// held (#1075).
 // ReleaseDropped records the same for content the app dropped (#1083).
 func (c *Canvas) noteReplaced(old *renderCacheTree, next core.CanvasObject) {
 	if old != nil && old.root != nil && old.root.obj != nil && old.root.obj != next {
@@ -15,33 +17,32 @@ func (c *Canvas) noteReplaced(old *renderCacheTree, next core.CanvasObject) {
 	}
 }
 
-// ReleaseDropped asks the next frame's walk to release what the caches and
-// the painter hold for content the app took out of the canvas, as it does for
-// replaced content (bellui.Release, #1083). It marks the canvas dirty so that
-// frame comes. Call it on the main goroutine.
+// replaceRoot tells the object tree that next takes the place of old's root.
+func (c *Canvas) replaceRoot(old *renderCacheTree, next core.CanvasObject) {
+	if old != nil && old.root != nil && old.root.obj != next {
+		tree.ClearRoot(old.root.obj, c.impl)
+	}
+	tree.SetRoot(next, c.impl)
+}
+
+// ReleaseDropped asks the next frame's walk to free the GPU memory of content
+// the app took out of the canvas, as it does for replaced content
+// (bellui.Release, #1083). It marks the canvas dirty so that frame comes. Call it on the main goroutine.
 func (c *Canvas) ReleaseDropped() {
 	c.replaced = true
 	c.minSizeFull.Store(true)
 	c.SetDirty()
 }
 
-// releaseReplaced runs after a full walk, once the offscreen sweep has run.
-// If a tree was replaced since the last full walk, it releases what the caches
-// hold for the objects that walk left out of the trees: their canvas-map
-// entries and renderers, which a Clean drops only after a paint a minute
-// later. An idle app makes no such paint, so a replaced screen stayed, with
-// everything its handlers close over (#1075).
-//
-// What the trees still hold keeps its renderer: an object the new content took
-// over from the old, a hidden one, and one under a hidden object or an
-// unselected tab. Content the app puts back later gets new renderers, as it
-// does today once it has been away for cache.ValidDuration.
+// releaseReplaced runs after a full walk. If a tree was replaced since the last
+// one, it frees the GPU memory of what is no longer in the trees. The textures
+// are otherwise freed by a paint a minute later, and an idle app makes no such
+// paint (#1075). The renderers went when their widgets left the canvas.
 func (c *Canvas) releaseReplaced() {
 	if !c.replaced {
 		return
 	}
 	c.replaced = false
-	gone := cache.ReleaseUnkept(c.impl, c.inTrees)
 	if c.painter == nil {
 		return
 	}
@@ -49,7 +50,7 @@ func (c *Canvas) releaseReplaced() {
 		c.freeUnkept = true
 		return
 	}
-	c.freeGPU(gone)
+	c.freeGPU()
 }
 
 // unfocusLeft unfocuses the content's focused object if the walk left it out
@@ -73,31 +74,23 @@ func (c *Canvas) unfocusLeft() {
 	}
 }
 
-// freeGPU frees the textures and RepaintBoundary targets of the objects that
-// left the canvas: gone, which the caches just let go of, and every object
-// with a texture the last full walk left out of the trees, which is the leaf
-// it draws, such as an image. The texture cache otherwise frees a texture at
-// the first frame a minute after it was last drawn, and keeps the object, an
+// freeGPU frees the textures and RepaintBoundary targets of every object that
+// is no longer in the trees. The texture cache otherwise frees a texture at the
+// first frame a minute after it was last drawn, and keeps the object, an
 // image's decoded pixels with it, until then; an idle app draws no such frame
 // (#1082).
 //
 // A painter that can free outside a frame, as WebGPU can, is asked in the
 // walk. Otherwise the next FreeDirtyTextures, at the start of a frame, where
-// GL has its context, frees the textures, which hold their objects until
-// then anyway. The canvas keeps no list of them for it, as that list would
-// hold the widgets the caches just let go of.
-func (c *Canvas) freeGPU(gone []core.CanvasObject) {
+// GL has its context, frees them.
+func (c *Canvas) freeGPU() {
 	cache.RangeTexturesFor(c.impl, func(obj core.CanvasObject) {
 		if !c.inTrees(obj) {
 			c.painter.Free(obj)
 		}
 	})
-	bp, ok := c.painter.(gpu.BoundaryPainter)
-	if !ok {
-		return
-	}
-	for _, obj := range gone {
-		bp.FreeBoundaryFBO(obj)
+	if bp, ok := c.painter.(gpu.BoundaryPainter); ok {
+		bp.KeepBoundaryFBOs(c.inTrees)
 	}
 }
 
@@ -108,18 +101,10 @@ func (c *Canvas) freeUnkeptTextures() {
 		return
 	}
 	c.freeUnkept = false
-	c.freeGPU(nil)
+	c.freeGPU()
 }
 
-// inTrees reports whether the last full walk found obj in the trees: it placed
-// it, or skipped it as hidden, or recorded it under a hidden object.
+// inTrees reports whether obj is in this canvas' trees, hidden or not.
 func (c *Canvas) inTrees(obj core.CanvasObject) bool {
-	if _, ok := c.nodeMap.Load(obj); ok {
-		return true
-	}
-	if _, ok := c.hiddenUnder.Load(obj); ok {
-		return true
-	}
-	_, ok := c.offscreen.Load(obj)
-	return ok
+	return tree.Canvas(obj) == c.impl
 }

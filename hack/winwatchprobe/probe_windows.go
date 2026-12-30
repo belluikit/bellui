@@ -14,8 +14,8 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/belluikit/bellui/internal/repository"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2/internal/repository"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // bailOutWait is closeWatcher's bounded wait in internal/repository. A Destroy

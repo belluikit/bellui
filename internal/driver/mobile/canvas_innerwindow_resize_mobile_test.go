@@ -8,14 +8,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func resizeDrag(wid event.Draggable, ev *event.DragEvent) {
@@ -29,13 +29,13 @@ func resizeDrag(wid event.Draggable, ev *event.DragEvent) {
 func showResizableDialogFrame(c *canvas) (*widget.PopUp, *container.Scroll) {
 	scroll := container.NewScroll(widget.NewLabel(strings.Repeat("line\n", 100)))
 	win := container.NewInnerWindow("", scroll)
-	win.Alignment = widget.ButtonAlignTrailing
+	win.SetAlignment(widget.ButtonAlignTrailing)
 	pop := widget.NewModalPopUp(win, c)
 	pop.SetPadded(false)
-	win.OnMaximized = func() {}
-	win.OnResized = func(ev *event.DragEvent) {
+	win.SetOnMaximized(func() {})
+	win.SetOnResized(func(ev *event.DragEvent) {
 		pop.Resize(win.Size().Add(geo.NewSize(ev.Dragged.DX, ev.Dragged.DY)).Max(win.MinSize()))
-	}
+	})
 	pop.Resize(geo.NewSize(300, 300))
 	pop.Show()
 	c.EnsureMinSize()
@@ -104,7 +104,7 @@ func Test_windowedDialogResizeCorner_TouchTarget(t *testing.T) {
 	_, after, _ := innerWindowRect(pop)
 	assert.Greater(t, after.Width, before.Width, "a drag from the corner must grow the window")
 	assert.Greater(t, after.Height, before.Height, "a drag from the corner must grow the window")
-	assert.Equal(t, geo.NewPos(0, 0), scroll.Offset, "a corner drag must not scroll the content")
+	assert.Equal(t, geo.NewPos(0, 0), scroll.Offset(), "a corner drag must not scroll the content")
 
 	// The deliberate limit of the enlarged target: only drags *starting*
 	// inside the corner square resize. A scroll starting above it — even
@@ -115,7 +115,7 @@ func Test_windowedDialogResizeCorner_TouchTarget(t *testing.T) {
 	c.TapDown(scrollStart, 1)
 	c.TapMove(scrollStart.AddXY(0, -20), 1, resizeDrag)
 	c.TapMove(scrollStart.AddXY(0, -60), 1, resizeDrag)
-	assert.Positive(t, scroll.Offset.Y, "a drag starting outside the corner target must scroll the content")
+	assert.Positive(t, scroll.Offset().Y, "a drag starting outside the corner target must scroll the content")
 	_, final, _ := innerWindowRect(pop)
 	assert.Equal(t, winSize, final, "a content scroll must not resize the window")
 

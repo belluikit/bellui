@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -19,9 +19,9 @@ func TestNewHPaned(t *testing.T) {
 	c.SetMinSize(geo.NewSize(20, 20))
 
 	p := NewHPaned(a, b, c)
-	assert.Equal(t, 3, len(p.Panels))
-	assert.Equal(t, 3, len(p.Weights))
-	assert.True(t, p.Horizontal)
+	assert.Equal(t, 3, len(p.panels))
+	assert.Equal(t, 3, len(p.weights))
+	assert.True(t, p.horizontal)
 }
 
 func TestNewVPaned(t *testing.T) {
@@ -29,8 +29,8 @@ func TestNewVPaned(t *testing.T) {
 	b := canvas.NewRectangle(color.Black)
 
 	p := NewVPaned(a, b)
-	assert.Equal(t, 2, len(p.Panels))
-	assert.False(t, p.Horizontal)
+	assert.Equal(t, 2, len(p.panels))
+	assert.False(t, p.horizontal)
 }
 
 func TestPaned_MinSize(t *testing.T) {
@@ -86,11 +86,11 @@ func TestPaned_SetWeight(t *testing.T) {
 	b.SetMinSize(geo.NewSize(10, 10))
 
 	p := NewHPaned(a, b)
-	assert.Equal(t, 1.0, p.Weights[0])
-	assert.Equal(t, 1.0, p.Weights[1])
+	assert.Equal(t, 1.0, p.weights[0])
+	assert.Equal(t, 1.0, p.weights[1])
 
 	p.SetWeight(0, 2.0)
-	assert.Equal(t, 2.0, p.Weights[0])
+	assert.Equal(t, 2.0, p.weights[0])
 }
 
 func TestPaned_AddPanel(t *testing.T) {
@@ -105,8 +105,8 @@ func TestPaned_AddPanel(t *testing.T) {
 	b.SetMinSize(geo.NewSize(10, 10))
 	p.AddPanel(b)
 
-	assert.Equal(t, 2, len(p.Panels))
-	assert.Equal(t, 2, len(p.Weights))
+	assert.Equal(t, 2, len(p.panels))
+	assert.Equal(t, 2, len(p.weights))
 
 	// Renderer must include both panels AND the new divider.
 	objects := r.Objects()
@@ -137,9 +137,9 @@ func TestPaned_RemovePanel(t *testing.T) {
 
 	p.RemovePanel(1)
 
-	assert.Equal(t, 2, len(p.Panels))
-	assert.Equal(t, a, p.Panels[0])
-	assert.Equal(t, c, p.Panels[1])
+	assert.Equal(t, 2, len(p.panels))
+	assert.Equal(t, a, p.panels[0])
+	assert.Equal(t, c, p.panels[1])
 
 	objects = r.Objects()
 	assert.Equal(t, 3, len(objects), "2 panels + 1 divider after removal")

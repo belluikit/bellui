@@ -1,10 +1,10 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // selectionHandleHost is the seam between a text widget and the mobile
@@ -106,7 +106,7 @@ func (e *Entry) selectionHandleObject() core.CanvasObject {
 // anchor/caret order independent (the selection() convention).
 func (e *Entry) selectionHandleEdges() (rowA, colA, rowB, colB int) {
 	rowA, colA = e.sel.selectRow, e.sel.selectColumn
-	rowB, colB = e.CursorRow, e.CursorColumn
+	rowB, colB = e.cursorRow, e.cursorColumn
 	if rowB < rowA || (rowB == rowA && colB < colA) {
 		rowA, colA, rowB, colB = rowB, colB, rowA, colA
 	}
@@ -118,15 +118,15 @@ func (e *Entry) selectionHandleCaretRect(row, col int) geo.Rectangle {
 }
 
 func (e *Entry) selectionHandleScroll() geo.Position {
-	if e.scroll == nil {
+	if e.scroller == nil {
 		return geo.Position{}
 	}
-	return e.scroll.Offset
+	return e.scrollOffset()
 }
 
 func (e *Entry) selectionHandleLineHeight() float32 {
 	th := e.Theme()
-	return e.text.charMinSize(false, e.TextStyle, th.Size(theme.SizeNameText)).Height
+	return e.textView.charMinSize(false, e.textStyle, th.Size(theme.SizeNameText)).Height
 }
 
 // dragSelectionHandle moves one selection edge to a dragged content
@@ -162,12 +162,12 @@ func (e *Entry) dragSelectionHandle(isStart bool, content geo.Position) {
 		return
 	}
 
-	aRow, aCol := rowColFromTextPos(anchorOff, prov, e.Wrapping)
-	dRow, dCol := rowColFromTextPos(dragOff, prov, e.Wrapping)
-	changed := e.CursorRow != dRow || e.CursorColumn != dCol ||
+	aRow, aCol := rowColFromTextPos(anchorOff, prov, e.wrapping)
+	dRow, dCol := rowColFromTextPos(dragOff, prov, e.wrapping)
+	changed := e.cursorRow != dRow || e.cursorColumn != dCol ||
 		e.sel.selectRow != aRow || e.sel.selectColumn != aCol
 	e.sel.selectRow, e.sel.selectColumn = aRow, aCol
-	e.CursorRow, e.CursorColumn = dRow, dCol
+	e.cursorRow, e.cursorColumn = dRow, dCol
 	e.syncSelectable()
 	e.sel.selecting = true
 	e.touchSelection = true
@@ -175,4 +175,15 @@ func (e *Entry) dragSelectionHandle(isStart bool, content geo.Position) {
 		e.sel.notifySelectChanged()
 		e.Refresh() // repaints the highlight, auto-scrolls, re-syncs the handles
 	}
+}
+
+// removeOverlayOnly takes o off c, and leaves what is above it. The caret's
+// handle is below the selection's, and goes in the refresh that shows those. A
+// stack without RemoveOnly drops what is above it too.
+func removeOverlayOnly(c core.Canvas, o core.CanvasObject) {
+	if s, ok := c.Overlays().(interface{ RemoveOnly(core.CanvasObject) }); ok {
+		s.RemoveOnly(o)
+		return
+	}
+	c.Overlays().Remove(o)
 }

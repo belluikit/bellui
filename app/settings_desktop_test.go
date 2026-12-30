@@ -1,7 +1,7 @@
 // Mirrors settings_desktop.go's own constraint — it is `!wasm` too, so without
 // that term this test file joined the wasm test build and referenced symbols
 // (ensureDirExists, the file-backed settings watcher) that do not exist there (#77).
-//go:build !android && !ios && !mobile && !wasm
+//go:build !android && !ios && !mobile && !wasm && !tamago && !noos && !tinygo
 
 package app
 
@@ -13,7 +13,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 func TestEnsureDir(t *testing.T) {

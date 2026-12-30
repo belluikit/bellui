@@ -12,10 +12,10 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/driver/software"
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/driver/software"
+	"github.com/belluikit/bellui/v2/internal/async"
 )
 
 // Windows taskbar badge backend for bellui.BadgeApp (pre-rebrand tracker #706/#517). App.SetBadge on
@@ -138,10 +138,10 @@ func renderBadgeImage(count int) *image.NRGBA {
 		label = "99+"
 	}
 	txt := canvas.NewText(label, color.NRGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0xFF})
-	txt.TextStyle = bellui.TextStyle{Bold: true}
-	txt.TextSize = 18
+	txt.SetTextStyle(bellui.TextStyle{Bold: true})
+	txt.SetTextSize(18)
 	if len(label) >= 3 {
-		txt.TextSize = 13
+		txt.SetTextSize(13)
 	}
 	txt.Resize(txt.MinSize())
 	textImg := software.Render(txt, bellui.CurrentApp().Settings().Theme())

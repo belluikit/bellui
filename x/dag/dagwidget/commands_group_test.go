@@ -3,10 +3,10 @@ package dagwidget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // newTestCanvas builds a canvas over a fresh graph inside a headless test
@@ -34,16 +34,16 @@ func TestAddRemoveGroupCommandRoundtrip(t *testing.T) {
 	c := newTestCanvas(t)
 	g := &dag.Group{ID: "g1", Label: "Stage", Size: [2]float32{200, 100}}
 
-	c.Commands.Do(&AddGroupCommand{Canvas: c, Group: g})
-	if c.Graph.Groups["g1"] == nil || c.groups["g1"] == nil {
+	c.commands.Do(&AddGroupCommand{Canvas: c, Group: g})
+	if c.graph.Groups["g1"] == nil || c.groups["g1"] == nil {
 		t.Fatal("group not added to graph and widget map")
 	}
-	c.Commands.Undo()
-	if c.Graph.Groups["g1"] != nil || c.groups["g1"] != nil {
+	c.commands.Undo()
+	if c.graph.Groups["g1"] != nil || c.groups["g1"] != nil {
 		t.Fatal("undo left group behind")
 	}
-	c.Commands.Redo()
-	if c.Graph.Groups["g1"] == nil || c.groups["g1"] == nil {
+	c.commands.Redo()
+	if c.graph.Groups["g1"] == nil || c.groups["g1"] == nil {
 		t.Fatal("redo did not restore group")
 	}
 }
@@ -60,29 +60,29 @@ func TestRemoveGroupCommandRestoresCascades(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	g1 := c.Graph.Groups["g1"]
-	c.Commands.Do(&RemoveGroupCommand{Canvas: c, Group: g1})
-	if c.Graph.Groups["g1"] != nil {
+	g1 := c.graph.Groups["g1"]
+	c.commands.Do(&RemoveGroupCommand{Canvas: c, Group: g1})
+	if c.graph.Groups["g1"] != nil {
 		t.Fatal("group survived removal")
 	}
-	if len(c.Graph.GroupEdges) != 0 || len(c.Graph.Annotations) != 0 {
+	if len(c.graph.GroupEdges) != 0 || len(c.graph.Annotations) != 0 {
 		t.Fatal("cascades did not run")
 	}
 	if c.groupEdges["ge1"] != nil || c.annotations["an1"] != nil {
 		t.Fatal("cascaded widgets not reconciled")
 	}
 
-	c.Commands.Undo()
-	if c.Graph.Groups["g1"] == nil {
+	c.commands.Undo()
+	if c.graph.Groups["g1"] == nil {
 		t.Fatal("undo did not restore group")
 	}
-	if c.Graph.GroupEdges["ge1"] == nil || c.groupEdges["ge1"] == nil {
+	if c.graph.GroupEdges["ge1"] == nil || c.groupEdges["ge1"] == nil {
 		t.Fatal("undo did not restore group edge")
 	}
-	if c.Graph.Annotations["an1"] == nil || c.annotations["an1"] == nil {
+	if c.graph.Annotations["an1"] == nil || c.annotations["an1"] == nil {
 		t.Fatal("undo did not restore annotation")
 	}
-	if c.Graph.GroupOf("a") != "g1" {
+	if c.graph.GroupOf("a") != "g1" {
 		t.Fatal("undo did not restore membership")
 	}
 }
@@ -93,16 +93,16 @@ func TestAssignNodeToGroupCommandRoundtrip(t *testing.T) {
 	c.AddGroup(&dag.Group{ID: "g1"})
 
 	cmd := &AssignNodeToGroupCommand{Canvas: c, NodeID: "a", OldGroupID: "", NewGroupID: "g1"}
-	c.Commands.Do(cmd)
-	if c.Graph.GroupOf("a") != "g1" {
+	c.commands.Do(cmd)
+	if c.graph.GroupOf("a") != "g1" {
 		t.Fatal("assign did not apply")
 	}
-	c.Commands.Undo()
-	if c.Graph.GroupOf("a") != "" {
+	c.commands.Undo()
+	if c.graph.GroupOf("a") != "" {
 		t.Fatal("undo did not ungroup")
 	}
-	c.Commands.Redo()
-	if c.Graph.GroupOf("a") != "g1" {
+	c.commands.Redo()
+	if c.graph.GroupOf("a") != "g1" {
 		t.Fatal("redo did not re-assign")
 	}
 }
@@ -121,15 +121,15 @@ func TestMoveGroupCommandMovesMembers(t *testing.T) {
 		MemberOld: map[string][2]float32{"a": {10, 10}},
 		MemberNew: map[string][2]float32{"a": {60, 70}},
 	}
-	c.Commands.Do(cmd)
-	if c.Graph.Groups["g1"].Position != [2]float32{50, 60} {
+	c.commands.Do(cmd)
+	if c.graph.Groups["g1"].Position != [2]float32{50, 60} {
 		t.Fatal("group did not move")
 	}
 	if n.Position != [2]float32{60, 70} {
 		t.Fatal("member did not move")
 	}
-	c.Commands.Undo()
-	if c.Graph.Groups["g1"].Position != [2]float32{0, 0} || n.Position != [2]float32{10, 10} {
+	c.commands.Undo()
+	if c.graph.Groups["g1"].Position != [2]float32{0, 0} || n.Position != [2]float32{10, 10} {
 		t.Fatal("undo did not restore group and member positions")
 	}
 }
@@ -138,12 +138,12 @@ func TestToggleGroupCollapseCommandRoundtrip(t *testing.T) {
 	c := newTestCanvas(t)
 	c.AddGroup(&dag.Group{ID: "g1"})
 
-	c.Commands.Do(&ToggleGroupCollapseCommand{Canvas: c, GroupID: "g1", Collapsed: true})
-	if !c.Graph.Groups["g1"].Collapsed {
+	c.commands.Do(&ToggleGroupCollapseCommand{Canvas: c, GroupID: "g1", Collapsed: true})
+	if !c.graph.Groups["g1"].Collapsed {
 		t.Fatal("collapse did not apply")
 	}
-	c.Commands.Undo()
-	if c.Graph.Groups["g1"].Collapsed {
+	c.commands.Undo()
+	if c.graph.Groups["g1"].Collapsed {
 		t.Fatal("undo did not expand")
 	}
 }
@@ -157,8 +157,8 @@ func TestAddGroupEdgeCommandCycleRejection(t *testing.T) {
 	}
 
 	// The reverse edge would cycle; Execute must leave no widget behind.
-	c.Commands.Do(&AddGroupEdgeCommand{Canvas: c, Edge: &dag.GroupEdge{ID: "ge2", Source: "g2", Target: "g1"}})
-	if c.Graph.GroupEdges["ge2"] != nil {
+	c.commands.Do(&AddGroupEdgeCommand{Canvas: c, Edge: &dag.GroupEdge{ID: "ge2", Source: "g2", Target: "g1"}})
+	if c.graph.GroupEdges["ge2"] != nil {
 		t.Fatal("cyclic group edge accepted by model")
 	}
 	if c.groupEdges["ge2"] != nil {
@@ -176,7 +176,7 @@ func TestRemoveNodeCommandRestoresMembershipAndAnnotations(t *testing.T) {
 	c := newTestCanvas(t)
 	addTestNode(t, c, "a")
 	addTestNode(t, c, "b")
-	if err := c.Graph.AddEdge(&dag.Edge{
+	if err := c.graph.AddEdge(&dag.Edge{
 		ID:     "e1",
 		Source: dag.PortID{NodeID: "a", Name: "out"},
 		Target: dag.PortID{NodeID: "b", Name: "in"},
@@ -188,23 +188,23 @@ func TestRemoveNodeCommandRestoresMembershipAndAnnotations(t *testing.T) {
 	c.AddAnnotation(&dag.Annotation{ID: "onNode", AnchorKind: dag.AnchorNode, AnchorID: "a"})
 	c.AddAnnotation(&dag.Annotation{ID: "onEdge", AnchorKind: dag.AnchorEdge, AnchorID: "e1"})
 
-	node := c.Graph.Nodes["a"]
-	c.Commands.Do(&RemoveNodeCommand{Canvas: c, Node: node})
-	if len(c.Graph.Annotations) != 0 {
+	node := c.graph.Nodes["a"]
+	c.commands.Do(&RemoveNodeCommand{Canvas: c, Node: node})
+	if len(c.graph.Annotations) != 0 {
 		t.Fatal("anchored annotations survived node removal")
 	}
 	if c.annotations["onNode"] != nil || c.annotations["onEdge"] != nil {
 		t.Fatal("annotation widgets not reconciled")
 	}
 
-	c.Commands.Undo()
-	if c.Graph.Nodes["a"] == nil || c.Graph.Edges["e1"] == nil {
+	c.commands.Undo()
+	if c.graph.Nodes["a"] == nil || c.graph.Edges["e1"] == nil {
 		t.Fatal("undo did not restore node and edge")
 	}
-	if c.Graph.GroupOf("a") != "g1" {
+	if c.graph.GroupOf("a") != "g1" {
 		t.Fatal("undo did not restore membership")
 	}
-	if c.Graph.Annotations["onNode"] == nil || c.Graph.Annotations["onEdge"] == nil {
+	if c.graph.Annotations["onNode"] == nil || c.graph.Annotations["onEdge"] == nil {
 		t.Fatal("undo did not restore annotations")
 	}
 }
@@ -214,39 +214,39 @@ func TestAnnotationCommandsRoundtrip(t *testing.T) {
 	addTestNode(t, c, "a")
 	a := &dag.Annotation{ID: "an1", Text: "hello", Position: [2]float32{1, 2}, Size: [2]float32{160, 60}}
 
-	c.Commands.Do(&AddAnnotationCommand{Canvas: c, Annotation: a})
-	if c.Graph.Annotations["an1"] == nil || c.annotations["an1"] == nil {
+	c.commands.Do(&AddAnnotationCommand{Canvas: c, Annotation: a})
+	if c.graph.Annotations["an1"] == nil || c.annotations["an1"] == nil {
 		t.Fatal("annotation not added")
 	}
 
-	c.Commands.Do(&SetAnnotationTextCommand{Canvas: c, AnnotationID: "an1", OldText: "hello", NewText: "world"})
-	if c.Graph.Annotations["an1"].Text != "world" {
+	c.commands.Do(&SetAnnotationTextCommand{Canvas: c, AnnotationID: "an1", OldText: "hello", NewText: "world"})
+	if c.graph.Annotations["an1"].Text != "world" {
 		t.Fatal("text change did not apply")
 	}
-	c.Commands.Undo()
-	if c.Graph.Annotations["an1"].Text != "hello" {
+	c.commands.Undo()
+	if c.graph.Annotations["an1"].Text != "hello" {
 		t.Fatal("text undo failed")
 	}
 
-	c.Commands.Do(&SetAnnotationAnchorCommand{
+	c.commands.Do(&SetAnnotationAnchorCommand{
 		Canvas: c, AnnotationID: "an1",
 		OldKind: dag.AnchorNone, NewKind: dag.AnchorNode,
 		OldAnchorID: "", NewAnchorID: "a",
 	})
-	if got := c.Graph.Annotations["an1"]; got.AnchorKind != dag.AnchorNode || got.AnchorID != "a" {
+	if got := c.graph.Annotations["an1"]; got.AnchorKind != dag.AnchorNode || got.AnchorID != "a" {
 		t.Fatalf("anchor change did not apply: %+v", got)
 	}
-	c.Commands.Undo()
-	if got := c.Graph.Annotations["an1"]; got.AnchorKind != dag.AnchorNone || got.AnchorID != "" {
+	c.commands.Undo()
+	if got := c.graph.Annotations["an1"]; got.AnchorKind != dag.AnchorNone || got.AnchorID != "" {
 		t.Fatalf("anchor undo failed: %+v", got)
 	}
 
-	c.Commands.Do(&RemoveAnnotationCommand{Canvas: c, Annotation: c.Graph.Annotations["an1"]})
-	if len(c.Graph.Annotations) != 0 {
+	c.commands.Do(&RemoveAnnotationCommand{Canvas: c, Annotation: c.graph.Annotations["an1"]})
+	if len(c.graph.Annotations) != 0 {
 		t.Fatal("annotation not removed")
 	}
-	c.Commands.Undo()
-	if c.Graph.Annotations["an1"] == nil {
+	c.commands.Undo()
+	if c.graph.Annotations["an1"] == nil {
 		t.Fatal("annotation removal undo failed")
 	}
 }
@@ -258,18 +258,18 @@ func TestSetAnnotationAnchorRejectedIsNotRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	notifications := 0
-	c.OnGraphChanged = func() { notifications++ }
+	c.SetOnGraphChanged(func() { notifications++ })
 
-	c.Commands.Do(&SetAnnotationAnchorCommand{
+	c.commands.Do(&SetAnnotationAnchorCommand{
 		Canvas: c, AnnotationID: "an1",
 		OldKind: dag.AnchorNone, NewKind: dag.AnchorNode,
 		OldAnchorID: "", NewAnchorID: "ghost", // no such node
 	})
 
-	if got := c.Graph.Annotations["an1"]; got == nil || got.AnchorKind != dag.AnchorNone || got.AnchorID != "" {
+	if got := c.graph.Annotations["an1"]; got == nil || got.AnchorKind != dag.AnchorNone || got.AnchorID != "" {
 		t.Fatalf("rejected re-anchor changed the annotation: %+v", got)
 	}
-	if c.Commands.CanUndo() {
+	if c.commands.CanUndo() {
 		t.Fatal("rejected re-anchor was recorded")
 	}
 	if notifications != 0 {
@@ -320,10 +320,10 @@ func TestDropHalfInGrowsGroup(t *testing.T) {
 	n.Position = [2]float32{200, 60} // node is ~160 wide: right edge at 360 > 280
 	nw.DragEnd()
 
-	if c.Graph.GroupOf("a") != "g1" {
+	if c.graph.GroupOf("a") != "g1" {
 		t.Fatal("node not assigned on center-inside drop")
 	}
-	grp := c.Graph.Groups["g1"]
+	grp := c.graph.Groups["g1"]
 	eff := nw.effectiveSize()
 	if grp.Position[0]+grp.Size[0] < n.Position[0]+eff.Width+groupContentPadding {
 		t.Fatalf("group did not grow to contain the node: group=%v/%v node right=%v",
@@ -334,8 +334,8 @@ func TestDropHalfInGrowsGroup(t *testing.T) {
 	}
 
 	// One undo restores position, membership, and group geometry together.
-	c.Commands.Undo()
-	if c.Graph.GroupOf("a") != "" {
+	c.commands.Undo()
+	if c.graph.GroupOf("a") != "" {
 		t.Fatal("undo did not clear membership")
 	}
 	if n.Position != [2]float32{500, 500} {
@@ -360,7 +360,7 @@ func TestDropHalfOutNudgesNodeClear(t *testing.T) {
 	n.Position = [2]float32{240, 50} // center at 320 > 280, left edge at 240 < 280
 	nw.DragEnd()
 
-	if c.Graph.GroupOf("a") != "" {
+	if c.graph.GroupOf("a") != "" {
 		t.Fatal("node not un-assigned on center-outside drop")
 	}
 	if n.Position[0] < 280+nodeClearGap {
@@ -368,8 +368,8 @@ func TestDropHalfOutNudgesNodeClear(t *testing.T) {
 	}
 
 	// One undo restores membership and the pre-drag position.
-	c.Commands.Undo()
-	if c.Graph.GroupOf("a") != "g1" {
+	c.commands.Undo()
+	if c.graph.GroupOf("a") != "g1" {
 		t.Fatal("undo did not restore membership")
 	}
 	if n.Position != [2]float32{60, 50} {
@@ -385,7 +385,7 @@ func TestGroupGrowthIncludesEdgeCurves(t *testing.T) {
 	// bezier routes around and bulges well past both node rects.
 	a.Position = [2]float32{400, 60}
 	b.Position = [2]float32{40, 60}
-	if err := c.Graph.AddEdge(&dag.Edge{
+	if err := c.graph.AddEdge(&dag.Edge{
 		ID:     "e1",
 		Source: dag.PortID{NodeID: "a", Name: "out"},
 		Target: dag.PortID{NodeID: "b", Name: "in"},
@@ -396,7 +396,7 @@ func TestGroupGrowthIncludesEdgeCurves(t *testing.T) {
 	// Group snugly contains both node rects but not the curve bulge.
 	c.AddGroup(&dag.Group{ID: "g1", Position: [2]float32{0, 0}, Size: [2]float32{600, 280}, Members: []string{"b"}})
 
-	grp := c.Graph.Groups["g1"]
+	grp := c.graph.Groups["g1"]
 	pos, size, changed := c.groupGrowthToFit(grp, a, c.nodes["a"].effectiveSize())
 	if !changed {
 		t.Fatal("expected growth for the backward edge curve")
@@ -433,7 +433,7 @@ func TestEdgeEndpointsWithoutLayout(t *testing.T) {
 	b := addTestNode(t, c, "b")
 	a.Position = [2]float32{150, 400} // the gallery's Timer/Merge shape:
 	b.Position = [2]float32{724, 150} // far from the origin, culled at min size
-	if err := c.Graph.AddEdge(&dag.Edge{
+	if err := c.graph.AddEdge(&dag.Edge{
 		ID:     "e1",
 		Source: dag.PortID{NodeID: "a", Name: "out"},
 		Target: dag.PortID{NodeID: "b", Name: "in"},
@@ -468,8 +468,8 @@ func TestEdgeEndpointsWithoutLayout(t *testing.T) {
 	}
 
 	// Pan/zoom must shift endpoints deterministically too.
-	c.Zoom = 2
-	c.Offset = geo.NewPos(100, 50)
+	c.zoom = 2
+	c.offset = geo.NewPos(100, 50)
 	ew.updateEndpoints()
 	if got, _ := c.portCenterScreen(dag.PortID{NodeID: "a", Name: "out"}); ew.p0 != got {
 		t.Fatalf("p0 stale after pan/zoom: %v want %v", ew.p0, got)
@@ -486,7 +486,7 @@ func TestGroupAtGraphPosSkipsCollapsed(t *testing.T) {
 		t.Fatalf("expected smallest group g2, got %v", g)
 	}
 	// Collapsed groups are not drop targets.
-	c.Graph.Groups["g2"].Collapsed = true
+	c.graph.Groups["g2"].Collapsed = true
 	if g := c.groupAtGraphPos(geo.NewPos(100, 100)); g == nil || g.ID != "g1" {
 		t.Fatalf("expected g1 once g2 collapsed, got %v", g)
 	}

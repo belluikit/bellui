@@ -8,12 +8,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/painter/software"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // collectionWidgets builds each collection widget that measures an item
@@ -192,7 +192,7 @@ func TestDestroyRenderers_RichTextTable(t *testing.T) {
 	rt.ParseMarkdown("| a | b | c |\n|---|---|---|\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n")
 	c := renderCollection(rt)
 	// A changed row count rebuilds the cells of the same table.
-	for _, seg := range rt.Segments {
+	for _, seg := range rt.Segments() {
 		if table, ok := seg.(*widget.TableSegment); ok {
 			table.Rows = append(table.Rows, []string{"7", "8", "9"})
 		}

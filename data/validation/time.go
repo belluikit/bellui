@@ -3,7 +3,7 @@ package validation
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // NewTime creates a new validator that verifies times using time.Parse.

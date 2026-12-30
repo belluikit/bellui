@@ -1,19 +1,20 @@
 package container
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver"
-	intTheme "github.com/belluikit/bellui/internal/theme"
-	intwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	intTheme "github.com/belluikit/bellui/v2/internal/theme"
+	intwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TabItem represents a single view in a tab view.
@@ -82,10 +83,10 @@ type baseTabs interface {
 	core.Widget
 	Disabled() bool
 
-	onUnselected() func(*TabItem)
-	onSelected() func(*TabItem)
+	fireUnselected(*TabItem)
+	fireSelected(*TabItem)
 
-	items() []*TabItem
+	tabItems() []*TabItem
 	setItems([]*TabItem)
 
 	selected() int
@@ -158,7 +159,7 @@ func buildPopUpMenu(t baseTabs, button *widget.Button, items []*bellui.MenuItem)
 }
 
 func removeIndex(t baseTabs, index int) {
-	items := t.items()
+	items := t.tabItems()
 	if index < 0 || index >= len(items) {
 		return
 	}
@@ -181,19 +182,15 @@ func removeIndex(t baseTabs, index int) {
 
 	// The selected tab went, so the selection changed: report it as
 	// selectIndex does, wherever the tab was (#1204).
-	if f := t.onUnselected(); f != nil {
-		f(removed)
-	}
+	t.fireUnselected(removed)
 	if s := t.selected(); s >= 0 {
 		t.setTransitioning(true)
-		if f := t.onSelected(); f != nil {
-			f(t.items()[s])
-		}
+		t.fireSelected(t.tabItems()[s])
 	}
 }
 
 func removeItem(t baseTabs, item *TabItem) {
-	for index, existingItem := range t.items() {
+	for index, existingItem := range t.tabItems() {
 		if existingItem == item {
 			removeIndex(t, index)
 			break
@@ -203,7 +200,7 @@ func removeItem(t baseTabs, item *TabItem) {
 
 func selected(t baseTabs) *TabItem {
 	selected := t.selected()
-	items := t.items()
+	items := t.tabItems()
 	if selected < 0 || selected >= len(items) {
 		return nil
 	}
@@ -218,11 +215,10 @@ func selectIndex(t baseTabs, index int) {
 		return
 	}
 
-	items := t.items()
+	items := t.tabItems()
 
-	if f := t.onUnselected(); f != nil && selected >= 0 && selected < len(items) {
-		// Notification of unselected
-		f(items[selected])
+	if selected >= 0 && selected < len(items) {
+		t.fireUnselected(items[selected])
 	}
 
 	if index < 0 || index >= len(items) {
@@ -234,14 +230,11 @@ func selectIndex(t baseTabs, index int) {
 	t.setSelected(index)
 	t.Refresh()
 
-	if f := t.onSelected(); f != nil {
-		// Notification of selected
-		f(items[index])
-	}
+	t.fireSelected(items[index])
 }
 
 func selectItem(t baseTabs, item *TabItem) {
-	for i, child := range t.items() {
+	for i, child := range t.tabItems() {
 		if child == item {
 			selectIndex(t, i)
 			return
@@ -271,7 +264,7 @@ func setItems(t baseTabs, items []*TabItem) {
 }
 
 func disableIndex(t baseTabs, index int) {
-	items := t.items()
+	items := t.tabItems()
 	if index < 0 || index >= len(items) {
 		return
 	}
@@ -295,7 +288,7 @@ func disableIndex(t baseTabs, index int) {
 }
 
 func disableItem(t baseTabs, item *TabItem) {
-	for i, it := range t.items() {
+	for i, it := range t.tabItems() {
 		if it == item {
 			disableIndex(t, i)
 			return
@@ -304,7 +297,7 @@ func disableItem(t baseTabs, item *TabItem) {
 }
 
 func enableIndex(t baseTabs, index int) {
-	items := t.items()
+	items := t.tabItems()
 	if index < 0 || index >= len(items) {
 		return
 	}
@@ -314,7 +307,7 @@ func enableIndex(t baseTabs, index int) {
 }
 
 func enableItem(t baseTabs, item *TabItem) {
-	for i, it := range t.items() {
+	for i, it := range t.tabItems() {
 		if it == item {
 			enableIndex(t, i)
 			return
@@ -346,11 +339,11 @@ func (r *baseTabsRenderer) applyTheme(t baseTabs) {
 	th := theme.CurrentForWidget(t)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	r.divider.FillColor = th.Color(theme.ColorNameShadow, v)
-	r.indicator.FillColor = th.Color(r.indicatorColor(), v)
-	r.indicator.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	r.divider.SetFillColor(th.Color(theme.ColorNameShadow, v))
+	r.indicator.SetFillColor(th.Color(r.indicatorColor(), v))
+	r.indicator.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 
-	for _, tab := range r.tabs.items() {
+	for _, tab := range r.tabs.tabItems() {
 		tab.Content.Refresh()
 	}
 }
@@ -408,7 +401,7 @@ func (r *baseTabsRenderer) layout(t baseTabs, size geo.Size) {
 	r.divider.Move(dividerPos)
 	r.divider.Resize(dividerSize)
 	selected := t.selected()
-	for i, ti := range t.items() {
+	for i, ti := range t.tabItems() {
 		if i == selected {
 			ti.Content.Move(contentPos)
 			ti.Content.Resize(contentSize)
@@ -424,14 +417,14 @@ func (r *baseTabsRenderer) minSize(t baseTabs) geo.Size {
 	pad := th.Size(theme.SizeNamePadding)
 	buttonPad := pad
 	barMin := r.bar.MinSize()
-	tabsMin := r.bar.Objects[0].MinSize()
-	accessory := r.bar.Objects[1]
+	tabsMin := kids.Of(r.bar)[0].MinSize()
+	accessory := kids.Of(r.bar)[1]
 	accessoryMin := accessory.MinSize()
-	if scroll, ok := r.bar.Objects[0].(*Scroll); ok && len(scroll.Content.(*bellui.Container).Objects) == 0 {
+	if scroll, ok := kids.Of(r.bar)[0].(*Scroll); ok && len(kids.Of(scroll.Content().(*bellui.Container))) == 0 {
 		tabsMin = geo.Size{} // scroller forces 32 where we don't need any space
 		buttonPad = 0
-	} else if group, ok := r.bar.Objects[0].(*bellui.Container); ok && len(group.Objects) > 0 {
-		tabsMin = group.Objects[0].MinSize()
+	} else if group, ok := kids.Of(r.bar)[0].(*bellui.Container); ok && len(kids.Of(group)) > 0 {
+		tabsMin = kids.Of(group)[0].MinSize()
 		buttonPad = 0
 	}
 	if !accessory.Visible() || accessoryMin.Width == 0 {
@@ -440,7 +433,7 @@ func (r *baseTabsRenderer) minSize(t baseTabs) geo.Size {
 	}
 
 	contentMin := geo.NewSize(0, 0)
-	for _, content := range t.items() {
+	for _, content := range t.tabItems() {
 		contentMin = contentMin.Max(content.Content.MinSize())
 	}
 
@@ -455,9 +448,32 @@ func (r *baseTabsRenderer) minSize(t baseTabs) geo.Size {
 	}
 }
 
+// heightForWidth is the height the tabs need at width, with a bar of at least
+// the size barMin there. It counts the pages that are not selected, as minSize
+// does, so that selecting one does not need another height.
+func (r *baseTabsRenderer) heightForWidth(t baseTabs, width float32, barMin geo.Size) float32 {
+	th := theme.CurrentForWidget(t)
+	gap := th.Size(theme.SizeNamePadding) + th.Size(theme.SizeNameTabContentMargin)
+	switch t.tabLocation() {
+	case TabLocationLeading, TabLocationTrailing:
+		return geo.Max(barMin.Height, pagesHeight(t, width-barMin.Width-gap))
+	default:
+		return barMin.Height + gap + pagesHeight(t, width)
+	}
+}
+
+// pagesHeight is the height the tallest of the pages needs at width.
+func pagesHeight(t baseTabs, width float32) float32 {
+	height := float32(0)
+	for _, ti := range t.tabItems() {
+		height = geo.Max(height, ti.Content.HeightForWidth(width))
+	}
+	return height
+}
+
 func (r *baseTabsRenderer) moveIndicator(pos geo.Position, siz geo.Size, th bellui.Theme, animate bool) {
 	isSameState := r.lastIndicatorPos == pos && r.lastIndicatorSize == siz &&
-		r.lastIndicatorHidden == r.indicator.Hidden
+		r.lastIndicatorHidden != r.indicator.Visible()
 	if isSameState {
 		return
 	}
@@ -472,7 +488,7 @@ func (r *baseTabsRenderer) moveIndicator(pos geo.Position, siz geo.Size, th bell
 	}
 
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.indicator.FillColor = th.Color(r.indicatorColor(), v)
+	r.indicator.SetFillColor(th.Color(r.indicatorColor(), v))
 	if r.indicator.Position().IsZero() {
 		r.indicator.Move(pos)
 		r.indicator.Resize(siz)
@@ -482,7 +498,7 @@ func (r *baseTabsRenderer) moveIndicator(pos geo.Position, siz geo.Size, th bell
 
 	r.lastIndicatorPos = pos
 	r.lastIndicatorSize = siz
-	r.lastIndicatorHidden = r.indicator.Hidden
+	r.lastIndicatorHidden = !r.indicator.Visible()
 
 	if animate && bellui.CurrentApp().Settings().ShowAnimations() {
 		r.positionAnimation = canvas.NewPositionAnimation(r.indicator.Position(), pos, canvas.DurationShort, func(p geo.Position) {
@@ -535,10 +551,21 @@ func setDisabled(b *widget.Button, off bool) {
 
 func (r *baseTabsRenderer) objects(t baseTabs) []core.CanvasObject {
 	objects := []core.CanvasObject{r.bar, r.divider, r.indicator}
-	if i, is := t.selected(), t.items(); i >= 0 && i < len(is) {
-		objects = append(objects, is[i].Content)
+	return append(objects, tabPages(t)...)
+}
+
+// tabPages returns the selected tab's content, and that of the others once it
+// is hidden. They are still in the window, and the object tree has to know:
+// their canvas, theme and direction are those of the tabs (#2154).
+func tabPages(t baseTabs) []core.CanvasObject {
+	selected, items := t.selected(), t.tabItems()
+	pages := make([]core.CanvasObject, 0, len(items))
+	for i, ti := range items {
+		if i == selected || !ti.Content.Visible() {
+			pages = append(pages, ti.Content)
+		}
 	}
-	return objects
+	return pages
 }
 
 func (r *baseTabsRenderer) refresh(t baseTabs) {
@@ -577,13 +604,17 @@ type tabButton struct {
 	tabs baseTabs
 }
 
+// belongsTo reports whether b was made for t. A tab moved here from other tabs
+// brings their button, which selects there and may be hidden in their overflow.
+func (b *tabButton) belongsTo(t baseTabs) bool { return b != nil && b.tabs == t }
+
 func (b *tabButton) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
 	th := b.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameHover, v))
-	background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	background.Hide()
 	icon := canvas.NewImageFromResource(b.icon)
 	if b.icon == nil {
@@ -591,7 +622,9 @@ func (b *tabButton) CreateRenderer() core.WidgetRenderer {
 	}
 
 	label := canvas.NewText(b.text, th.Color(theme.ColorNameForeground, v))
-	label.TextStyle.Bold = true
+	style := label.TextStyle()
+	style.Bold = true
+	label.SetTextStyle(style)
 
 	close := &tabCloseButton{
 		parent: b,
@@ -619,6 +652,11 @@ func (b *tabButton) CreateRenderer() core.WidgetRenderer {
 func (b *tabButton) MinSize() geo.Size {
 	b.ExtendBaseWidget(b)
 	return b.BaseWidget.MinSize()
+}
+
+func (b *tabButton) HeightForWidth(width float32) float32 {
+	b.ExtendBaseWidget(b)
+	return b.BaseWidget.HeightForWidth(width)
 }
 
 // inert reports whether the tab takes no input: it is disabled, or the tabs
@@ -660,7 +698,7 @@ func (b *tabButton) pressShape() (intwidget.PressShape, bool) {
 	return intwidget.PressShape{
 		Size:         b.Size(),
 		CornerRadius: b.Theme().Size(theme.SizeNameSelectionRadius),
-		Content:      r.label.Color,
+		Content:      r.label.Color(),
 	}, true
 }
 
@@ -727,7 +765,7 @@ func (r *tabButtonRenderer) Layout(size geo.Size) {
 		r.icon.Move(innerOffset.Add(iconOffset))
 		labelShift = iconSize + pad
 	}
-	if r.label.Text != "" {
+	if r.label.Text() != "" {
 		var labelOffset geo.Position
 		var labelSize geo.Size
 		if r.button.iconPosition == buttonIconTop {
@@ -756,7 +794,7 @@ func (r *tabButtonRenderer) MinSize() geo.Size {
 		if r.icon.Visible() {
 			contentHeight += iconSize
 		}
-		if r.label.Text != "" {
+		if r.label.Text() != "" {
 			if r.icon.Visible() {
 				contentHeight += padding
 			}
@@ -767,7 +805,7 @@ func (r *tabButtonRenderer) MinSize() geo.Size {
 		if r.icon.Visible() {
 			contentWidth += iconSize
 		}
-		if r.label.Text != "" {
+		if r.label.Text() != "" {
 			if r.icon.Visible() {
 				contentWidth += padding
 			}
@@ -792,51 +830,51 @@ func (r *tabButtonRenderer) Refresh() {
 
 	inert := r.button.inert()
 	if r.button.hovered && !inert {
-		r.background.FillColor = th.Color(theme.ColorNameHover, v)
-		r.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+		r.background.SetFillColor(th.Color(theme.ColorNameHover, v))
+		r.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 		r.background.Show()
 	} else {
 		r.background.Hide()
 	}
 	r.background.Refresh()
 
-	r.label.Text = r.button.text
-	r.label.Alignment = r.button.textAlignment
+	r.label.SetText(r.button.text)
+	r.label.SetAlignment(r.button.textAlignment)
 	if !inert {
 		if r.button.importance == widget.HighImportance {
-			r.label.Color = th.Color(theme.ColorNamePrimary, v)
+			r.label.SetColor(th.Color(theme.ColorNamePrimary, v))
 		} else {
-			r.label.Color = th.Color(theme.ColorNameForeground, v)
+			r.label.SetColor(th.Color(theme.ColorNameForeground, v))
 		}
 	} else {
-		r.label.Color = th.Color(theme.ColorNameDisabled, v)
+		r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	}
-	r.label.TextSize = th.Size(theme.SizeNameText)
+	r.label.SetTextSize(th.Size(theme.SizeNameText))
 	if r.button.text == "" {
 		r.label.Hide()
 	} else {
 		r.label.Show()
 	}
 
-	r.icon.Resource = r.button.icon
-	if r.icon.Resource != nil {
+	r.icon.SetResource(r.button.icon)
+	if r.icon.Resource() != nil {
 		r.icon.Show()
-		switch res := r.icon.Resource.(type) {
+		switch res := r.icon.Resource().(type) {
 		case *theme.ThemedResource:
 			if r.button.importance == widget.HighImportance {
-				r.icon.Resource = theme.NewPrimaryThemedResource(res)
+				r.icon.SetResource(theme.NewPrimaryThemedResource(res))
 			}
 		case *theme.PrimaryThemedResource:
 			if r.button.importance != widget.HighImportance {
-				r.icon.Resource = res.Original()
+				r.icon.SetResource(res.Original())
 			}
 		}
 		if inert {
-			switch res := r.icon.Resource.(type) {
+			switch res := r.icon.Resource().(type) {
 			case *theme.ThemedResource:
-				r.icon.Resource = theme.NewDisabledResource(res)
+				r.icon.SetResource(theme.NewDisabledResource(res))
 			case *theme.PrimaryThemedResource:
-				r.icon.Resource = theme.NewDisabledResource(res.Original())
+				r.icon.SetResource(theme.NewDisabledResource(res.Original()))
 			}
 		}
 		r.icon.Refresh()
@@ -867,7 +905,7 @@ func (r *tabButtonRenderer) iconSize() float32 {
 
 func (r *tabButtonRenderer) padding() geo.Size {
 	padding := r.button.Theme().Size(theme.SizeNameInnerPadding)
-	if r.label.Text != "" && r.button.iconPosition == buttonIconInline {
+	if r.label.Text() != "" && r.button.iconPosition == buttonIconInline {
 		return geo.NewSquareSize(padding * 2)
 	}
 	return geo.NewSize(padding, padding*2)
@@ -893,7 +931,7 @@ func (b *tabCloseButton) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameHover, v))
-	background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	background.Hide()
 	icon := canvas.NewImageFromResource(theme.CancelIcon())
 
@@ -928,6 +966,11 @@ func (b *tabCloseButton) pressShape() (intwidget.PressShape, bool) {
 func (b *tabCloseButton) MinSize() geo.Size {
 	b.ExtendBaseWidget(b)
 	return b.BaseWidget.MinSize()
+}
+
+func (b *tabCloseButton) HeightForWidth(width float32) float32 {
+	b.ExtendBaseWidget(b)
+	return b.BaseWidget.HeightForWidth(width)
 }
 
 func (b *tabCloseButton) HoverIn(*event.HoverEvent) {
@@ -981,28 +1024,28 @@ func (r *tabCloseButtonRenderer) Refresh() {
 
 	inert := r.button.parent.inert()
 	if r.button.hovered && !inert {
-		r.background.FillColor = th.Color(theme.ColorNameHover, v)
-		r.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+		r.background.SetFillColor(th.Color(theme.ColorNameHover, v))
+		r.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 		r.background.Show()
 	} else {
 		r.background.Hide()
 	}
 	r.background.Refresh()
-	if _, ok := r.icon.Resource.(*theme.DisabledResource); ok {
-		r.icon.Resource = theme.CancelIcon()
+	if _, ok := r.icon.Resource().(*theme.DisabledResource); ok {
+		r.icon.SetResource(theme.CancelIcon())
 	}
-	switch res := r.icon.Resource.(type) {
+	switch res := r.icon.Resource().(type) {
 	case *theme.ThemedResource:
 		if inert {
-			r.icon.Resource = theme.NewDisabledResource(res)
+			r.icon.SetResource(theme.NewDisabledResource(res))
 		} else if r.button.parent.importance == widget.HighImportance {
-			r.icon.Resource = theme.NewPrimaryThemedResource(res)
+			r.icon.SetResource(theme.NewPrimaryThemedResource(res))
 		}
 	case *theme.PrimaryThemedResource:
 		if inert {
-			r.icon.Resource = theme.NewDisabledResource(res.Original())
+			r.icon.SetResource(theme.NewDisabledResource(res.Original()))
 		} else if r.button.parent.importance != widget.HighImportance {
-			r.icon.Resource = res.Original()
+			r.icon.SetResource(res.Original())
 		}
 	}
 	r.icon.Refresh()

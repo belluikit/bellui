@@ -5,8 +5,8 @@ package glfw
 import (
 	"unsafe"
 
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/internal/async"
 )
 
 // waylandContext reads the window's Wayland handles, for RunNative. It can be

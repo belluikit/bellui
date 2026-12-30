@@ -7,10 +7,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // mixedBlockSegments builds a multi-segment document mixing wrapping paragraphs,
@@ -51,7 +54,7 @@ func TestRichText_BlockLazy_ShapeMatchesDense(t *testing.T) {
 			const paras = 2200
 			// Dense reference: virtualisation off ⇒ full eager rowBounds.
 			dense := NewRichText(mixedBlockSegments(paras)...)
-			dense.Wrapping = wrap
+			dense.wrapping = wrap
 			dense.Resize(geo.NewSize(400, 600))
 			dense.updateRowBounds()
 			require.False(t, dense.blockLazy)
@@ -59,14 +62,14 @@ func TestRichText_BlockLazy_ShapeMatchesDense(t *testing.T) {
 
 			// Block-lazy: same content (distinct segment instances), virtualised.
 			lazy := NewRichText(mixedBlockSegments(paras)...)
-			lazy.Wrapping = wrap
-			lazy.virtualize = true
+			lazy.wrapping = wrap
+			lazy.windowed = true
 			lazy.Resize(geo.NewSize(400, 600))
 			lazy.updateRowBounds()
 			require.True(t, lazy.blockLazy, "large multi-segment content must build block-lazy")
 
 			var got []rowBoundary
-			gotSegs := lazy.Segments
+			gotSegs := lazy.segments
 			for b := range lazy.blocks {
 				lazy.ensureBlockMeasured(b)
 				got = append(got, lazy.blockRows[b]...)
@@ -92,7 +95,7 @@ func TestRichText_BlockLazy_ShapeMatchesDense(t *testing.T) {
 				assert.Equal(t, d.firstSegmentReuse, g.firstSegmentReuse, "row %d reuse", i)
 				require.Equal(t, len(d.segments), len(g.segments), "row %d segment count", i)
 				for j := range d.segments {
-					assert.Equal(t, indexOf(dense.Segments, d.segments[j]), indexOf(gotSegs, g.segments[j]),
+					assert.Equal(t, indexOf(dense.segments, d.segments[j]), indexOf(gotSegs, g.segments[j]),
 						"row %d segment %d must map to the same flat-list index", i, j)
 				}
 			}
@@ -106,8 +109,8 @@ func TestRichText_BlockLazy_ShapeMatchesDense(t *testing.T) {
 func TestRichText_BlockLazy_WindowedBuild(t *testing.T) {
 	test.NewTempApp(t)
 	rich := NewRichText(mixedBlockSegments(1500)...)
-	rich.Wrapping = bellui.TextWrapWord
-	rich.virtualize = true
+	rich.wrapping = bellui.TextWrapWord
+	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	r := cache.Renderer(rich).(*textRenderer)
 	rich.updateRowBounds()
@@ -138,8 +141,8 @@ func TestRichText_BlockLazy_NonASCIIBuildIsLazy(t *testing.T) {
 		segs = append(segs, &TextSegment{Text: fmt.Sprintf("段落番号 %d これは日本語のテキストで折り返しを強制します", i)})
 	}
 	rich := NewRichText(segs...)
-	rich.Wrapping = bellui.TextWrapWord
-	rich.virtualize = true
+	rich.wrapping = bellui.TextWrapWord
+	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.updateRowBounds()
 	require.True(t, rich.blockLazy)
@@ -165,8 +168,8 @@ func TestRichText_BlockLazy_NonASCIIBuildIsLazy(t *testing.T) {
 func TestRichText_BlockLazy_FoldFallbackRebuilds(t *testing.T) {
 	test.NewTempApp(t)
 	rich := NewRichText(mixedBlockSegments(900)...)
-	rich.Wrapping = bellui.TextWrapWord
-	rich.virtualize = true
+	rich.wrapping = bellui.TextWrapWord
+	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.updateRowBounds()
 	require.True(t, rich.blockLazy)
@@ -187,8 +190,8 @@ func TestRichText_BlockLazy_FoldFallbackRebuilds(t *testing.T) {
 func TestRichText_BlockLazy_GeometryMonotonic(t *testing.T) {
 	test.NewTempApp(t)
 	rich := NewRichText(mixedBlockSegments(900)...)
-	rich.Wrapping = bellui.TextWrapWord
-	rich.virtualize = true
+	rich.wrapping = bellui.TextWrapWord
+	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.updateRowBounds()
 	require.True(t, rich.blockLazy)
@@ -205,4 +208,26 @@ func TestRichText_BlockLazy_GeometryMonotonic(t *testing.T) {
 		prevY = y
 		assert.Equal(t, row, rich.rowAtY(y+h/2), "rowAtY inverts row %d", row)
 	}
+}
+
+// The rows of a windowed document are measured at the text size of the theme
+// override around it, inside a paragraph too.
+func TestBlockLazy_SizeInAThemeOverride(t *testing.T) {
+	test.NewTempApp(t)
+	texts := make([]RichTextSegment, varHeightMinRows+50)
+	for i := range texts {
+		texts[i] = &TextSegment{Text: "some words", Style: RichTextStyleParagraph}
+	}
+	rt := NewRichText(&ParagraphSegment{Texts: texts}, &TextSegment{Text: "the end"})
+	rt.virtualize, rt.scroll = true, widget.ScrollVerticalOnly
+	scope := bellui.NewContainer(nil, rt)
+	cache.OverrideTheme(scope, test.NewTheme())
+	test.NewTempWindow(t, scope)
+	rt.Resize(geo.NewSize(300, 300))
+	require.True(t, rt.blockLazy)
+
+	want := test.NewTheme().Size(theme.SizeNameText)
+	shown := rt.blocks[0].segs[0].(*TextSegment)
+	assert.Equal(t, want, rt.cachedSegmentVisual(shown, 0).(*canvas.Text).TextSize())
+	assert.Equal(t, want, rt.blocks[len(rt.blocks)-2].segs[0].(*TextSegment).size(), "one not scrolled to yet")
 }

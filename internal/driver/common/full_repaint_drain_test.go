@@ -9,11 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestMarkFullRepaintDrainsPlacedNodes pins the leak behind daysong#365: a
@@ -40,7 +41,7 @@ func TestMarkFullRepaintDrainsPlacedNodes(t *testing.T) {
 		// object, which queues it for a region.
 		spot := canvas.NewRectangle(color.White)
 		spot.Resize(geo.NewSize(10, 10))
-		content.Objects = []core.CanvasObject{spot}
+		kids.Set(content, []core.CanvasObject{spot})
 		c.WalkContentTreesCulled(c.CullOffClip, nil, nil) // the paint walk
 		c.MarkFullRepaint()                               // a full clear, no region asked for
 	}
@@ -52,7 +53,7 @@ func TestMarkFullRepaintDrainsPlacedNodes(t *testing.T) {
 
 	// The frames' queueing also left the one live node unqueued, so the next
 	// region, when retention is reliable again, queues it afresh.
-	node, ok := c.NodeFor(content.Objects[0])
+	node, ok := c.NodeFor(content.Objects()[0])
 	require.True(t, ok)
 	assert.False(t, node.placeQueued.Load(), "a drained node is no longer marked queued")
 }

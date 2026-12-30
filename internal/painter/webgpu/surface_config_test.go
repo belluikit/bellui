@@ -31,7 +31,7 @@ func TestSurfaceConfigRejectsDegenerateCaps(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			cfg, err := surfaceConfig(c.caps, 640, 480, 0, "test")
+			cfg, err := surfaceConfig(c.caps, 640, 480, 0, false, "test")
 			if err == nil {
 				t.Fatalf("surfaceConfig accepted degenerate capabilities, returning %+v", cfg)
 			}
@@ -56,7 +56,7 @@ func TestSurfaceConfigFromCaps(t *testing.T) {
 		AlphaModes:   []wgpu.CompositeAlphaMode{wgpu.CompositeAlphaModeOpaque, wgpu.CompositeAlphaModePremultiplied},
 		PresentModes: []wgpu.PresentMode{wgpu.PresentModeFifo},
 	}
-	cfg, err := surfaceConfig(caps, 800, 600, 0, "test")
+	cfg, err := surfaceConfig(caps, 800, 600, 0, false, "test")
 	if err != nil {
 		t.Fatalf("surfaceConfig: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestCapSurfaceSize(t *testing.T) {
 		Formats:    []wgpu.TextureFormat{wgpu.TextureFormatBGRA8Unorm},
 		AlphaModes: []wgpu.CompositeAlphaMode{wgpu.CompositeAlphaModeOpaque},
 	}
-	cfg, err := surfaceConfig(caps, 1920, 52006, 8192, "test")
+	cfg, err := surfaceConfig(caps, 1920, 52006, 8192, false, "test")
 	if err != nil {
 		t.Fatalf("surfaceConfig: %v", err)
 	}

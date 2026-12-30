@@ -3,17 +3,17 @@ package painter_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/painter/software"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestPaintImage_MinSize(t *testing.T) {
 	img := canvas.NewImageFromFile("testdata/svg-stroke-default.png")
-	img.FillMode = canvas.ImageFillOriginal
+	img.SetFillMode(canvas.ImageFillOriginal)
 	c := test.NewCanvasWithPainter(software.NewPainter())
 	c.SetScale(1.0)
 	c.SetContent(img)
@@ -78,7 +78,7 @@ func TestPaintImage_SVG(t *testing.T) {
 			c.SetContent(img)
 			c.Resize(geo.NewSize(tt.width, tt.height))
 			img.Refresh()
-			img.FillMode = tt.fillMode
+			img.SetFillMode(tt.fillMode)
 
 			test.AssertImageMatches(t, "svg-stroke-"+name+".png", c.Capture())
 		})
@@ -87,6 +87,10 @@ func TestPaintImage_SVG(t *testing.T) {
 
 func TestPaintImage_Direct(t *testing.T) {
 	img := canvas.NewImageFromFile("testdata/stroke.svg")
+	// On no canvas it would be drawn for a HiDPI one.
+	w := test.NewTempWindow(t, img)
+	w.SetPadded(false)
+	w.Resize(geo.NewSize(480, 240))
 	pix := painter.PaintImage(img, nil, 480, 240)
 
 	test.AssertImageMatches(t, "svg-stroke-direct.png", pix)

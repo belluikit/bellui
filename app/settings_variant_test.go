@@ -3,10 +3,10 @@ package app
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	internalapp "github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	internalapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )

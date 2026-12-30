@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -41,16 +41,16 @@ func TestCarousel_DriverReleaseEndsAtOnce(t *testing.T) {
 		x -= 3
 		finger(x, -3, 30*time.Millisecond)
 	}
-	at := c.Items[0].Position().X
+	at := c.Items()[0].Position().X
 	require.InDelta(t, -50, at, 3)
 
 	queued := release(&coaster, c, x, -3)
 	require.Len(t, started(), 1, "DragEnd came with the release: the settle starts")
-	assert.Equal(t, at, c.Items[0].Position().X, "the settle starts where the finger left the content")
+	assert.Equal(t, at, c.Items()[0].Position().X, "the settle starts where the finger left the content")
 	assert.Zero(t, queued, "nothing coasts")
-	assert.Equal(t, 0, c.CurrentItem, "slow drag snapped back")
+	assert.Equal(t, 0, c.CurrentItem(), "slow drag snapped back")
 	started()[0].Tick(1)
-	assert.Equal(t, float32(0), c.Items[0].Position().X)
+	assert.Equal(t, float32(0), c.Items()[0].Position().X)
 
 	// A fast flick under the distance threshold pages at the release.
 	x = 150
@@ -59,7 +59,7 @@ func TestCarousel_DriverReleaseEndsAtOnce(t *testing.T) {
 		finger(x, -10, 10*time.Millisecond)
 	}
 	assert.Zero(t, release(&coaster, c, x, -10), "nothing coasts")
-	assert.Equal(t, 1, c.CurrentItem, "the flick paged at the release")
+	assert.Equal(t, 1, c.CurrentItem(), "the flick paged at the release")
 }
 
 // A touch right after a release starts a new drag that tracks the finger:
@@ -74,7 +74,7 @@ func TestCarousel_TouchAfterReleaseTracks(t *testing.T) {
 		c.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: geo.NewPos(x, 80)}, Dragged: geo.NewDelta(-10, 0)})
 	}
 	assert.Zero(t, release(&coaster, c, x, -10))
-	assert.Equal(t, 1, c.CurrentItem)
+	assert.Equal(t, 1, c.CurrentItem())
 	assert.Empty(t, started(), "animations off: snapped")
 
 	coaster.Stop() // the new touch goes down
@@ -83,10 +83,10 @@ func TestCarousel_TouchAfterReleaseTracks(t *testing.T) {
 		c.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: geo.NewPos(x+float32(1), 80)}, Dragged: geo.NewDelta(1, 0)})
 		x++
 	}
-	assert.Equal(t, float32(20), c.Items[1].Position().X, "the new drag tracks the finger")
+	assert.Equal(t, float32(20), c.Items()[1].Position().X, "the new drag tracks the finger")
 	c.DragEnd()
-	assert.Equal(t, 1, c.CurrentItem)
-	assert.Equal(t, float32(0), c.Items[1].Position().X)
+	assert.Equal(t, 1, c.CurrentItem())
+	assert.Equal(t, float32(0), c.Items()[1].Position().X)
 }
 
 // release releases the drag through the real driver coast at release

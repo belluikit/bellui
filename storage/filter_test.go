@@ -3,9 +3,9 @@ package storage_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2/storage"
 
-	_ "github.com/belluikit/bellui/test"
+	_ "github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 )

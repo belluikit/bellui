@@ -7,11 +7,11 @@ import (
 
 	"github.com/belluikit/webgpu/wgpu"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/gpu"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/gpu"
 )
 
 // RepaintBoundary FBO caching for WebGPU (pre-rebrand tracker #202), implementing gpu.BoundaryPainter.
@@ -160,6 +160,15 @@ func (p *painter) releaseBoundary(s *boundaryState) {
 		p.dev.ReleaseTextureAfterFrame(s.tex)
 	} else {
 		s.tex.Release()
+	}
+}
+
+// KeepBoundaryFBOs frees the targets of the objects keep turns down.
+func (p *painter) KeepBoundaryFBOs(keep func(core.CanvasObject) bool) {
+	for obj := range p.boundaries {
+		if !keep(obj) {
+			p.FreeBoundaryFBO(obj)
+		}
 	}
 }
 

@@ -5,7 +5,7 @@ package mobile
 import (
 	"errors"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 type lister struct {

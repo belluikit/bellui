@@ -1,12 +1,12 @@
 package settings
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 type scaleItems struct {
@@ -26,7 +26,7 @@ var scales = [...]*scaleItems{
 
 func (s *Settings) appliedScale(value float32) {
 	for _, scale := range scales {
-		scale.preview.TextSize = theme.TextSize() * scale.scale / value
+		scale.preview.SetTextSize(theme.TextSize() * scale.scale / value)
 	}
 }
 
@@ -35,12 +35,10 @@ func (s *Settings) chooseScale(value float32) {
 
 	for _, scale := range scales {
 		if scale.scale == value {
-			scale.button.Importance = widget.HighImportance
+			scale.button.SetImportance(widget.HighImportance)
 		} else {
-			scale.button.Importance = widget.MediumImportance
+			scale.button.SetImportance(widget.MediumImportance)
 		}
-
-		scale.button.Refresh()
 	}
 }
 
@@ -52,7 +50,7 @@ func (s *Settings) makeScaleButtons() []core.CanvasObject {
 			s.chooseScale(value)
 		})
 		if s.belluiSettings.Scale == scale.scale {
-			button.Importance = widget.HighImportance
+			button.SetImportance(widget.HighImportance)
 		}
 
 		scale.button = button
@@ -73,8 +71,8 @@ func (s *Settings) makeScalePreviews(value float32) []core.CanvasObject {
 	previews := make([]core.CanvasObject, len(scales))
 	for i, scale := range scales {
 		text := canvas.NewText("A", theme.Color(theme.ColorNameForeground))
-		text.Alignment = bellui.TextAlignCenter
-		text.TextSize = theme.TextSize() * scale.scale / value
+		text.SetAlignment(bellui.TextAlignCenter)
+		text.SetTextSize(theme.TextSize() * scale.scale / value)
 
 		scale.preview = text
 		previews[i] = text
@@ -85,7 +83,7 @@ func (s *Settings) makeScalePreviews(value float32) []core.CanvasObject {
 
 func (s *Settings) refreshScalePreviews() {
 	for _, scale := range scales {
-		scale.preview.Color = theme.Color(theme.ColorNameForeground)
+		scale.preview.SetColor(theme.Color(theme.ColorNameForeground))
 	}
 }
 

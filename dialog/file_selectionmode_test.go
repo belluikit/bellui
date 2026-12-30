@@ -16,14 +16,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	intWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // visibleFileItems maps display id → the rendered *fileDialogItem for every
@@ -33,7 +33,7 @@ func visibleFileItems(t *testing.T, fd *fileDialog) map[int]*fileDialogItem {
 	t.Helper()
 	items := map[int]*fileDialogItem{}
 	scroll := test.WidgetRenderer(fd.files).Objects()[0].(*intWidget.Scroll)
-	for _, cell := range scroll.Content.(*bellui.Container).Objects {
+	for _, cell := range scroll.Content().(*bellui.Container).Objects() {
 		w, ok := cell.(core.Widget)
 		if !ok {
 			continue
@@ -250,6 +250,6 @@ func TestFileDialog_SelectionMode_ClosingDialogEndsMode(t *testing.T) {
 	// Cancel via the button — the frame's X and the confirm path share this
 	// teardown. Closing must end the mode, or a re-Show would reopen with
 	// plain taps still toggling.
-	fd.dismiss.OnTapped()
+	fd.dismiss.OnTapped()()
 	assert.False(t, fd.selectionMode, "closing the dialog ends selection mode")
 }

@@ -6,15 +6,15 @@ import (
 	"math"
 	"sort"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 type canvasDragState int
@@ -63,25 +63,15 @@ type pendingNodeLink struct {
 type DAGCanvas struct {
 	widget.BaseWidget
 
-	Graph *dag.Graph
+	graph *dag.Graph
 
 	// View transform
-	Offset geo.Position // pan offset in graph coordinates
-	Zoom   float32      // zoom factor (1.0 = 100%)
+	offset geo.Position // pan offset in graph coordinates
+	zoom   float32      // zoom factor (1.0 = 100%)
 
-	// ShowStreamTypes draws each edge's source stream type as a label at the
-	// curve midpoint (edges with an explicit Label always show it). Call
-	// Refresh after changing.
-	ShowStreamTypes bool
-
-	// Capabilities gates user interactions; see the type's doc. Defaults to
-	// AllCapabilities. Call Refresh after changing so affordances (resize
-	// handles, connector handles) update.
-	Capabilities Capabilities
-
-	// NodeStyler derives per-node presentation (icon, subtitle, accent);
-	// nil renders plain cards. Call RefreshNodeStyles after changing.
-	NodeStyler NodeStyler
+	showStreamTypes bool
+	capabilities    Capabilities
+	nodeStyler      NodeStyler
 
 	// Child widgets
 	nodes       map[string]*NodeWidget
@@ -99,41 +89,25 @@ type DAGCanvas struct {
 	pinching         bool         // a pinch is running; pinchFocus is its last focus
 	pinchFocus       geo.Position // canvas position between the fingers at the last Pinched
 
-	// Undo/redo. NewDAGCanvas installs a stack whose OnChange is wired to
-	// OnGraphChanged; a consumer replacing the stack should re-wire OnChange
-	// (or set it to its own hook) to keep change notifications flowing for
-	// command-driven mutations, undo, and redo.
-	Commands *CommandStack
+	// commands undoes and redoes. leaveCommands ends listening to it.
+	commands      *CommandStack
+	leaveCommands func()
 
-	// Callbacks
-	OnNodeSelected       func(nodeID string)
-	OnEdgeSelected       func(edgeID string)
-	OnGroupSelected      func(groupID string)
-	OnLinkEdgeSelected   func(linkEdgeID string)
-	OnAnnotationSelected func(annotationID string)
-	// OnNodeActivated / OnGroupActivated fire on double-tap of the element
-	// and on Enter while it is the selection (e.g. open a node's source or a
-	// group's blueprint). Activation always selects first, so the matching
-	// On*Selected callback fires before these. Nil callbacks change nothing.
-	OnNodeActivated  func(nodeID string)
-	OnGroupActivated func(groupID string)
-	// On*SecondaryTapped fire on right-click / long-tap of the element (e.g.
-	// to anchor a context menu at ev.AbsolutePosition). A secondary tap
-	// selects its target first — a context menu acts on the element under the
-	// pointer — so the matching On*Selected callback fires before these. Nil
-	// callbacks change nothing: the tap still selects. Secondary taps on
-	// empty canvas are ignored (selection and focus stay untouched). The
-	// Menu key and Shift+F10 also fire these for the current selection
-	// (contextMenuSelection), without re-firing On*Selected.
-	OnNodeSecondaryTapped       func(nodeID string, ev *event.PointEvent)
-	OnEdgeSecondaryTapped       func(edgeID string, ev *event.PointEvent)
-	OnGroupSecondaryTapped      func(groupID string, ev *event.PointEvent)
-	OnLinkEdgeSecondaryTapped   func(linkEdgeID string, ev *event.PointEvent)
-	OnAnnotationSecondaryTapped func(annotationID string, ev *event.PointEvent)
-	// OnSelectionCleared fires when a click on empty space or a deletion
-	// leaves nothing selected.
-	OnSelectionCleared func()
-	OnGraphChanged     func()
+	// The events, see canvas_events.go
+	nodeSelected              callback[func(nodeID string)]
+	edgeSelected              callback[func(edgeID string)]
+	groupSelected             callback[func(groupID string)]
+	linkEdgeSelected          callback[func(linkEdgeID string)]
+	annotationSelected        callback[func(annotationID string)]
+	nodeActivated             callback[func(nodeID string)]
+	groupActivated            callback[func(groupID string)]
+	nodeSecondaryTapped       callback[func(nodeID string, ev *event.PointEvent)]
+	edgeSecondaryTapped       callback[func(edgeID string, ev *event.PointEvent)]
+	groupSecondaryTapped      callback[func(groupID string, ev *event.PointEvent)]
+	linkEdgeSecondaryTapped   callback[func(linkEdgeID string, ev *event.PointEvent)]
+	annotationSecondaryTapped callback[func(annotationID string, ev *event.PointEvent)]
+	selectionCleared          callback[func()]
+	graphChanged              callback[func()]
 
 	focused    bool
 	nextEdgeID int
@@ -159,9 +133,9 @@ var (
 // NewDAGCanvas creates a new DAG editing canvas.
 func NewDAGCanvas(g *dag.Graph) *DAGCanvas {
 	c := &DAGCanvas{
-		Graph:        g,
-		Zoom:         1.0,
-		Capabilities: AllCapabilities(),
+		graph:        g,
+		zoom:         1.0,
+		capabilities: AllCapabilities(),
 		nodes:        make(map[string]*NodeWidget),
 		edges:        make(map[string]*EdgeWidget),
 		groups:       make(map[string]*GroupWidget),
@@ -170,8 +144,7 @@ func NewDAGCanvas(g *dag.Graph) *DAGCanvas {
 		annotations:  make(map[string]*AnnotationWidget),
 	}
 	c.ExtendBaseWidget(c)
-	c.Commands = NewCommandStack()
-	c.Commands.OnChange = c.notifyGraphChanged
+	c.SetCommands(NewCommandStack())
 	c.syncFromGraph()
 	return c
 }
@@ -180,55 +153,55 @@ func NewDAGCanvas(g *dag.Graph) *DAGCanvas {
 // stack it executes directly, mirroring the stack's failure handling and
 // change notification.
 func (c *DAGCanvas) do(cmd Command) {
-	if c.Commands != nil {
-		c.Commands.Do(cmd)
+	if c.commands != nil {
+		c.commands.Do(cmd)
 		return
 	}
 	cmd.Execute()
 	if failed(cmd) {
 		return
 	}
-	c.notifyGraphChanged()
+	c.fireGraphChanged()
 }
 
 // pushDone records an already-executed gesture command. Without a stack the
 // mutation still happened, so the change notification still fires.
 func (c *DAGCanvas) pushDone(cmd Command) {
-	if c.Commands != nil {
-		c.Commands.PushDone(cmd)
+	if c.commands != nil {
+		c.commands.PushDone(cmd)
 		return
 	}
-	c.notifyGraphChanged()
+	c.fireGraphChanged()
 }
 
 // syncFromGraph creates widgets for all graph elements that lack one.
 func (c *DAGCanvas) syncFromGraph() {
-	for _, n := range c.Graph.Nodes {
+	for _, n := range c.graph.Nodes {
 		if _, exists := c.nodes[n.ID]; !exists {
 			c.nodes[n.ID] = NewNodeWidget(n, c)
 		}
 	}
-	for _, e := range c.Graph.Edges {
+	for _, e := range c.graph.Edges {
 		if _, exists := c.edges[e.ID]; !exists {
 			c.edges[e.ID] = NewEdgeWidget(e.ID, e.Source, e.Target, c)
 		}
 	}
-	for _, g := range c.Graph.Groups {
+	for _, g := range c.graph.Groups {
 		if _, exists := c.groups[g.ID]; !exists {
 			c.groups[g.ID] = NewGroupWidget(g, c)
 		}
 	}
-	for _, ge := range c.Graph.GroupEdges {
+	for _, ge := range c.graph.GroupEdges {
 		if _, exists := c.groupEdges[ge.ID]; !exists {
 			c.groupEdges[ge.ID] = NewGroupEdgeWidget(ge.ID, ge.Source, ge.Target, c)
 		}
 	}
-	for _, le := range c.Graph.LinkEdges {
+	for _, le := range c.graph.LinkEdges {
 		if _, exists := c.linkEdges[le.ID]; !exists {
 			c.linkEdges[le.ID] = NewLinkEdgeWidget(le.ID, le.Source, le.Target, c)
 		}
 	}
-	for _, a := range c.Graph.Annotations {
+	for _, a := range c.graph.Annotations {
 		if _, exists := c.annotations[a.ID]; !exists {
 			c.annotations[a.ID] = NewAnnotationWidget(a, c)
 		}
@@ -240,16 +213,16 @@ func (c *DAGCanvas) syncFromGraph() {
 // edges, refreshing only ports whose state changed. All edge mutations funnel
 // through here so the visual state cannot drift from the model.
 func (c *DAGCanvas) syncPortConnections() {
-	connected := make(map[dag.PortID]bool, len(c.Graph.Edges)*2)
-	for _, e := range c.Graph.Edges {
+	connected := make(map[dag.PortID]bool, len(c.graph.Edges)*2)
+	for _, e := range c.graph.Edges {
 		connected[e.Source] = true
 		connected[e.Target] = true
 	}
 	for _, nw := range c.nodes {
-		for _, ports := range [2][]*PortWidget{nw.Inputs, nw.Outputs} {
+		for _, ports := range [2][]*PortWidget{nw.inputs, nw.outputs} {
 			for _, pw := range ports {
-				if want := connected[pw.PortID]; pw.Connected != want {
-					pw.Connected = want
+				if want := connected[pw.portID]; pw.connected != want {
+					pw.connected = want
 					pw.Refresh()
 				}
 			}
@@ -262,27 +235,27 @@ func (c *DAGCanvas) syncPortConnections() {
 // single Remove call can invalidate widgets of other kinds.
 func (c *DAGCanvas) reconcileWidgets() {
 	for id := range c.edges {
-		if _, ok := c.Graph.Edges[id]; !ok {
+		if _, ok := c.graph.Edges[id]; !ok {
 			delete(c.edges, id)
 		}
 	}
 	for id := range c.groups {
-		if _, ok := c.Graph.Groups[id]; !ok {
+		if _, ok := c.graph.Groups[id]; !ok {
 			delete(c.groups, id)
 		}
 	}
 	for id := range c.groupEdges {
-		if _, ok := c.Graph.GroupEdges[id]; !ok {
+		if _, ok := c.graph.GroupEdges[id]; !ok {
 			delete(c.groupEdges, id)
 		}
 	}
 	for id := range c.linkEdges {
-		if _, ok := c.Graph.LinkEdges[id]; !ok {
+		if _, ok := c.graph.LinkEdges[id]; !ok {
 			delete(c.linkEdges, id)
 		}
 	}
 	for id := range c.annotations {
-		if _, ok := c.Graph.Annotations[id]; !ok {
+		if _, ok := c.graph.Annotations[id]; !ok {
 			delete(c.annotations, id)
 		}
 	}
@@ -290,7 +263,7 @@ func (c *DAGCanvas) reconcileWidgets() {
 
 // LoadGraph replaces the current graph and rebuilds all widgets.
 func (c *DAGCanvas) LoadGraph(g *dag.Graph) {
-	c.Graph = g
+	c.graph = g
 	c.nodes = make(map[string]*NodeWidget)
 	c.edges = make(map[string]*EdgeWidget)
 	c.groups = make(map[string]*GroupWidget)
@@ -305,28 +278,17 @@ func (c *DAGCanvas) LoadGraph(g *dag.Graph) {
 	c.Refresh()
 }
 
-// notifyGraphChanged fires the OnGraphChanged callback. Exactly-once
-// semantics: the exported CRUD methods notify directly (command-less
-// programmatic use); everything that goes through the command stack is
-// notified by its OnChange hook instead, so commands and gesture endpoints
-// must use the silent unexported variants and never notify themselves.
-func (c *DAGCanvas) notifyGraphChanged() {
-	if f := c.OnGraphChanged; f != nil {
-		f()
-	}
-}
-
 // AddNode adds a node to the graph and creates its widget.
 func (c *DAGCanvas) AddNode(n *dag.Node) error {
 	if err := c.addNode(n); err != nil {
 		return err
 	}
-	c.notifyGraphChanged()
+	c.fireGraphChanged()
 	return nil
 }
 
 func (c *DAGCanvas) addNode(n *dag.Node) error {
-	if err := c.Graph.AddNode(n); err != nil {
+	if err := c.graph.AddNode(n); err != nil {
 		return err
 	}
 	nw := NewNodeWidget(n, c)
@@ -340,12 +302,12 @@ func (c *DAGCanvas) RemoveNode(id string) error {
 	if err := c.removeNode(id); err != nil {
 		return err
 	}
-	c.notifyGraphChanged()
+	c.fireGraphChanged()
 	return nil
 }
 
 func (c *DAGCanvas) removeNode(id string) error {
-	removed, err := c.Graph.RemoveNode(id)
+	removed, err := c.graph.RemoveNode(id)
 	if err != nil {
 		return err
 	}
@@ -364,12 +326,12 @@ func (c *DAGCanvas) AddGroup(g *dag.Group) error {
 	if err := c.addGroup(g); err != nil {
 		return err
 	}
-	c.notifyGraphChanged()
+	c.fireGraphChanged()
 	return nil
 }
 
 func (c *DAGCanvas) addGroup(g *dag.Group) error {
-	if err := c.Graph.AddGroup(g); err != nil {
+	if err := c.graph.AddGroup(g); err != nil {
 		return err
 	}
 	c.groups[g.ID] = NewGroupWidget(g, c)
@@ -383,12 +345,12 @@ func (c *DAGCanvas) RemoveGroup(id string) error {
 	if err := c.removeGroup(id); err != nil {
 		return err
 	}
-	c.notifyGraphChanged()
+	c.fireGraphChanged()
 	return nil
 }
 
 func (c *DAGCanvas) removeGroup(id string) error {
-	if _, _, err := c.Graph.RemoveGroup(id); err != nil {
+	if _, _, err := c.graph.RemoveGroup(id); err != nil {
 		return err
 	}
 	delete(c.groups, id)
@@ -402,12 +364,12 @@ func (c *DAGCanvas) AddGroupEdge(ge *dag.GroupEdge) error {
 	if err := c.addGroupEdge(ge); err != nil {
 		return err
 	}
-	c.notifyGraphChanged()
+	c.fireGraphChanged()
 	return nil
 }
 
 func (c *DAGCanvas) addGroupEdge(ge *dag.GroupEdge) error {
-	if err := c.Graph.AddGroupEdge(ge); err != nil {
+	if err := c.graph.AddGroupEdge(ge); err != nil {
 		return err
 	}
 	c.groupEdges[ge.ID] = NewGroupEdgeWidget(ge.ID, ge.Source, ge.Target, c)
@@ -420,12 +382,12 @@ func (c *DAGCanvas) RemoveGroupEdge(id string) error {
 	if err := c.removeGroupEdge(id); err != nil {
 		return err
 	}
-	c.notifyGraphChanged()
+	c.fireGraphChanged()
 	return nil
 }
 
 func (c *DAGCanvas) removeGroupEdge(id string) error {
-	if err := c.Graph.RemoveGroupEdge(id); err != nil {
+	if err := c.graph.RemoveGroupEdge(id); err != nil {
 		return err
 	}
 	delete(c.groupEdges, id)
@@ -438,12 +400,12 @@ func (c *DAGCanvas) AddLinkEdge(le *dag.LinkEdge) error {
 	if err := c.addLinkEdge(le); err != nil {
 		return err
 	}
-	c.notifyGraphChanged()
+	c.fireGraphChanged()
 	return nil
 }
 
 func (c *DAGCanvas) addLinkEdge(le *dag.LinkEdge) error {
-	if err := c.Graph.AddLinkEdge(le); err != nil {
+	if err := c.graph.AddLinkEdge(le); err != nil {
 		return err
 	}
 	c.linkEdges[le.ID] = NewLinkEdgeWidget(le.ID, le.Source, le.Target, c)
@@ -457,12 +419,12 @@ func (c *DAGCanvas) RemoveLinkEdge(id string) error {
 	if err := c.removeLinkEdge(id); err != nil {
 		return err
 	}
-	c.notifyGraphChanged()
+	c.fireGraphChanged()
 	return nil
 }
 
 func (c *DAGCanvas) removeLinkEdge(id string) error {
-	if err := c.Graph.RemoveLinkEdge(id); err != nil {
+	if err := c.graph.RemoveLinkEdge(id); err != nil {
 		return err
 	}
 	delete(c.linkEdges, id)
@@ -476,12 +438,12 @@ func (c *DAGCanvas) AddAnnotation(a *dag.Annotation) error {
 	if err := c.addAnnotation(a); err != nil {
 		return err
 	}
-	c.notifyGraphChanged()
+	c.fireGraphChanged()
 	return nil
 }
 
 func (c *DAGCanvas) addAnnotation(a *dag.Annotation) error {
-	if err := c.Graph.AddAnnotation(a); err != nil {
+	if err := c.graph.AddAnnotation(a); err != nil {
 		return err
 	}
 	c.annotations[a.ID] = NewAnnotationWidget(a, c)
@@ -494,12 +456,12 @@ func (c *DAGCanvas) RemoveAnnotation(id string) error {
 	if err := c.removeAnnotation(id); err != nil {
 		return err
 	}
-	c.notifyGraphChanged()
+	c.fireGraphChanged()
 	return nil
 }
 
 func (c *DAGCanvas) removeAnnotation(id string) error {
-	if err := c.Graph.RemoveAnnotation(id); err != nil {
+	if err := c.graph.RemoveAnnotation(id); err != nil {
 		return err
 	}
 	delete(c.annotations, id)
@@ -513,13 +475,13 @@ func (c *DAGCanvas) portWidget(pid dag.PortID) *PortWidget {
 	if !ok {
 		return nil
 	}
-	for _, pw := range nw.Inputs {
-		if pw.PortID == pid {
+	for _, pw := range nw.inputs {
+		if pw.portID == pid {
 			return pw
 		}
 	}
-	for _, pw := range nw.Outputs {
-		if pw.PortID == pid {
+	for _, pw := range nw.outputs {
+		if pw.portID == pid {
 			return pw
 		}
 	}
@@ -529,16 +491,16 @@ func (c *DAGCanvas) portWidget(pid dag.PortID) *PortWidget {
 // graphToScreen converts graph coordinates to screen (widget-local) coordinates.
 func (c *DAGCanvas) graphToScreen(p geo.Position) geo.Position {
 	return geo.NewPos(
-		(p.X-c.Offset.X)*c.Zoom,
-		(p.Y-c.Offset.Y)*c.Zoom,
+		(p.X-c.offset.X)*c.zoom,
+		(p.Y-c.offset.Y)*c.zoom,
 	)
 }
 
 // screenToGraph converts screen coordinates to graph coordinates.
 func (c *DAGCanvas) screenToGraph(p geo.Position) geo.Position {
 	return geo.NewPos(
-		p.X/c.Zoom+c.Offset.X,
-		p.Y/c.Zoom+c.Offset.Y,
+		p.X/c.zoom+c.offset.X,
+		p.Y/c.zoom+c.offset.Y,
 	)
 }
 
@@ -561,28 +523,28 @@ func uniqueID(prefix string, exists func(string) bool) string {
 
 func (c *DAGCanvas) generateGroupID() string {
 	return uniqueID("g", func(id string) bool {
-		_, ok := c.Graph.Groups[id]
+		_, ok := c.graph.Groups[id]
 		return ok
 	})
 }
 
 func (c *DAGCanvas) generateGroupEdgeID() string {
 	return uniqueID("ge", func(id string) bool {
-		_, ok := c.Graph.GroupEdges[id]
+		_, ok := c.graph.GroupEdges[id]
 		return ok
 	})
 }
 
 func (c *DAGCanvas) generateLinkEdgeID() string {
 	return uniqueID("le", func(id string) bool {
-		_, ok := c.Graph.LinkEdges[id]
+		_, ok := c.graph.LinkEdges[id]
 		return ok
 	})
 }
 
 func (c *DAGCanvas) generateAnnotationID() string {
 	return uniqueID("an", func(id string) bool {
-		_, ok := c.Graph.Annotations[id]
+		_, ok := c.graph.Annotations[id]
 		return ok
 	})
 }
@@ -605,7 +567,7 @@ func (c *DAGCanvas) groupScreenRect(g *dag.Group) geo.Rectangle {
 	pos := c.graphToScreen(r.Pos)
 	return geo.Rectangle{
 		Pos:  pos,
-		Size: geo.NewSize(r.Size.Width*c.Zoom, r.Size.Height*c.Zoom),
+		Size: geo.NewSize(r.Size.Width*c.zoom, r.Size.Height*c.zoom),
 	}
 }
 
@@ -621,7 +583,7 @@ func rectContains(r geo.Rectangle, p geo.Position) bool {
 func (c *DAGCanvas) groupAtGraphPos(p geo.Position) *dag.Group {
 	var best *dag.Group
 	var bestArea float32
-	for _, g := range c.Graph.Groups {
+	for _, g := range c.graph.Groups {
 		if g.Collapsed {
 			continue
 		}
@@ -644,7 +606,7 @@ func (c *DAGCanvas) groupAtGraphPos(p geo.Position) *dag.Group {
 func (c *DAGCanvas) groupAtScreenPos(p geo.Position) *dag.Group {
 	var best *dag.Group
 	var bestArea float32
-	for _, g := range c.Graph.Groups {
+	for _, g := range c.graph.Groups {
 		r := c.groupScreenRect(g)
 		if !rectContains(r, p) {
 			continue
@@ -660,7 +622,7 @@ func (c *DAGCanvas) groupAtScreenPos(p geo.Position) *dag.Group {
 
 // groupOfNode returns the ID of the group containing the node, or "".
 func (c *DAGCanvas) groupOfNode(nodeID string) string {
-	return c.Graph.GroupOf(nodeID)
+	return c.graph.GroupOf(nodeID)
 }
 
 // groupGrowthToFit returns the geometry the group needs to fully contain the
@@ -683,12 +645,12 @@ func (c *DAGCanvas) groupGrowthToFit(grp *dag.Group, node *dag.Node, nodeSize ge
 	}
 	members[node.ID] = true // about to join (or stay); its edges count
 
-	for _, e := range c.Graph.Edges {
+	for _, e := range c.graph.Edges {
 		if !members[e.Source.NodeID] || !members[e.Target.NodeID] {
 			continue // crossing edges may overflow by design
 		}
 		srcNW, tgtNW := c.nodes[e.Source.NodeID], c.nodes[e.Target.NodeID]
-		srcNode, tgtNode := c.Graph.Nodes[e.Source.NodeID], c.Graph.Nodes[e.Target.NodeID]
+		srcNode, tgtNode := c.graph.Nodes[e.Source.NodeID], c.graph.Nodes[e.Target.NodeID]
 		if srcNW == nil || tgtNW == nil || srcNode == nil || tgtNode == nil {
 			continue
 		}
@@ -719,7 +681,7 @@ func (c *DAGCanvas) groupGrowthToFit(grp *dag.Group, node *dag.Node, nodeSize ge
 // pathological overlapping-group layouts may still leave residual overlap.
 func (c *DAGCanvas) nudgeNodeOutOfGroups(node *dag.Node, nodeSize geo.Size) bool {
 	moved := false
-	for _, g := range c.Graph.Groups {
+	for _, g := range c.graph.Groups {
 		if g.Collapsed {
 			continue
 		}
@@ -755,11 +717,11 @@ func (c *DAGCanvas) nudgeNodeOutOfGroups(node *dag.Node, nodeSize geo.Size) bool
 
 // collapsedGroupOf returns the collapsed group hiding the given node, or nil.
 func (c *DAGCanvas) collapsedGroupOf(nodeID string) *dag.Group {
-	gid := c.Graph.GroupOf(nodeID)
+	gid := c.graph.GroupOf(nodeID)
 	if gid == "" {
 		return nil
 	}
-	g := c.Graph.Groups[gid]
+	g := c.graph.Groups[gid]
 	if g == nil || !g.Collapsed {
 		return nil
 	}
@@ -775,7 +737,7 @@ func (c *DAGCanvas) collapsedGroupOf(nodeID string) *dag.Group {
 // edge curves until the next redraw. Model geometry is always current.
 func (c *DAGCanvas) portCenterScreen(pid dag.PortID) (geo.Position, bool) {
 	nw := c.nodes[pid.NodeID]
-	node := c.Graph.Nodes[pid.NodeID]
+	node := c.graph.Nodes[pid.NodeID]
 	if nw == nil || node == nil {
 		return geo.Position{}, false
 	}
@@ -809,13 +771,13 @@ func (c *DAGCanvas) nodeVisibleScreenRect(nodeID string) (geo.Rectangle, bool) {
 		return c.groupScreenRect(g), true
 	}
 	nw := c.nodes[nodeID]
-	node := c.Graph.Nodes[nodeID]
+	node := c.graph.Nodes[nodeID]
 	if nw == nil || node == nil {
 		return geo.Rectangle{}, false
 	}
 	pos := c.graphToScreen(geo.NewPos(node.Position[0], node.Position[1]))
 	eff := nw.effectiveSize()
-	return geo.Rectangle{Pos: pos, Size: geo.NewSize(eff.Width*c.Zoom, eff.Height*c.Zoom)}, true
+	return geo.Rectangle{Pos: pos, Size: geo.NewSize(eff.Width*c.zoom, eff.Height*c.zoom)}, true
 }
 
 // anchorScreenPoint returns the screen point an annotation leader line should
@@ -840,7 +802,7 @@ func (c *DAGCanvas) anchorScreenPoint(kind dag.AnchorKind, anchorID string, towa
 			(ew.p0.Y+3*ew.p1.Y+3*ew.p2.Y+ew.p3.Y)/8,
 		), true
 	case dag.AnchorGroup:
-		g := c.Graph.Groups[anchorID]
+		g := c.graph.Groups[anchorID]
 		if g == nil {
 			return geo.Position{}, false
 		}
@@ -894,7 +856,7 @@ func (c *DAGCanvas) detachAndReroute(inputPort dag.PortID) {
 	}
 	// Find the edge connected to this input
 	var found *dag.Edge
-	for _, e := range c.Graph.Edges {
+	for _, e := range c.graph.Edges {
 		if e.Target == inputPort {
 			found = e
 			break
@@ -937,9 +899,9 @@ func (c *DAGCanvas) startConnection(sourcePort dag.PortID, screenPos geo.Positio
 	}
 	// Mark valid drop targets
 	for _, nw := range c.nodes {
-		for _, pw := range nw.Inputs {
-			if c.canConnect(sourcePort, pw.PortID) {
-				pw.ValidDrop = true
+		for _, pw := range nw.inputs {
+			if c.canConnect(sourcePort, pw.portID) {
+				pw.validDrop = true
 				pw.Refresh()
 			}
 		}
@@ -961,8 +923,8 @@ func (c *DAGCanvas) updatePendingConnection(absPos geo.Position) {
 	// Check for snap to valid target port
 	snapDist := float32(20)
 	for _, nw := range c.nodes {
-		for _, pw := range nw.Inputs {
-			if !pw.ValidDrop {
+		for _, pw := range nw.inputs {
+			if !pw.validDrop {
 				continue
 			}
 			portCenter := pw.screenCenter()
@@ -982,9 +944,9 @@ func (c *DAGCanvas) finishConnection() {
 	defer func() {
 		// Reset all port states
 		for _, nw := range c.nodes {
-			for _, pw := range nw.Inputs {
-				if pw.ValidDrop {
-					pw.ValidDrop = false
+			for _, pw := range nw.inputs {
+				if pw.validDrop {
+					pw.validDrop = false
 					pw.Refresh()
 				}
 			}
@@ -1007,7 +969,7 @@ func (c *DAGCanvas) finishConnection() {
 		}
 		return
 	}
-	src, tgt := c.pendingEdge.sourcePort, c.pendingEdge.snapTarget.PortID
+	src, tgt := c.pendingEdge.sourcePort, c.pendingEdge.snapTarget.portID
 	if detached != nil && tgt == detached.Edge.Target {
 		detached.Undo() // dropped back where it started: net no-op
 		return
@@ -1071,11 +1033,11 @@ func (c *DAGCanvas) updatePendingGroupEdge(absPos geo.Position) {
 	}
 	if prevTarget != c.pendingGroupLink.snapTarget {
 		if gw := c.groups[prevTarget]; gw != nil {
-			gw.DropHighlight = false
+			gw.dropHighlight = false
 			gw.Refresh()
 		}
 		if gw := c.groups[c.pendingGroupLink.snapTarget]; gw != nil {
-			gw.DropHighlight = true
+			gw.dropHighlight = true
 			gw.Refresh()
 		}
 	}
@@ -1088,7 +1050,7 @@ func (c *DAGCanvas) finishGroupEdgeConnection() {
 	defer func() {
 		if pending != nil {
 			if gw := c.groups[pending.snapTarget]; gw != nil {
-				gw.DropHighlight = false
+				gw.dropHighlight = false
 				gw.Refresh()
 			}
 		}
@@ -1141,11 +1103,11 @@ func (c *DAGCanvas) updatePendingLinkEdge(absPos geo.Position) {
 	}
 	if prevTarget != c.pendingNodeLink.snapTarget {
 		if nw := c.nodes[prevTarget]; nw != nil {
-			nw.DropHighlight = false
+			nw.dropHighlight = false
 			nw.Refresh()
 		}
 		if nw := c.nodes[c.pendingNodeLink.snapTarget]; nw != nil {
-			nw.DropHighlight = true
+			nw.dropHighlight = true
 			nw.Refresh()
 		}
 	}
@@ -1158,7 +1120,7 @@ func (c *DAGCanvas) finishLinkEdgeConnection() {
 	defer func() {
 		if pending != nil {
 			if nw := c.nodes[pending.snapTarget]; nw != nil {
-				nw.DropHighlight = false
+				nw.dropHighlight = false
 				nw.Refresh()
 			}
 		}
@@ -1188,7 +1150,7 @@ func (c *DAGCanvas) canConnectLink(src, tgt string) bool {
 	if src == tgt || src == "" || tgt == "" {
 		return false
 	}
-	return c.Graph.Nodes[src] != nil && c.Graph.Nodes[tgt] != nil
+	return c.graph.Nodes[src] != nil && c.graph.Nodes[tgt] != nil
 }
 
 // nodeAtScreenPos returns the node whose card rectangle contains the screen
@@ -1196,13 +1158,13 @@ func (c *DAGCanvas) canConnectLink(src, tgt string) bool {
 // have no individual on-screen presence to target.
 func (c *DAGCanvas) nodeAtScreenPos(p geo.Position) *dag.Node {
 	for id, nw := range c.nodes {
-		node := c.Graph.Nodes[id]
+		node := c.graph.Nodes[id]
 		if node == nil || c.collapsedGroupOf(id) != nil {
 			continue
 		}
 		pos := c.graphToScreen(geo.NewPos(node.Position[0], node.Position[1]))
 		eff := nw.effectiveSize()
-		r := geo.Rectangle{Pos: pos, Size: geo.NewSize(eff.Width*c.Zoom, eff.Height*c.Zoom)}
+		r := geo.Rectangle{Pos: pos, Size: geo.NewSize(eff.Width*c.zoom, eff.Height*c.zoom)}
 		if rectContains(r, p) {
 			return node
 		}
@@ -1217,15 +1179,15 @@ func (c *DAGCanvas) canConnectGroups(src, tgt string) bool {
 	if src == tgt || src == "" || tgt == "" {
 		return false
 	}
-	for _, ge := range c.Graph.GroupEdges {
+	for _, ge := range c.graph.GroupEdges {
 		if ge.Source == src && ge.Target == tgt {
 			return false
 		}
 	}
-	if c.Graph.Groups[src] == nil || c.Graph.Groups[tgt] == nil {
+	if c.graph.Groups[src] == nil || c.graph.Groups[tgt] == nil {
 		return false
 	}
-	return !c.Graph.WouldGroupCycle(src, tgt)
+	return !c.graph.WouldGroupCycle(src, tgt)
 }
 
 // canConnect checks if a connection from source to target would be valid,
@@ -1235,15 +1197,15 @@ func (c *DAGCanvas) canConnect(src, tgt dag.PortID) bool {
 		return false // no self-connections
 	}
 	// Check target isn't already connected
-	for _, e := range c.Graph.Edges {
+	for _, e := range c.graph.Edges {
 		if e.Target == tgt {
 			return false
 		}
 	}
 	// Check stream type compatibility
-	if r := c.Graph.Registry; r != nil {
-		srcNode := c.Graph.Nodes[src.NodeID]
-		tgtNode := c.Graph.Nodes[tgt.NodeID]
+	if r := c.graph.Registry; r != nil {
+		srcNode := c.graph.Nodes[src.NodeID]
+		tgtNode := c.graph.Nodes[tgt.NodeID]
 		if srcNode != nil && tgtNode != nil {
 			srcStream, srcOK := r.PortStreamType(srcNode, src.Name, dag.PortOutput)
 			tgtStream, tgtOK := r.PortStreamType(tgtNode, tgt.Name, dag.PortInput)
@@ -1253,7 +1215,7 @@ func (c *DAGCanvas) canConnect(src, tgt dag.PortID) bool {
 		}
 	}
 	// Check it wouldn't create a cycle
-	return !c.Graph.WouldCycle(src.NodeID, tgt.NodeID)
+	return !c.graph.WouldCycle(src.NodeID, tgt.NodeID)
 }
 
 // AutoLayout assigns a position to every node using a layered left-to-right
@@ -1261,13 +1223,13 @@ func (c *DAGCanvas) canConnect(src, tgt dag.PortID) bool {
 // manual-placement philosophy is unchanged — this is an on-demand convenience
 // for graphs that arrive without positions.
 func (c *DAGCanvas) AutoLayout() error {
-	positions, err := dag.LayeredLayout(c.Graph, dag.DefaultLayoutOptions())
+	positions, err := dag.LayeredLayout(c.graph, dag.DefaultLayoutOptions())
 	if err != nil {
 		return err
 	}
 	var moves []Command
 	for id, pos := range positions {
-		n := c.Graph.Nodes[id]
+		n := c.graph.Nodes[id]
 		if n == nil || n.Position == pos {
 			continue
 		}
@@ -1285,7 +1247,7 @@ func (c *DAGCanvas) AutoLayout() error {
 // forbid adding nodes — it is a user-interaction entry point (palette), unlike
 // the raw AddNode.
 func (c *DAGCanvas) AddComponentNode(comp *dag.Component, pos [2]float32) (*dag.Node, error) {
-	if !c.Capabilities.AddNodes {
+	if !c.capabilities.AddNodes {
 		return nil, fmt.Errorf("canvas capabilities forbid adding nodes")
 	}
 	nodeID := c.generateEdgeID() // reuse ID generator
@@ -1337,7 +1299,7 @@ func (c *DAGCanvas) graphAreaOccupied(pos [2]float32, size geo.Size, margin floa
 	hits := func(p, s [2]float32) bool {
 		return p[0] < x1 && p[0]+s[0] > x0 && p[1] < y1 && p[1]+s[1] > y0
 	}
-	for id, n := range c.Graph.Nodes {
+	for id, n := range c.graph.Nodes {
 		eff := geo.NewSize(n.Size[0], n.Size[1])
 		if nw := c.nodes[id]; nw != nil {
 			eff = nw.effectiveSize()
@@ -1346,12 +1308,12 @@ func (c *DAGCanvas) graphAreaOccupied(pos [2]float32, size geo.Size, margin floa
 			return true
 		}
 	}
-	for _, g := range c.Graph.Groups {
+	for _, g := range c.graph.Groups {
 		if hits(g.Position, g.Size) {
 			return true
 		}
 	}
-	for id, a := range c.Graph.Annotations {
+	for id, a := range c.graph.Annotations {
 		box := a.Size
 		if aw := c.annotations[id]; aw != nil {
 			eff := aw.effectiveSize() // grown to fit its text
@@ -1370,38 +1332,38 @@ func (c *DAGCanvas) graphAreaOccupied(pos [2]float32, size geo.Size, margin floa
 // multi-select ever lands.
 func (c *DAGCanvas) deselectAll() {
 	for _, nw := range c.nodes {
-		if nw.Selected {
-			nw.Selected = false
+		if nw.selected {
+			nw.selected = false
 			nw.Refresh()
 		}
 	}
 	for _, ew := range c.edges {
-		if ew.Selected {
-			ew.Selected = false
+		if ew.selected {
+			ew.selected = false
 			ew.Refresh()
 		}
 	}
 	for _, gw := range c.groups {
-		if gw.Selected {
-			gw.Selected = false
+		if gw.selected {
+			gw.selected = false
 			gw.Refresh()
 		}
 	}
 	for _, ew := range c.groupEdges {
-		if ew.Selected {
-			ew.Selected = false
+		if ew.selected {
+			ew.selected = false
 			ew.Refresh()
 		}
 	}
 	for _, ew := range c.linkEdges {
-		if ew.Selected {
-			ew.Selected = false
+		if ew.selected {
+			ew.selected = false
 			ew.Refresh()
 		}
 	}
 	for _, aw := range c.annotations {
-		if aw.Selected {
-			aw.Selected = false
+		if aw.selected {
+			aw.selected = false
 			aw.Refresh()
 		}
 	}
@@ -1419,17 +1381,17 @@ func (c *DAGCanvas) Tapped(ev *event.PointEvent) {
 	c.requestFocus()
 
 	if hit := c.edgeAtPosition(ev.Position); hit != nil {
-		c.SelectEdge(hit.EdgeID)
+		c.SelectEdge(hit.edgeID)
 		return
 	}
 
 	if hit := c.linkEdgeAtPosition(ev.Position); hit != nil {
-		c.SelectLinkEdge(hit.EdgeID)
+		c.SelectLinkEdge(hit.edgeID)
 		return
 	}
 
 	if hit := c.groupEdgeAtPosition(ev.Position); hit != nil {
-		c.SelectGroupEdge(hit.EdgeID)
+		c.SelectGroupEdge(hit.edgeID)
 		return
 	}
 
@@ -1453,42 +1415,38 @@ func (c *DAGCanvas) TappedSecondary(ev *event.PointEvent) {
 	}
 	if hit := c.edgeAtPosition(ev.Position); hit != nil {
 		c.requestFocus()
-		c.SelectEdge(hit.EdgeID)
-		if f := c.OnEdgeSecondaryTapped; f != nil {
-			f(hit.EdgeID, ev)
-		}
+		c.SelectEdge(hit.edgeID)
+		c.fireEdgeSecondaryTapped(hit.edgeID, ev)
 		return
 	}
 
 	if hit := c.linkEdgeAtPosition(ev.Position); hit != nil {
 		c.requestFocus()
-		c.SelectLinkEdge(hit.EdgeID)
-		if f := c.OnLinkEdgeSecondaryTapped; f != nil {
-			f(hit.EdgeID, ev)
-		}
+		c.SelectLinkEdge(hit.edgeID)
+		c.fireLinkEdgeSecondaryTapped(hit.edgeID, ev)
 		return
 	}
 
 	if hit := c.groupEdgeAtPosition(ev.Position); hit != nil {
 		c.requestFocus()
-		c.SelectGroupEdge(hit.EdgeID)
+		c.SelectGroupEdge(hit.edgeID)
 		return
 	}
 
 	if g := c.groupAtScreenPos(ev.Position); g != nil {
 		c.requestFocus()
 		c.SelectGroup(g.ID)
-		if f := c.OnGroupSecondaryTapped; f != nil {
-			f(g.ID, ev)
-		}
+		c.fireGroupSecondaryTapped(g.ID, ev)
 	}
 }
 
-// edgeAtPosition returns the EdgeWidget closest to the given screen position, or nil.
+// edgeAtPosition returns an edge on show within hit distance of the given screen
+// position, or nil. As in the other two searches, asking Visible also lays the
+// canvas out if a change is waiting for the next frame.
 func (c *DAGCanvas) edgeAtPosition(screenPos geo.Position) *EdgeWidget {
 	threshold := float32(8)
 	for _, ew := range c.edges {
-		if HitTestBezier(ew.p0, ew.p1, ew.p2, ew.p3, screenPos, threshold) {
+		if ew.Visible() && HitTestBezier(ew.p0, ew.p1, ew.p2, ew.p3, screenPos, threshold) {
 			return ew
 		}
 	}
@@ -1562,18 +1520,14 @@ func (c *DAGCanvas) TypedKey(ev *event.KeyEvent) {
 // Other element kinds have no activation semantics.
 func (c *DAGCanvas) activateSelection() {
 	for id, nw := range c.nodes {
-		if nw.Selected {
-			if f := c.OnNodeActivated; f != nil {
-				f(id)
-			}
+		if nw.selected {
+			c.fireNodeActivated(id)
 			return
 		}
 	}
 	for id, gw := range c.groups {
-		if gw.Selected {
-			if f := c.OnGroupActivated; f != nil {
-				f(id)
-			}
+		if gw.selected {
+			c.fireGroupActivated(id)
 			return
 		}
 	}
@@ -1590,64 +1544,66 @@ func (c *DAGCanvas) activateSelection() {
 // secondary hook) and nil callbacks change nothing, both matching pointer.
 func (c *DAGCanvas) contextMenuSelection() {
 	for id, nw := range c.nodes {
-		if !nw.Selected {
+		if !nw.selected {
 			continue
 		}
-		if f := c.OnNodeSecondaryTapped; f != nil {
+		if c.nodeSecondaryTapped.heard() {
 			if rect, ok := c.nodeVisibleScreenRect(id); ok {
-				f(id, c.keyboardPointEvent(rectCenter(rect), rect.Pos))
+				c.fireNodeSecondaryTapped(id, c.keyboardPointEvent(rectCenter(rect), rect.Pos))
 			}
 		}
 		return
 	}
 	for id, ew := range c.edges {
-		if !ew.Selected {
+		if !ew.selected {
 			continue
 		}
-		if f := c.OnEdgeSecondaryTapped; f != nil {
+		if c.edgeSecondaryTapped.heard() {
+			ew.Visible() // lays the canvas out if a change is waiting for the next frame
 			// Cubic bezier midpoint at t=0.5, as in anchorScreenPoint.
 			mid := geo.NewPos(
 				(ew.p0.X+3*ew.p1.X+3*ew.p2.X+ew.p3.X)/8,
 				(ew.p0.Y+3*ew.p1.Y+3*ew.p2.Y+ew.p3.Y)/8,
 			)
-			f(id, c.keyboardPointEvent(mid, geo.Position{}))
+			c.fireEdgeSecondaryTapped(id, c.keyboardPointEvent(mid, geo.Position{}))
 		}
 		return
 	}
 	for _, gw := range c.groups {
-		if !gw.Selected {
+		if !gw.selected {
 			continue
 		}
-		if f := c.OnGroupSecondaryTapped; f != nil {
-			if g := c.Graph.Groups[gw.GroupID]; g != nil {
-				f(gw.GroupID, c.keyboardPointEvent(rectCenter(c.groupScreenRect(g)), geo.Position{}))
+		if c.groupSecondaryTapped.heard() {
+			if g := c.graph.Groups[gw.groupID]; g != nil {
+				c.fireGroupSecondaryTapped(gw.groupID, c.keyboardPointEvent(rectCenter(c.groupScreenRect(g)), geo.Position{}))
 			}
 		}
 		return
 	}
 	for id, lw := range c.linkEdges {
-		if !lw.Selected {
+		if !lw.selected {
 			continue
 		}
-		if f := c.OnLinkEdgeSecondaryTapped; f != nil {
-			f(id, c.keyboardPointEvent(geo.NewPos((lw.p0.X+lw.p1.X)/2, (lw.p0.Y+lw.p1.Y)/2), geo.Position{}))
+		if c.linkEdgeSecondaryTapped.heard() {
+			lw.Visible() // as for an edge
+			c.fireLinkEdgeSecondaryTapped(id, c.keyboardPointEvent(geo.NewPos((lw.p0.X+lw.p1.X)/2, (lw.p0.Y+lw.p1.Y)/2), geo.Position{}))
 		}
 		return
 	}
 	for id, aw := range c.annotations {
-		if !aw.Selected {
+		if !aw.selected {
 			continue
 		}
-		if f := c.OnAnnotationSecondaryTapped; f != nil {
-			if a := c.Graph.Annotations[id]; a != nil {
+		if c.annotationSecondaryTapped.heard() {
+			if a := c.graph.Annotations[id]; a != nil {
 				// Model geometry, like nodeVisibleScreenRect — always
 				// current, independent of the last layout pass.
 				eff := aw.effectiveSize()
 				rect := geo.Rectangle{
 					Pos:  c.graphToScreen(geo.NewPos(a.Position[0], a.Position[1])),
-					Size: geo.NewSize(eff.Width*c.Zoom, eff.Height*c.Zoom),
+					Size: geo.NewSize(eff.Width*c.zoom, eff.Height*c.zoom),
 				}
-				f(id, c.keyboardPointEvent(rectCenter(rect), rect.Pos))
+				c.fireAnnotationSecondaryTapped(id, c.keyboardPointEvent(rectCenter(rect), rect.Pos))
 			}
 		}
 		return
@@ -1674,14 +1630,14 @@ func (c *DAGCanvas) TypedShortcut(s core.Shortcut) {
 	if c.inert() {
 		return
 	}
-	if c.Commands == nil {
+	if c.commands == nil {
 		return
 	}
 	switch s.(type) {
 	case *bellui.ShortcutUndo:
-		c.Commands.Undo()
+		c.commands.Undo()
 	case *bellui.ShortcutRedo:
-		c.Commands.Redo()
+		c.commands.Redo()
 	}
 }
 
@@ -1698,49 +1654,49 @@ func (c *DAGCanvas) DeleteSelected() {
 	if _, selected := c.currentSelection(); !selected {
 		return
 	}
-	caps := c.Capabilities
+	caps := c.capabilities
 	for _, ew := range c.groupEdges {
-		if ew.Selected && caps.GroupEdges {
-			if ge := c.Graph.GroupEdges[ew.EdgeID]; ge != nil {
+		if ew.selected && caps.GroupEdges {
+			if ge := c.graph.GroupEdges[ew.edgeID]; ge != nil {
 				cmd := &RemoveGroupEdgeCommand{Canvas: c, Edge: ge}
 				c.do(cmd)
 			}
 		}
 	}
 	for _, ew := range c.linkEdges {
-		if ew.Selected && caps.LinkEdges {
-			if le := c.Graph.LinkEdges[ew.EdgeID]; le != nil {
+		if ew.selected && caps.LinkEdges {
+			if le := c.graph.LinkEdges[ew.edgeID]; le != nil {
 				cmd := &RemoveLinkEdgeCommand{Canvas: c, Edge: le}
 				c.do(cmd)
 			}
 		}
 	}
 	for _, ew := range c.edges {
-		if ew.Selected && caps.ConnectEdges {
-			if e := c.Graph.Edges[ew.EdgeID]; e != nil {
+		if ew.selected && caps.ConnectEdges {
+			if e := c.graph.Edges[ew.edgeID]; e != nil {
 				c.do(&RemoveEdgeCommand{Canvas: c, Edge: e})
 			}
 		}
 	}
 	for _, aw := range c.annotations {
-		if aw.Selected && caps.Annotations {
-			if a := c.Graph.Annotations[aw.AnnotationID]; a != nil {
+		if aw.selected && caps.Annotations {
+			if a := c.graph.Annotations[aw.annotationID]; a != nil {
 				cmd := &RemoveAnnotationCommand{Canvas: c, Annotation: a}
 				c.do(cmd)
 			}
 		}
 	}
 	for _, gw := range c.groups {
-		if gw.Selected && caps.EditGroups {
-			if g := c.Graph.Groups[gw.GroupID]; g != nil {
+		if gw.selected && caps.EditGroups {
+			if g := c.graph.Groups[gw.groupID]; g != nil {
 				cmd := &RemoveGroupCommand{Canvas: c, Group: g}
 				c.do(cmd)
 			}
 		}
 	}
 	for _, nw := range c.nodes {
-		if nw.Selected && caps.RemoveNodes {
-			if n := c.Graph.Nodes[nw.NodeID]; n != nil {
+		if nw.selected && caps.RemoveNodes {
+			if n := c.graph.Nodes[nw.nodeID]; n != nil {
 				c.do(&RemoveNodeCommand{Canvas: c, Node: n})
 			}
 		}
@@ -1749,16 +1705,14 @@ func (c *DAGCanvas) DeleteSelected() {
 	if _, still := c.currentSelection(); still {
 		return
 	}
-	if f := c.OnSelectionCleared; f != nil {
-		f()
-	}
+	c.fireSelectionCleared()
 }
 
 // AddGroupAtCenter creates an empty group at the viewport center as one
 // undoable step. Nodes join by being dragged inside it. No-op when the
 // canvas capabilities forbid editing groups.
 func (c *DAGCanvas) AddGroupAtCenter() {
-	if !c.Capabilities.EditGroups {
+	if !c.capabilities.EditGroups {
 		return
 	}
 	size := c.Size()
@@ -1777,7 +1731,7 @@ func (c *DAGCanvas) AddGroupAtCenter() {
 // as one undoable step. No-op when the canvas capabilities forbid
 // annotations.
 func (c *DAGCanvas) AddAnnotationAtCenter() {
-	if !c.Capabilities.Annotations {
+	if !c.capabilities.Annotations {
 		return
 	}
 	size := c.Size()
@@ -1810,8 +1764,8 @@ func (c *DAGCanvas) Dragged(ev *event.DragEvent) {
 
 // panBy moves the view with a finger or pointer that moved by d on screen.
 func (c *DAGCanvas) panBy(d geo.Delta) {
-	c.Offset.X -= d.DX / c.Zoom
-	c.Offset.Y -= d.DY / c.Zoom
+	c.offset.X -= d.DX / c.zoom
+	c.offset.Y -= d.DY / c.zoom
 	c.Refresh()
 }
 
@@ -1870,29 +1824,23 @@ func (c *DAGCanvas) PinchEnded() {
 	c.pinching = false
 }
 
-// zoomAround multiplies the zoom by factor, clamped to 0.1–3.0, and moves the
+// zoomAround multiplies the zoom by factor, kept in range, and moves the
 // graph point under from to under pos (both in canvas coordinates); with from
 // equal to pos that point stays where it is.
 func (c *DAGCanvas) zoomAround(from, pos geo.Position, factor float32) {
-	oldZoom := c.Zoom
-	c.Zoom *= factor
-	if c.Zoom < 0.1 {
-		c.Zoom = 0.1
-	}
-	if c.Zoom > 3.0 {
-		c.Zoom = 3.0
-	}
+	oldZoom := c.zoom
+	c.zoom = clampZoom(c.zoom * factor)
 
 	focus := c.screenToGraphWithZoom(from, oldZoom)
-	c.Offset.X = focus.X - pos.X/c.Zoom
-	c.Offset.Y = focus.Y - pos.Y/c.Zoom
+	c.offset.X = focus.X - pos.X/c.zoom
+	c.offset.Y = focus.Y - pos.Y/c.zoom
 	c.Refresh()
 }
 
 func (c *DAGCanvas) screenToGraphWithZoom(p geo.Position, zoom float32) geo.Position {
 	return geo.NewPos(
-		p.X/zoom+c.Offset.X,
-		p.Y/zoom+c.Offset.Y,
+		p.X/zoom+c.offset.X,
+		p.Y/zoom+c.offset.Y,
 	)
 }
 

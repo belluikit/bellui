@@ -1,4 +1,4 @@
-//go:build !ci && !legacy && !wasm
+//go:build !ci && !legacy && !wasm && !tinygo && !noos && !tamago
 
 package app
 

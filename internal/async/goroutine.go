@@ -5,9 +5,9 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/internal/thread"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/internal/thread"
 )
 
 // SetMainGoroutine delegates to internal/thread.
@@ -35,6 +35,16 @@ func EnsureNotMain(fn func()) {
 
 	logStackTop(2)
 	go fn()
+}
+
+// EnsureMainOn is [EnsureMain] for a method of v, such as (*T).Method. It makes
+// no closure on the main goroutine, for what runs thousands of times a frame.
+func EnsureMainOn[T any](v T, method func(T)) {
+	if build.MigratedToBelluiDo() || IsMainGoroutine() {
+		method(v)
+		return
+	}
+	EnsureMain(func() { method(v) })
 }
 
 // EnsureMain is part of our thread transition and makes sure that the passed function runs on main.
@@ -89,7 +99,7 @@ func callerOutsideBellui(stack []runtime.Frame) runtime.Frame {
 }
 
 func isBelluiFunc(name string) bool {
-	const module = "github.com/belluikit/bellui"
+	const module = "github.com/belluikit/bellui/v2"
 	rest, ok := strings.CutPrefix(name, module)
 	return ok && (rest == "" || rest[0] == '/' || rest[0] == '.')
 }

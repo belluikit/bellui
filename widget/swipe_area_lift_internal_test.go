@@ -4,12 +4,13 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -35,12 +36,12 @@ func newSwipeLiftBench(t *testing.T) *swipeLiftBench {
 
 	b := &swipeLiftBench{red: color.NRGBA{R: 0xff, A: 0xff}, blue: color.NRGBA{B: 0xff, A: 0xff}}
 	b.area = NewSwipeArea(canvas.NewRectangle(b.red), func(d SwipeDirection) { b.swiped = append(b.swiped, d) })
-	b.area.Follow = true
-	b.area.Directions = map[SwipeDirection]SwipeCardMode{SwipeDown: SwipeStay}
+	b.area.follow = true
+	b.area.directions = map[SwipeDirection]SwipeCardMode{SwipeDown: SwipeStay}
 	below := canvas.NewRectangle(b.blue)
 	button := NewButton("", func() { b.tapped++ })
 	button.Hide() // tappable, drawn by the blue square: shown only for the tap test
-	b.win = test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{b.area, below, button}})
+	b.win = test.NewTempWindow(t, bellui.NewContainer(nil, b.area, below, button))
 	b.win.SetPadded(false)
 	b.win.Resize(geo.NewSize(100, 200))
 	for _, o := range []core.CanvasObject{b.area, below, button} {
@@ -108,7 +109,7 @@ func TestSwipeArea_CardBackAtRestLeavesNoLift(t *testing.T) {
 // it, which is what the window has there.
 func TestSwipeArea_TapsPassUnderALiftedCard(t *testing.T) {
 	b := newSwipeLiftBench(t)
-	objs := b.win.Content().(*bellui.Container).Objects
+	objs := b.win.Content().(*bellui.Container).Objects()
 	objs[2].Show()
 	b.area.Dragged(dragBy(0, 60))
 	require.Len(t, b.win.Canvas().Overlays().List(), 1)
@@ -137,10 +138,24 @@ func TestSwipeArea_HiddenCardLeavesNoLift(t *testing.T) {
 func TestSwipeArea_LandingKeepsWhatOnSwipedOpened(t *testing.T) {
 	b := newSwipeLiftBench(t)
 	opened := canvas.NewRectangle(color.NRGBA{G: 0xff, A: 0xff})
-	b.area.OnSwiped = func(SwipeDirection) { b.win.Canvas().Overlays().Add(opened) }
+	b.area.onSwiped = func(SwipeDirection) { b.win.Canvas().Overlays().Add(opened) }
 	b.area.Dragged(dragBy(80, 0))
 	b.area.DragEnd()
 
 	assert.Equal(t, []core.CanvasObject{opened}, b.win.Canvas().Overlays().List())
 	assert.True(t, b.inArea())
+}
+
+// The card is under the area in the object tree at rest, and under its lift
+// while it is off rest, at once and not a frame later.
+func TestSwipeArea_CardsPlaceInTheTree(t *testing.T) {
+	b := newSwipeLiftBench(t)
+	require.Same(t, b.area, tree.Parent(b.area.card))
+
+	b.area.Dragged(dragBy(0, 60))
+	assert.Same(t, b.area.lift, tree.Parent(b.area.card), "on its lift")
+
+	b.area.DragEnd()
+	require.True(t, b.inArea())
+	assert.Same(t, b.area, tree.Parent(b.area.card), "back")
 }

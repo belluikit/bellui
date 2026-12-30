@@ -4,14 +4,16 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Narrow and wide texts of the same byte length: an in-place edit from one to
@@ -26,7 +28,7 @@ const (
 func drawnRows(rt *RichText) []string {
 	var rows []string
 	for _, txt := range richTextRenderTexts(rt) {
-		rows = append(rows, txt.Text)
+		rows = append(rows, txt.Text())
 	}
 	return rows
 }
@@ -51,7 +53,7 @@ func TestRichText_InPlaceSameLengthEdit_Relayouts(t *testing.T) {
 		"Hyperlink.SetText": {
 			build: func(text string) core.CanvasObject {
 				hl := NewHyperlink(text, u)
-				hl.Wrapping = bellui.TextWrapWord
+				hl.wrapping = bellui.TextWrapWord
 				return hl
 			},
 			set:  func(obj core.CanvasObject, text string) { obj.(*Hyperlink).SetText(text) },
@@ -60,7 +62,7 @@ func TestRichText_InPlaceSameLengthEdit_Relayouts(t *testing.T) {
 		"Entry.SetPlaceHolder": {
 			build: func(text string) core.CanvasObject {
 				e := NewMultiLineEntry()
-				e.Wrapping = bellui.TextWrapWord
+				e.wrapping = bellui.TextWrapWord
 				e.SetPlaceHolder(text)
 				return e
 			},
@@ -72,13 +74,13 @@ func TestRichText_InPlaceSameLengthEdit_Relayouts(t *testing.T) {
 		"Entry.PlaceHolder field": {
 			build: func(text string) core.CanvasObject {
 				e := NewMultiLineEntry()
-				e.Wrapping = bellui.TextWrapWord
-				e.PlaceHolder = text
+				e.wrapping = bellui.TextWrapWord
+				e.placeHolder = text
 				return e
 			},
 			set: func(obj core.CanvasObject, text string) {
 				e := obj.(*Entry)
-				e.PlaceHolder = text
+				e.placeHolder = text
 				e.Refresh()
 			},
 			rich: func(obj core.CanvasObject) *RichText { return obj.(*Entry).placeholderProvider() },
@@ -121,6 +123,7 @@ func TestRichText_InPlaceSameLengthEdit_Relayouts(t *testing.T) {
 			show(edited)
 			before := drawnRows(tc.rich(edited))
 			tc.set(edited, inplaceWide)
+			tree.CatchUpAll()
 
 			// A stale layout keeps the old row lengths, so they must differ or a
 			// stale and a fresh layout would look the same.
@@ -136,9 +139,9 @@ func TestEntry_PlaceHolderRestyle_Relayouts(t *testing.T) {
 	test.NewTempApp(t)
 	build := func(style bellui.TextStyle) *Entry {
 		e := NewMultiLineEntry()
-		e.Wrapping = bellui.TextWrapWord
-		e.TextStyle = style
-		e.PlaceHolder = inplaceNarrow
+		e.wrapping = bellui.TextWrapWord
+		e.textStyle = style
+		e.placeHolder = inplaceNarrow
 		w := test.NewTempWindow(t, e)
 		w.SetPadded(false)
 		w.Resize(geo.NewSize(120, 300))
@@ -151,8 +154,9 @@ func TestEntry_PlaceHolderRestyle_Relayouts(t *testing.T) {
 
 	edited := build(bellui.TextStyle{})
 	before := drawnRows(edited.placeholderProvider())
-	edited.TextStyle = bold
+	edited.textStyle = bold
 	edited.Refresh()
+	tree.CatchUpAll()
 
 	assert.NotEqual(t, rowLens(want), rowLens(before), "regular and bold text break alike; this proves nothing")
 	assert.Equal(t, want, drawnRows(edited.placeholderProvider()))
@@ -174,7 +178,7 @@ func TestRichText_SegmentChangeContract(t *testing.T) {
 			test.NewTempApp(t)
 			show := func(seg TextSegment) *RichText {
 				rt := NewRichText(&seg)
-				rt.Wrapping = bellui.TextWrapWord
+				rt.wrapping = bellui.TextWrapWord
 				w := test.NewTempWindow(t, rt)
 				w.SetPadded(false)
 				w.Resize(geo.NewSize(120, 300))
@@ -187,7 +191,7 @@ func TestRichText_SegmentChangeContract(t *testing.T) {
 			before := drawnRows(replaced)
 			require.NotEqual(t, rowLens(want), rowLens(before), "old and new content break alike; this proves nothing")
 			next := tc.to
-			replaced.Segments[0] = &next
+			replaced.segments[0] = &next
 			replaced.Refresh()
 			assert.Equal(t, want, drawnRows(replaced), "a replaced segment must be laid out afresh")
 
@@ -195,7 +199,7 @@ func TestRichText_SegmentChangeContract(t *testing.T) {
 			// covered after all: update the TextSegment and RichText.Segments docs
 			// and the #1305 changelog advice, then drop this half.
 			edited := show(tc.from)
-			seg := edited.Segments[0].(*TextSegment)
+			seg := edited.segments[0].(*TextSegment)
 			seg.Text, seg.Style = tc.to.Text, tc.to.Style
 			edited.Refresh()
 			assert.Equal(t, rowLens(before), rowLens(drawnRows(edited)), "in-place edits now re-lay out; the docs say they don't")

@@ -1,9 +1,9 @@
 // Package layout defines the various layouts available to Bellui apps.
-package layout // import "github.com/belluikit/bellui/layout"
+package layout // import "github.com/belluikit/bellui/v2/layout"
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Declare conformity with Layout interface
@@ -29,6 +29,32 @@ func (m stackLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		child.Resize(size)
 		child.Move(topLeft)
 	}
+}
+
+// HeightForWidth returns the height the tallest child needs at width.
+//
+// Since: 2.0
+func (m stackLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	return tallest(objects, width)
+}
+
+// WidthForHeight is the most width any child would like at height: see
+// [core.WidthForHeighter].
+//
+// Since: 2.0
+func (m stackLayout) WidthForHeight(objects []core.CanvasObject, height float32) float32 {
+	return widestAt(objects, height)
+}
+
+// tallest is the most height any visible object needs at width.
+func tallest(objects []core.CanvasObject, width float32) float32 {
+	height := float32(0)
+	for _, child := range objects {
+		if child.Visible() {
+			height = geo.Max(height, child.HeightForWidth(width))
+		}
+	}
+	return height
 }
 
 // MinSize finds the smallest size that satisfies all the child objects.

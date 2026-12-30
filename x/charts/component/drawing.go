@@ -4,15 +4,17 @@ import (
 	"fmt"
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/internal/mathutil"
-	"github.com/belluikit/bellui/x/charts/internal/polyfill"
-	"github.com/belluikit/bellui/x/charts/style"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/internal/mathutil"
+	"github.com/belluikit/bellui/x/charts/v2/internal/polyfill"
+	"github.com/belluikit/bellui/x/charts/v2/style"
 )
 
 const (
@@ -102,7 +104,7 @@ func renderMarks(d interact.Drawing, selected bool, cs coord.System, plotRect co
 				return objects
 			}
 			label := canvas.NewText(lbl, c)
-			label.TextSize = 10
+			label.SetTextSize(10)
 			label.Move(geo.NewPos(pos.X+4, pos.Y-14))
 			label.Resize(geo.NewSize(80, 14))
 			objects = append(objects, label)
@@ -119,12 +121,11 @@ func renderHLine(d *interact.HLineDrawing, c color.Color, w float32, cs coord.Sy
 	if py < pr.Y || py > pr.Y+pr.H {
 		return nil
 	}
-	line := &canvas.Line{
-		Position1:   geo.NewPos(pr.X, py),
-		Position2:   geo.NewPos(pr.X+pr.W, py),
-		StrokeColor: c,
-		StrokeWidth: w,
-	}
+	line := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+		l.SetPosition1(geo.NewPos(pr.X, py))
+		l.SetPosition2(geo.NewPos(pr.X+pr.W, py))
+		l.SetStrokeWidth(w)
+	})
 	return []core.CanvasObject{line}
 }
 
@@ -133,24 +134,22 @@ func renderVLine(d *interact.VLineDrawing, c color.Color, w float32, cs coord.Sy
 	if px < pr.X || px > pr.X+pr.W {
 		return nil
 	}
-	line := &canvas.Line{
-		Position1:   geo.NewPos(px, pr.Y),
-		Position2:   geo.NewPos(px, pr.Y+pr.H),
-		StrokeColor: c,
-		StrokeWidth: w,
-	}
+	line := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+		l.SetPosition1(geo.NewPos(px, pr.Y))
+		l.SetPosition2(geo.NewPos(px, pr.Y+pr.H))
+		l.SetStrokeWidth(w)
+	})
 	return []core.CanvasObject{line}
 }
 
 func renderTrendLine(d *interact.TrendLineDrawing, c color.Color, w float32, cs coord.System, _ coord.Rect) []core.CanvasObject {
 	p1 := cs.DataToPixel(d.Start.X, d.Start.Y)
 	p2 := cs.DataToPixel(d.End.X, d.End.Y)
-	line := &canvas.Line{
-		Position1:   p1,
-		Position2:   p2,
-		StrokeColor: c,
-		StrokeWidth: w,
-	}
+	line := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+		l.SetPosition1(p1)
+		l.SetPosition2(p2)
+		l.SetStrokeWidth(w)
+	})
 	return []core.CanvasObject{line}
 }
 
@@ -172,12 +171,11 @@ func renderRay(d *interact.RayDrawing, c color.Color, w float32, cs coord.System
 	endX := p1.X + dx*t
 	endY := p1.Y + dy*t
 
-	line := &canvas.Line{
-		Position1:   p1,
-		Position2:   geo.NewPos(endX, endY),
-		StrokeColor: c,
-		StrokeWidth: w,
-	}
+	line := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+		l.SetPosition1(p1)
+		l.SetPosition2(geo.NewPos(endX, endY))
+		l.SetStrokeWidth(w)
+	})
 	return []core.CanvasObject{line}
 }
 
@@ -203,8 +201,8 @@ func renderRectangle(d *interact.RectangleDrawing, c color.Color, w float32, cs 
 
 	// Border.
 	border := canvas.NewRectangle(color.Transparent)
-	border.StrokeColor = c
-	border.StrokeWidth = w
+	border.SetStrokeColor(c)
+	border.SetStrokeWidth(w)
 	border.Move(geo.NewPos(minX, minY))
 	border.Resize(geo.NewSize(maxX-minX, maxY-minY))
 
@@ -217,8 +215,16 @@ func renderChannel(d *interact.ChannelDrawing, c color.Color, w float32, cs coor
 	p3 := cs.DataToPixel(d.Line1Start.X, d.Line1Start.Y+d.OffsetY)
 	p4 := cs.DataToPixel(d.Line1End.X, d.Line1End.Y+d.OffsetY)
 
-	line1 := &canvas.Line{Position1: p1, Position2: p2, StrokeColor: c, StrokeWidth: w}
-	line2 := &canvas.Line{Position1: p3, Position2: p4, StrokeColor: c, StrokeWidth: w}
+	line1 := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+		l.SetPosition1(p1)
+		l.SetPosition2(p2)
+		l.SetStrokeWidth(w)
+	})
+	line2 := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+		l.SetPosition1(p3)
+		l.SetPosition2(p4)
+		l.SetStrokeWidth(w)
+	})
 
 	// The parallelogram between the two lines, cut to the plot here:
 	// clipToPlot passes a path through as it is.
@@ -255,7 +261,7 @@ func renderFibRetracement(d *interact.FibRetracementDrawing, c color.Color, w fl
 		pct := level * 100
 		text := fmt.Sprintf("%.1f%% (%.1f)", pct, y)
 		label := canvas.NewText(text, c)
-		label.TextSize = 9
+		label.SetTextSize(9)
 		label.Move(geo.NewPos(pr.X+pr.W-fibLabelWidth-4, py-12))
 		label.Resize(geo.NewSize(fibLabelWidth, 12))
 		objects = append(objects, label)
@@ -280,13 +286,13 @@ func renderTextLabel(d *interact.TextLabelDrawing, c color.Color, cs coord.Syste
 	// Background: the annotation chip of the theme, under text in the
 	// drawing's colour. It was a fixed dark grey on every theme (#343).
 	bg := canvas.NewRectangle(resolver.AnnotationBackgroundColor())
-	bg.CornerRadius = 3
+	bg.SetCornerRadius(3)
 	bg.Move(geo.NewPos(pos.X, pos.Y-labelH))
 	bg.Resize(geo.NewSize(labelW, labelH))
 
 	// Text.
 	label := canvas.NewText(text, c)
-	label.TextSize = textSize
+	label.SetTextSize(textSize)
 	label.Move(geo.NewPos(pos.X+4, pos.Y-labelH+2))
 	label.Resize(geo.NewSize(labelW-8, labelH))
 
@@ -338,7 +344,11 @@ func RenderDrawingPreview(
 	case interact.DrawingToolTrendLine, interact.DrawingToolRay:
 		if gesture.Step >= 1 {
 			p1 := cs.DataToPixel(gesture.Points[0].X, gesture.Points[0].Y)
-			line := &canvas.Line{Position1: p1, Position2: cursorPos, StrokeColor: c, StrokeWidth: w}
+			line := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(p1)
+				l.SetPosition2(cursorPos)
+				l.SetStrokeWidth(w)
+			})
 			return []core.CanvasObject{line}
 		}
 	case interact.DrawingToolRectangle:
@@ -349,7 +359,11 @@ func RenderDrawingPreview(
 	case interact.DrawingToolChannel:
 		if gesture.Step == 1 {
 			p1 := cs.DataToPixel(gesture.Points[0].X, gesture.Points[0].Y)
-			line := &canvas.Line{Position1: p1, Position2: cursorPos, StrokeColor: c, StrokeWidth: w}
+			line := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(p1)
+				l.SetPosition2(cursorPos)
+				l.SetStrokeWidth(w)
+			})
 			return []core.CanvasObject{line}
 		}
 		if gesture.Step == 2 {
@@ -365,22 +379,32 @@ func RenderDrawingPreview(
 			dy := cursorPos.Y - lineYAtCursor
 			p3 := geo.NewPos(p1.X, p1.Y+dy)
 			p4 := geo.NewPos(p2.X, p2.Y+dy)
-			line1 := &canvas.Line{Position1: p1, Position2: p2, StrokeColor: c, StrokeWidth: w}
-			line2 := &canvas.Line{Position1: p3, Position2: p4, StrokeColor: c, StrokeWidth: w}
+			line1 := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(p1)
+				l.SetPosition2(p2)
+				l.SetStrokeWidth(w)
+			})
+			line2 := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(p3)
+				l.SetPosition2(p4)
+				l.SetStrokeWidth(w)
+			})
 			return []core.CanvasObject{line1, line2}
 		}
 	case interact.DrawingToolFibRetracement:
 		if gesture.Step >= 1 {
 			highPy := cs.DataToPixel(0, gesture.Points[0].Y).Y
 			// Preview as horizontal line at start + cursor position.
-			line1 := &canvas.Line{
-				Position1: geo.NewPos(plotRect.X, highPy), Position2: geo.NewPos(plotRect.X+plotRect.W, highPy),
-				StrokeColor: c, StrokeWidth: w,
-			}
-			line2 := &canvas.Line{
-				Position1: geo.NewPos(plotRect.X, cursorPos.Y), Position2: geo.NewPos(plotRect.X+plotRect.W, cursorPos.Y),
-				StrokeColor: c, StrokeWidth: w,
-			}
+			line1 := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(geo.NewPos(plotRect.X, highPy))
+				l.SetPosition2(geo.NewPos(plotRect.X+plotRect.W, highPy))
+				l.SetStrokeWidth(w)
+			})
+			line2 := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(geo.NewPos(plotRect.X, cursorPos.Y))
+				l.SetPosition2(geo.NewPos(plotRect.X+plotRect.W, cursorPos.Y))
+				l.SetStrokeWidth(w)
+			})
 			return []core.CanvasObject{line1, line2}
 		}
 	case interact.DrawingToolTextLabel:
@@ -393,11 +417,11 @@ func RenderDrawingPreview(
 				text += "|"
 			}
 			label := canvas.NewText(text, c)
-			label.TextSize = 12
+			label.SetTextSize(12)
 			label.Move(geo.NewPos(pos.X+4, pos.Y-16))
 			label.Resize(geo.NewSize(200, 16))
 			bg := canvas.NewRectangle(resolver.AnnotationBackgroundColor()) // as the finished label
-			bg.CornerRadius = 3
+			bg.SetCornerRadius(3)
 			bg.Move(geo.NewPos(pos.X, pos.Y-18))
 			bg.Resize(geo.NewSize(float32(len(text))*7+12, 20))
 			return []core.CanvasObject{bg, label}
@@ -423,8 +447,8 @@ func renderPreviewRect(p1, p2 geo.Position, c color.Color) []core.CanvasObject {
 	fill.Resize(geo.NewSize(maxX-minX, maxY-minY))
 
 	border := canvas.NewRectangle(color.Transparent)
-	border.StrokeColor = c
-	border.StrokeWidth = 1
+	border.SetStrokeColor(c)
+	border.SetStrokeWidth(1)
 	border.Move(geo.NewPos(minX, minY))
 	border.Resize(geo.NewSize(maxX-minX, maxY-minY))
 
@@ -468,12 +492,12 @@ func RenderMeasureOverlay(
 	labelH := float32(16)
 
 	bg := canvas.NewRectangle(color.NRGBA{R: 30, G: 30, B: 35, A: 230})
-	bg.CornerRadius = 3
+	bg.SetCornerRadius(3)
 	bg.Move(geo.NewPos(midX-labelW/2, midY-labelH-4))
 	bg.Resize(geo.NewSize(labelW, labelH))
 
 	label := canvas.NewText(text, c)
-	label.TextSize = 10
+	label.SetTextSize(10)
 	label.Move(geo.NewPos(midX-labelW/2+4, midY-labelH-2))
 	label.Resize(geo.NewSize(labelW, labelH))
 
@@ -482,8 +506,16 @@ func RenderMeasureOverlay(
 	// Small crosshairs at start and end.
 	chSize := float32(4)
 	for _, pos := range []geo.Position{start, end} {
-		h := &canvas.Line{Position1: geo.NewPos(pos.X-chSize, pos.Y), Position2: geo.NewPos(pos.X+chSize, pos.Y), StrokeColor: c, StrokeWidth: 1}
-		v := &canvas.Line{Position1: geo.NewPos(pos.X, pos.Y-chSize), Position2: geo.NewPos(pos.X, pos.Y+chSize), StrokeColor: c, StrokeWidth: 1}
+		h := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+			l.SetPosition1(geo.NewPos(pos.X-chSize, pos.Y))
+			l.SetPosition2(geo.NewPos(pos.X+chSize, pos.Y))
+			l.SetStrokeWidth(1)
+		})
+		v := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+			l.SetPosition1(geo.NewPos(pos.X, pos.Y-chSize))
+			l.SetPosition2(geo.NewPos(pos.X, pos.Y+chSize))
+			l.SetStrokeWidth(1)
+		})
 		objects = append(objects, h, v)
 	}
 
@@ -505,15 +537,17 @@ func clipToPlot(objects []core.CanvasObject, pr coord.Rect) []core.CanvasObject 
 	addLine := func(a, b geo.Position, c color.Color, w float32) {
 		x1, y1, x2, y2, visible := mathutil.ClipLineToRect(a.X, a.Y, b.X, b.Y, pr.X, pr.Y, pr.X+pr.W, pr.Y+pr.H)
 		if visible {
-			kept = append(kept, &canvas.Line{
-				Position1: geo.NewPos(x1, y1), Position2: geo.NewPos(x2, y2), StrokeColor: c, StrokeWidth: w,
-			})
+			kept = append(kept, bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(geo.NewPos(x1, y1))
+				l.SetPosition2(geo.NewPos(x2, y2))
+				l.SetStrokeWidth(w)
+			}))
 		}
 	}
 	for _, o := range objects {
 		switch v := o.(type) {
 		case *canvas.Line:
-			addLine(v.Position1, v.Position2, v.StrokeColor, v.StrokeWidth)
+			addLine(v.Position1(), v.Position2(), v.StrokeColor(), v.StrokeWidth())
 		case *canvas.Rectangle:
 			x0, y0 := v.Position().X, v.Position().Y
 			x1, y1 := x0+v.Size().Width, y0+v.Size().Height
@@ -521,10 +555,10 @@ func clipToPlot(objects []core.CanvasObject, pr coord.Rect) []core.CanvasObject 
 				kept = append(kept, v)
 				continue
 			}
-			if v.StrokeWidth > 0 { // a border: its sides, where they are in the plot
+			if v.StrokeWidth() > 0 { // a border: its sides, where they are in the plot
 				a, b, c, d := geo.NewPos(x0, y0), geo.NewPos(x1, y0), geo.NewPos(x1, y1), geo.NewPos(x0, y1)
 				for _, side := range [4][2]geo.Position{{a, b}, {b, c}, {c, d}, {d, a}} {
-					addLine(side[0], side[1], v.StrokeColor, v.StrokeWidth)
+					addLine(side[0], side[1], v.StrokeColor(), v.StrokeWidth())
 				}
 				continue
 			}

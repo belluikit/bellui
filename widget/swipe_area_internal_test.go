@@ -5,12 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -45,8 +45,8 @@ func newSwipeCardBench(t *testing.T, content core.CanvasObject, noAnim bool) *sw
 	t.Cleanup(func() { swipeNow = time.Now })
 
 	b.area = NewSwipeArea(content, func(d SwipeDirection) { b.swiped = append(b.swiped, d) })
-	b.area.Follow = true
-	b.area.OnSwipeProgress = func(d SwipeDirection, p float32) { b.progress = append(b.progress, swipeProgress{d, p}) }
+	b.area.follow = true
+	b.area.onSwipeProgress = func(d SwipeDirection, p float32) { b.progress = append(b.progress, swipeProgress{d, p}) }
 	b.win = test.NewTempWindow(t, b.area)
 	b.win.SetPadded(false)
 	b.win.Resize(geo.NewSize(300, 300))
@@ -228,7 +228,7 @@ func TestSwipeArea_CardTapsReachTheContent(t *testing.T) {
 // Without Follow the content does not move, whatever is dragged.
 func TestSwipeArea_ContentStaysWithoutFollow(t *testing.T) {
 	b := newSwipeCardBench(t, canvas.NewRectangle(nil), false)
-	b.area.Follow = false
+	b.area.follow = false
 	b.drag(120, 0)
 	assert.Equal(t, []SwipeDirection{SwipeRight}, b.swiped)
 	assert.True(t, b.atRest())
@@ -260,8 +260,8 @@ func TestSwipeArea_CardTiltsAboutItsCentre(t *testing.T) {
 	test.NewTempApp(t)
 	red := color.NRGBA{R: 0xff, A: 0xff}
 	area := NewSwipeArea(canvas.NewRectangle(red), nil)
-	area.Follow = true
-	w := test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{area}})
+	area.follow = true
+	w := test.NewTempWindow(t, bellui.NewContainer(nil, area))
 	w.SetPadded(false)
 	w.Resize(geo.NewSize(1000, 500)) // room for the tilted corners
 	area.Resize(geo.NewSize(300, 300))
@@ -305,7 +305,7 @@ func TestSwipeArea_CardTiltsAboutItsCentre(t *testing.T) {
 // directions still throw (#1103).
 func TestSwipeArea_CardStayDirection(t *testing.T) {
 	b := newSwipeCardBench(t, canvas.NewRectangle(nil), false)
-	b.area.Directions = map[SwipeDirection]SwipeCardMode{SwipeUp: SwipeStay, SwipeDown: SwipeStay}
+	b.area.directions = map[SwipeDirection]SwipeCardMode{SwipeUp: SwipeStay, SwipeDown: SwipeStay}
 
 	b.area.Dragged(dragBy(0, -40))
 	assert.Equal(t, geo.NewPos(0, -40), b.area.card.Position(), "it follows the finger")
@@ -345,7 +345,7 @@ func TestSwipeArea_CardStayDirection(t *testing.T) {
 // With animations off a stay swipe reports and the card is at rest at once.
 func TestSwipeArea_CardStayWithoutAnimations(t *testing.T) {
 	b := newSwipeCardBench(t, canvas.NewRectangle(nil), true)
-	b.area.Directions = map[SwipeDirection]SwipeCardMode{SwipeDown: SwipeStay}
+	b.area.directions = map[SwipeDirection]SwipeCardMode{SwipeDown: SwipeStay}
 	b.drag(0, 100)
 	assert.Equal(t, []SwipeDirection{SwipeDown}, b.swiped)
 	assert.True(t, b.atRest())
@@ -357,7 +357,7 @@ func TestSwipeArea_CardStayWithoutAnimations(t *testing.T) {
 // back across rest from a direction it may go, it stops at rest (#1103).
 func TestSwipeArea_CardIgnoreDirection(t *testing.T) {
 	b := newSwipeCardBench(t, canvas.NewRectangle(nil), false)
-	b.area.Directions = map[SwipeDirection]SwipeCardMode{SwipeUp: SwipeIgnore, SwipeDown: SwipeIgnore, SwipeLeft: SwipeIgnore}
+	b.area.directions = map[SwipeDirection]SwipeCardMode{SwipeUp: SwipeIgnore, SwipeDown: SwipeIgnore, SwipeLeft: SwipeIgnore}
 
 	b.drag(0, -120)
 	if n := len(b.drv.started); n > 0 {
@@ -381,7 +381,7 @@ func TestSwipeArea_CardIgnoreDirection(t *testing.T) {
 // A direction a non-nil map leaves out still throws.
 func TestSwipeArea_CardDirectionsDefaultToThrow(t *testing.T) {
 	b := newSwipeCardBench(t, canvas.NewRectangle(nil), true)
-	b.area.Directions = map[SwipeDirection]SwipeCardMode{SwipeUp: SwipeIgnore}
+	b.area.directions = map[SwipeDirection]SwipeCardMode{SwipeUp: SwipeIgnore}
 	b.drag(100, 0)
 	assert.Equal(t, []SwipeDirection{SwipeRight}, b.swiped)
 	assert.Equal(t, SwipeThrow, SwipeCardMode(0), "the zero value throws")

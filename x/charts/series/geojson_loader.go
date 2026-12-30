@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui/x/charts/internal/geojson"
+	"github.com/belluikit/bellui/x/charts/v2/internal/geojson"
 )
 
 // GeoJSON documents are large — the country outlines the demo uses are 14 MB,

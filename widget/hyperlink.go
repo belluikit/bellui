@@ -4,16 +4,17 @@ import (
 	"image/color"
 	"net/url"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var (
@@ -29,41 +30,18 @@ var (
 type Hyperlink struct {
 	BaseWidget
 	pressTarget
-	Text      string
-	URL       *url.URL
-	Alignment bellui.TextAlign // The alignment of the Text
-	Wrapping  bellui.TextWrap  // The wrapping of the Text
-	TextStyle bellui.TextStyle // The style of the hyperlink text
+	text       string
+	url        *url.URL
+	alignment  bellui.TextAlign
+	wrapping   bellui.TextWrap
+	textStyle  bellui.TextStyle
+	truncation bellui.TextTruncation
+	sizeName   bellui.ThemeSizeName
+	colorName  bellui.ThemeColorName // empty for the primary colour
+	fontSource bellui.Resource       // nil for the theme's font
 
-	// The truncation mode of the hyperlink
-	//
-	// Since: 1.0
-	Truncation bellui.TextTruncation
-
-	// The theme size name for the text size of the hyperlink
-	//
-	// Since: 1.0
-	SizeName bellui.ThemeSizeName
-
-	// ColorName is the theme color used to render the link text, its hover
-	// underline and its focus ring. When empty (the zero value) the link uses
-	// the theme's primary color, so existing links are unchanged.
-	//
-	// Since: 1.0
-	ColorName bellui.ThemeColorName
-
-	// FontSource is an optional custom font resource used to render the link
-	// text, matching TextSegment.Style.FontSource (pre-rebrand tracker #494). When nil (the zero
-	// value) the theme font is used, so existing links are unchanged. The chosen
-	// font is honoured for measurement as well as rendering.
-	//
-	// Since: 1.0
-	FontSource bellui.Resource
-
-	// OnTapped overrides the default `bellui.OpenURL` call when the link is tapped
-	//
-	// Since: 1.0
-	OnTapped func() `json:"-"`
+	onTapped        func() // nil to open url
+	tappedListeners listen.List[func()]
 
 	textSize         geo.Size // updated in syncSegments
 	focused, hovered bool
@@ -78,10 +56,10 @@ func NewHyperlink(text string, url *url.URL) *Hyperlink {
 // NewHyperlinkWithStyle creates a new hyperlink widget with the set text content
 func NewHyperlinkWithStyle(text string, url *url.URL, alignment bellui.TextAlign, style bellui.TextStyle) *Hyperlink {
 	hl := &Hyperlink{
-		Text:      text,
-		URL:       url,
-		Alignment: alignment,
-		TextStyle: style,
+		text:      text,
+		url:       url,
+		alignment: alignment,
+		textStyle: style,
 	}
 	hl.ExtendBaseWidget(hl)
 	return hl
@@ -91,18 +69,18 @@ func NewHyperlinkWithStyle(text string, url *url.URL, alignment bellui.TextAlign
 func (hl *Hyperlink) AccessibleRole() core.AccessibleRole { return core.RoleLink }
 
 // AccessibleLabel returns the hyperlink text.
-func (hl *Hyperlink) AccessibleLabel() string { return hl.Text }
+func (hl *Hyperlink) AccessibleLabel() string { return hl.text }
 
 // AccessibleActions returns the "press" action.
 func (hl *Hyperlink) AccessibleActions() []core.AccessibleAction {
 	return []core.AccessibleAction{{Name: core.ActionPress, Description: "Open the link"}}
 }
 
-// PerformAccessibleAction opens the link URL.
+// PerformAccessibleAction does what a tap does.
 func (hl *Hyperlink) PerformAccessibleAction(name string) {
 	if name == core.ActionPress {
 		widget.TapPress(&hl.pressTarget, nil)
-		hl.openURL()
+		hl.fireTapped()
 	}
 }
 
@@ -115,8 +93,8 @@ func (hl *Hyperlink) CreateRenderer() core.WidgetRenderer {
 	th := hl.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	focus := canvas.NewRectangle(color.Transparent)
-	focus.StrokeColor = th.Color(theme.ColorNamePrimary, v)
-	focus.StrokeWidth = 2
+	focus.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+	focus.SetStrokeWidth(2)
 	focus.Hide()
 	under := canvas.NewRectangle(th.Color(theme.ColorNamePrimary, v))
 	under.Hide()
@@ -181,7 +159,7 @@ func (hl *Hyperlink) focusXPos() float32 {
 	// Resolve as the text's row does so the focus box tracks the text edge:
 	// against the UI's direction, or the text's own for text that takes it
 	// from its letters (#1721).
-	switch hl.provider.rowResolveAlign(0, hl.Alignment) {
+	switch hl.provider.rowResolveAlign(0, hl.alignment) {
 	case bellui.TextAlignLeading:
 		return innerPad / 2
 	case bellui.TextAlignCenter:
@@ -204,21 +182,18 @@ func (hl *Hyperlink) isPosOverText(pos geo.Position) bool {
 		pos.Y >= innerPad/2 && pos.Y <= hl.textSize.Height*lineCount+pad*2+innerPad/2
 }
 
-// Refresh triggers a redraw of the hyperlink.
-func (hl *Hyperlink) Refresh() {
-	if len(hl.provider.Segments) == 0 {
-		return // Not initialized yet.
-	}
-
-	hl.syncSegments()
-	hl.provider.Refresh()
-	hl.BaseWidget.Refresh()
-}
-
 // MinSize returns the smallest size this widget can shrink to
 func (hl *Hyperlink) MinSize() geo.Size {
 	hl.ExtendBaseWidget(hl)
 	return hl.BaseWidget.MinSize()
+}
+
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (hl *Hyperlink) HeightForWidth(width float32) float32 {
+	hl.ExtendBaseWidget(hl)
+	return hl.BaseWidget.HeightForWidth(width)
 }
 
 // Resize sets a new size for the hyperlink.
@@ -226,47 +201,19 @@ func (hl *Hyperlink) MinSize() geo.Size {
 func (hl *Hyperlink) Resize(size geo.Size) {
 	hl.BaseWidget.Resize(size)
 
-	if len(hl.provider.Segments) == 0 {
+	if len(hl.provider.segments) == 0 {
 		return // Not initialized yet.
 	}
 	hl.provider.Resize(size)
 }
 
-// SetText sets the text of the hyperlink.
-// It is safe to call from any goroutine.
-func (hl *Hyperlink) SetText(text string) {
-	onMain(func() {
-		hl.Text = text
-		if len(hl.provider.Segments) == 0 {
-			return
-		}
-		hl.syncSegments()
-		hl.provider.Refresh()
-	})
-}
-
-// SetURL sets the URL of the hyperlink, taking in a URL type
-func (hl *Hyperlink) SetURL(url *url.URL) {
-	hl.URL = url
-}
-
-// SetURLFromString sets the URL of the hyperlink, taking in a string type
-func (hl *Hyperlink) SetURLFromString(str string) error {
-	u, err := url.Parse(str)
-	if err != nil {
-		return err
-	}
-	hl.SetURL(u)
-	return nil
-}
-
 // Tapped is called when a pointer tapped event is captured and triggers any change handler
 func (hl *Hyperlink) Tapped(e *event.PointEvent) {
-	if len(hl.provider.Segments) != 0 && !hl.isPosOverText(e.Position) {
+	if len(hl.provider.segments) != 0 && !hl.isPosOverText(e.Position) {
 		return // tapped outside text area
 	}
 	widget.TapPress(&hl.pressTarget, e)
-	hl.invokeAction()
+	hl.fireTapped()
 }
 
 // TouchDown shows the pressed state for a touch on the link's text (#1091).
@@ -295,18 +242,8 @@ func (hl *Hyperlink) pressShape() (widget.PressShape, bool) {
 		Pos:          r.focus.Position(),
 		Size:         r.focus.Size(),
 		CornerRadius: th.Size(theme.SizeNameSelectionRadius),
-		Content:      th.Color(hl.colorName(), bellui.CurrentApp().Settings().ThemeVariant()),
+		Content:      th.Color(hl.linkColorName(), bellui.CurrentApp().Settings().ThemeVariant()),
 	}, true
-}
-
-func (hl *Hyperlink) invokeAction() {
-	onTapped := hl.OnTapped
-
-	if onTapped != nil {
-		onTapped()
-		return
-	}
-	hl.openURL()
 }
 
 // TypedRune is a hook called by the input handling logic on text input events if this object is focused.
@@ -317,7 +254,7 @@ func (hl *Hyperlink) TypedRune(rune) {
 func (hl *Hyperlink) TypedKey(ev *event.KeyEvent) {
 	if ev.Name == event.KeySpace {
 		widget.TapPress(&hl.pressTarget, nil)
-		hl.invokeAction()
+		hl.fireTapped()
 	}
 }
 
@@ -328,7 +265,7 @@ func (hl *Hyperlink) ActivatedByKey(ev *event.KeyEvent) bool {
 }
 
 func (hl *Hyperlink) openURL() {
-	url := hl.URL
+	url := hl.url
 
 	if url != nil {
 		err := bellui.OpenURL(url)
@@ -341,48 +278,48 @@ func (hl *Hyperlink) openURL() {
 func (hl *Hyperlink) syncSegments() {
 	th := hl.Theme()
 
-	hl.provider.Wrapping = hl.Wrapping
-	hl.provider.Truncation = hl.Truncation
+	hl.provider.wrapping = hl.wrapping
+	hl.provider.truncation = hl.truncation
 
-	if len(hl.provider.Segments) == 0 {
-		hl.provider.Scroll = widget.ScrollNone
-		hl.provider.Segments = []RichTextSegment{
+	if len(hl.provider.segments) == 0 {
+		hl.provider.scroll = widget.ScrollNone
+		hl.provider.segments = []RichTextSegment{
 			&TextSegment{
 				Style: RichTextStyle{
-					Alignment:  hl.Alignment,
-					ColorName:  hl.colorName(),
+					Alignment:  hl.alignment,
+					ColorName:  hl.linkColorName(),
 					Inline:     true,
-					TextStyle:  hl.TextStyle,
-					FontSource: hl.FontSource,
+					TextStyle:  hl.textStyle,
+					FontSource: hl.fontSource,
 				},
-				Text: hl.Text,
+				Text: hl.text,
 			},
 		}
 	} else {
-		segment := hl.provider.Segments[0].(*TextSegment)
+		segment := hl.provider.segments[0].(*TextSegment)
 		oldText, oldStyle := segment.Text, segment.Style
 		defer func() { hl.provider.segmentEdited(segment, oldText, oldStyle) }()
-		segment.Style.Alignment = hl.Alignment
-		segment.Style.ColorName = hl.colorName()
-		segment.Style.TextStyle = hl.TextStyle
-		segment.Style.FontSource = hl.FontSource
-		segment.Text = hl.Text
+		segment.Style.Alignment = hl.alignment
+		segment.Style.ColorName = hl.linkColorName()
+		segment.Style.TextStyle = hl.textStyle
+		segment.Style.FontSource = hl.fontSource
+		segment.Text = hl.text
 	}
 
-	sizeName := hl.SizeName
+	sizeName := hl.sizeName
 	if sizeName == "" {
 		sizeName = theme.SizeNameText
 	}
-	hl.provider.Segments[0].(*TextSegment).Style.SizeName = sizeName
-	hl.textSize, _ = bellui.MeasureTextFull(hl.Text, th.Size(sizeName), hl.TextStyle, hl.FontSource)
+	hl.provider.segments[0].(*TextSegment).Style.SizeName = sizeName
+	hl.textSize, _ = bellui.MeasureTextFull(hl.text, th.Size(sizeName), hl.textStyle, hl.fontSource)
 }
 
-// colorName is the theme color used for the link text, hover underline and
-// focus ring — the explicit ColorName override when set, else the theme's
+// linkColorName is the theme color used for the link text, hover underline and
+// focus ring — the explicit colour name when set, else the theme's
 // primary color (the historical default).
-func (hl *Hyperlink) colorName() bellui.ThemeColorName {
-	if hl.ColorName != "" {
-		return hl.ColorName
+func (hl *Hyperlink) linkColorName() bellui.ThemeColorName {
+	if hl.colorName != "" {
+		return hl.colorName
 	}
 	return theme.ColorNamePrimary
 }
@@ -421,20 +358,26 @@ func (r *hyperlinkRenderer) MinSize() geo.Size {
 	return r.hl.provider.MinSize()
 }
 
+func (r *hyperlinkRenderer) HeightForWidth(width float32) float32 {
+	return r.hl.provider.HeightForWidth(width)
+}
+
 func (r *hyperlinkRenderer) Objects() []core.CanvasObject {
 	return r.objects
 }
 
 func (r *hyperlinkRenderer) Refresh() {
+	r.hl.syncSegments()
 	r.hl.provider.Refresh()
+	r.Layout(r.hl.Size()) // the line and the focus ring are as wide as the text
 	th := r.hl.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	linkColor := th.Color(r.hl.colorName(), v)
-	r.focus.StrokeColor = linkColor
-	r.focus.Hidden = !r.hl.focused
+	linkColor := th.Color(r.hl.linkColorName(), v)
+	r.focus.SetStrokeColor(linkColor)
+	widget.ShowIf(r.focus, r.hl.focused)
 	r.focus.Refresh()
-	r.under.FillColor = linkColor
-	r.under.Hidden = !r.hl.hovered
+	r.under.SetFillColor(linkColor)
+	widget.ShowIf(r.under, r.hl.hovered)
 	r.under.Refresh()
 }

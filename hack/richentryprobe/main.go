@@ -35,14 +35,14 @@ import (
 	// Bundle the CJK fallback font so the IME live-verify (pre-rebrand tracker #674) shows real
 	// glyphs on every target — wasm has no system fonts to scan, so composed
 	// CJK commits render as tofu without it.
-	_ "github.com/belluikit/bellui/theme/cjk"
+	_ "github.com/belluikit/bellui/v2/theme/cjk"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -51,7 +51,7 @@ func main() {
 
 	// A live log so a screenshot captures the OnContentChanged stream.
 	logLbl := widget.NewLabel("")
-	logLbl.Wrapping = bellui.TextWrapWord
+	logLbl.SetWrapping(bellui.TextWrapWord)
 	var lines []string
 	logf := func(format string, args ...any) {
 		msg := time.Now().Format("15:04:05") + "  " + fmt.Sprintf(format, args...)
@@ -75,10 +75,10 @@ func main() {
 	})
 
 	readout := widget.NewLabel("")
-	readout.Wrapping = bellui.TextWrapWord
-	re.OnContentChanged = func(segs []widget.RichTextSegment) {
+	readout.SetWrapping(bellui.TextWrapWord)
+	re.SetOnContentChanged(func(segs []widget.RichTextSegment) {
 		readout.SetText(fmt.Sprintf("String()=%q\n%s", re.String(), segSummary(segs)))
-	}
+	})
 	// Prime the readout once (OnContentChanged fires only on edits).
 	readout.SetText(fmt.Sprintf("String()=%q\n%s", re.String(), segSummary(re.Segments())))
 
@@ -108,17 +108,17 @@ func main() {
 
 	// Chrome toggle: eyeball filled vs outlined MD3 chrome (pre-rebrand tracker #749).
 	styleToggle := widget.NewButton("Chrome: Filled", nil)
-	styleToggle.OnTapped = func() {
-		if re.Style == widget.EntryStyleFilled {
-			re.Style = widget.EntryStyleOutlined
+	styleToggle.SetOnTapped(func() {
+		if re.Style() == widget.EntryStyleFilled {
+			re.SetStyle(widget.EntryStyleOutlined)
 			styleToggle.SetText("Chrome: Outlined")
 		} else {
-			re.Style = widget.EntryStyleFilled
+			re.SetStyle(widget.EntryStyleFilled)
 			styleToggle.SetText("Chrome: Filled")
 		}
 		re.Refresh()
-		logf("Style=%v", re.Style)
-	}
+		logf("Style=%v", re.Style())
+	})
 
 	// A second, empty RichEntry: verify the empty-field caret sits at the LEADING
 	// edge and the chrome renders (the pre-rebrand tracker #749 regressions).

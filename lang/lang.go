@@ -48,7 +48,7 @@ import (
 	"github.com/jeandeaual/go-locale"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 
 	"golang.org/x/text/language"
 )
@@ -297,7 +297,7 @@ func SetLocaleForTests(t interface{ Cleanup(func()) }, locale string) {
 // [Localize]/[L], [LocalizeKey]/[X] and plural calls that produced it: a widget
 // built from a static lang.L("Cancel") keeps the string captured at build time.
 // For text that should re-translate on a live language switch, drive it from
-// [github.com/belluikit/bellui/data/binding.NewLocalizedString] (or another
+// [github.com/belluikit/bellui/v2/data/binding.NewLocalizedString] (or another
 // [AddLocaleChangeListener] subscriber) instead of a pre-resolved string.
 //
 // Since: 1.0

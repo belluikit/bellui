@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/belluikit/bellui/internal/app"
+	"github.com/belluikit/bellui/v2/internal/app"
 
 	"github.com/stretchr/testify/assert"
 )

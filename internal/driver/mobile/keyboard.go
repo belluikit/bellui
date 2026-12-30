@@ -5,12 +5,12 @@ package mobile
 import (
 	"runtime"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
 )
 
 func (d *device) hideVirtualKeyboard() {
@@ -45,15 +45,27 @@ func (d *device) handleKeyboard(obj event.Focusable) {
 	if d != nil {
 		d.keyboardDismissed = false
 	}
-	isDisabled := false
-	if disWid, ok := obj.(core.Disableable); ok {
-		isDisabled = disWid.Disabled()
-	}
-	if obj != nil && !isDisabled {
+	if takesNativeInput(obj, runtime.GOOS) {
 		d.showNativeKeyboard(nativeKeyboard(obj))
 	} else {
 		d.hideVirtualKeyboard()
 	}
+}
+
+// takesNativeInput reports whether the platform's text input gets the native
+// focus on goos while obj has bellui's. Not for a disabled object.
+//
+// On iOS, not for one that takes keys but never text either, such as a calendar
+// (#2121): the text input would keep a hardware keyboard's arrows, to move a
+// caret in text the object does not have, while with none in the way every key
+// comes to bellui (#2131). Android's passes the keys on, and has to stay there:
+// with the text input let go, a key press brought the soft keyboard back.
+func takesNativeInput(obj event.Focusable, goos string) bool {
+	if obj == nil || goos == "ios" && intdriver.KeysOnly(obj) {
+		return false
+	}
+	d, ok := obj.(core.Disableable)
+	return !ok || !d.Disabled()
 }
 
 // nativeKeyboard picks the keyboard for a focused object: the one it asks for,
@@ -62,9 +74,10 @@ func (d *device) handleKeyboard(obj event.Focusable) {
 // editor, so a widget that takes keys but no text (a chart waiting for a
 // label) would never see the letters typed on it (#666). A read-only object gets
 // no soft keyboard, whichever it asks for: nothing typed on it changes the text,
-// and it would cover what the user is there to read and copy (#1922).
+// and it would cover what the user is there to read and copy (#1922). Nor does
+// one that takes keys but never text, such as a calendar (#2121).
 func nativeKeyboard(obj event.Focusable) (mobile.KeyboardType, app.KeyboardType) {
-	if intdriver.IsReadOnly(obj) {
+	if intdriver.NoSoftKeyboard(obj) {
 		kind := mobile.DefaultKeyboard
 		if keyb, ok := obj.(mobile.Keyboardable); ok {
 			kind = keyb.Keyboard()

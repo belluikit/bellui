@@ -3,26 +3,26 @@ package container
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	internalTest "github.com/belluikit/bellui/internal/test"
+	"github.com/belluikit/bellui/v2/geo"
+	internalTest "github.com/belluikit/bellui/v2/internal/test"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestTabButton_Icon_Change(t *testing.T) {
 	b := &tabButton{icon: theme.CancelIcon()}
 	r := cache.Renderer(b)
 	icon := r.Objects()[4].(*canvas.Image)
-	oldResource := icon.Resource
+	oldResource := icon.Resource()
 
 	b.icon = theme.ConfirmIcon()
 	b.Refresh()
-	assert.NotEqual(t, oldResource, icon.Resource)
+	assert.NotEqual(t, oldResource, icon.Resource())
 }
 
 func TestTab_ThemeChange(t *testing.T) {
@@ -62,11 +62,11 @@ func TestTabs_RemoveBeforeSelected(t *testing.T) {
 	kinds := map[string]func(items ...*TabItem) (tabs, *func(*TabItem), *func(*TabItem)){
 		"AppTabs": func(items ...*TabItem) (tabs, *func(*TabItem), *func(*TabItem)) {
 			a := NewAppTabs(items...)
-			return a, &a.OnSelected, &a.OnUnselected
+			return a, &a.onSelected, &a.onUnselected
 		},
 		"DocTabs": func(items ...*TabItem) (tabs, *func(*TabItem), *func(*TabItem)) {
 			d := NewDocTabs(items...)
-			return d, &d.OnSelected, &d.OnUnselected
+			return d, &d.onSelected, &d.onUnselected
 		},
 	}
 	for name, newTabs := range kinds {
@@ -117,11 +117,11 @@ func TestTabs_RemoveSelectedReports(t *testing.T) {
 	kinds := map[string]func(items ...*TabItem) (tabs, *func(*TabItem), *func(*TabItem)){
 		"AppTabs": func(items ...*TabItem) (tabs, *func(*TabItem), *func(*TabItem)) {
 			a := NewAppTabs(items...)
-			return a, &a.OnSelected, &a.OnUnselected
+			return a, &a.onSelected, &a.onUnselected
 		},
 		"DocTabs": func(items ...*TabItem) (tabs, *func(*TabItem), *func(*TabItem)) {
 			d := NewDocTabs(items...)
-			return d, &d.OnSelected, &d.OnUnselected
+			return d, &d.onSelected, &d.onUnselected
 		},
 	}
 	for name, newTabs := range kinds {
@@ -173,9 +173,9 @@ func TestDocTabs_CloseSelectedReports(t *testing.T) {
 	d := NewDocTabs(a, b)
 	d.SelectIndex(0)
 	var fired []string
-	d.OnSelected = func(ti *TabItem) { fired = append(fired, "selected "+ti.Text) }
-	d.OnUnselected = func(ti *TabItem) { fired = append(fired, "unselected "+ti.Text) }
-	d.OnClosed = func(ti *TabItem) { fired = append(fired, "closed "+ti.Text) }
+	d.onSelected = func(ti *TabItem) { fired = append(fired, "selected "+ti.Text) }
+	d.onUnselected = func(ti *TabItem) { fired = append(fired, "unselected "+ti.Text) }
+	d.onClosed = func(ti *TabItem) { fired = append(fired, "closed "+ti.Text) }
 
 	d.close(a)
 	assert.Equal(t, []string{"unselected a", "selected b", "closed a"}, fired)

@@ -1,6 +1,6 @@
 package app
 
-import "github.com/belluikit/bellui/internal/driver/mobile/event/key"
+import "github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
 
 // The NDK's AKEYCODE_* values of the keys that move the caret. Mirrored here so
 // the conversion builds, and is tested, off Android.

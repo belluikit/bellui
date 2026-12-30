@@ -8,11 +8,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // inkExtentX returns the leftmost and rightmost x of ink in rows [y0, y1) of
@@ -83,8 +83,8 @@ func TestRichText_BreakSpaceAlignedInEitherDirection(t *testing.T) {
 						segs = append(segs, &TextSegment{Style: st, Text: p})
 					}
 					rt := NewRichText(segs...)
-					rt.Wrapping = bellui.TextWrapWord
-					rt.Selectable = true
+					rt.wrapping = bellui.TextWrapWord
+					rt.selectable = true
 					return rt, test.NewWindow(rt)
 				}
 				split, sw := mk(tx.parts...)

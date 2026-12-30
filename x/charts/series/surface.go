@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // SurfaceSeries configures a 3D surface chart.
@@ -52,16 +52,16 @@ func (r *surfaceRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	scene := canvas.NewScene3D()
 	if ss.Camera != nil {
-		scene.Camera = *ss.Camera
+		scene.SetCamera(*ss.Camera)
 	} else {
-		scene.Camera = canvas.Camera3D{
+		scene.SetCamera(canvas.Camera3D{
 			Position: canvas.Vec3{X: 3, Y: 3, Z: 4},
 			Target:   canvas.Vec3{X: 0, Y: 0, Z: 0},
 			Up:       canvas.Vec3{X: 0, Y: 1, Z: 0},
 			FOV:      45,
 			Near:     0.1,
 			Far:      100,
-		}
+		})
 	}
 
 	// Data ranges

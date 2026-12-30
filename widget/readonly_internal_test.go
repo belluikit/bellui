@@ -9,14 +9,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Read-only text inputs (#1274): the user can focus, select and copy, but no
@@ -157,7 +157,7 @@ func tapButtonNamed(t *testing.T, c core.Canvas, text string) {
 	top := c.Overlays().Top()
 	require.NotNil(t, top)
 	for _, o := range test.LaidOutObjects(top) {
-		if b, ok := o.(*Button); ok && b.Text == text {
+		if b, ok := o.(*Button); ok && b.text == text {
 			tapObject(c, b)
 			return
 		}
@@ -170,7 +170,7 @@ func readOnlyInputCases() map[string]func() inputCase {
 		"Entry": func() inputCase {
 			n := 0
 			e := NewEntry()
-			e.OnChanged = func(string) { n++ }
+			e.onChanged = func(string) { n++ }
 			return inputCase{in: e, entry: e, typed: '1', pasted: "2", changes: &n}
 		},
 		"SearchField": func() inputCase {
@@ -182,7 +182,7 @@ func readOnlyInputCases() map[string]func() inputCase {
 			n := 0
 			e := NewDateEntry()
 			e.SetDate(time.Date(2025, time.March, 5, 0, 0, 0, 0, time.UTC))
-			e.OnChanged = func(time.Time) { n++ }
+			e.onChanged = func(time.Time) { n++ }
 			return inputCase{
 				in: e, entry: &e.Entry, typed: '1', pasted: "2", changes: &n, viaPopup: true,
 				finish: func(t *testing.T, c core.Canvas) { tapButtonNamed(t, c, "OK") },
@@ -192,7 +192,7 @@ func readOnlyInputCases() map[string]func() inputCase {
 			n := 0
 			e := NewDateTimeEntry()
 			e.SetDateTime(time.Date(2025, time.March, 5, 14, 30, 0, 0, time.UTC))
-			e.OnChanged = func(time.Time) { n++ }
+			e.onChanged = func(time.Time) { n++ }
 			return inputCase{
 				in: e, entry: &e.Entry, typed: '1', pasted: "2", changes: &n, viaPopup: true,
 				finish: func(t *testing.T, c core.Canvas) { tapButtonNamed(t, c, "OK") },
@@ -201,10 +201,10 @@ func readOnlyInputCases() map[string]func() inputCase {
 		"SelectEntry": func() inputCase {
 			n := 0
 			e := NewSelectEntry([]string{"apple", "pear"})
-			e.OnOptionSelected = func(string) { n++ }
+			e.onOptionSelected = func(string) { n++ }
 			return inputCase{
 				in: e, entry: &e.Entry, typed: '1', pasted: "2", changes: &n, viaPopup: true,
-				finish: func(*testing.T, core.Canvas) { e.popUp.Items[1].(*menuItem).Tapped(nil) },
+				finish: func(*testing.T, core.Canvas) { e.popUp.items[1].(*menuItem).Tapped(nil) },
 			}
 		},
 	}
@@ -217,12 +217,12 @@ func TestReadOnly_EntryInputs(t *testing.T) {
 			lang.SetLocaleForTests(t, "en-US")
 			tc := newCase()
 			e := tc.entry
-			w := test.NewTempWindow(t, &bellui.Container{Layout: &fixedSizeLayout{width: 300, height: 40}, Objects: []core.CanvasObject{tc.in}})
+			w := test.NewTempWindow(t, bellui.NewContainer(&fixedSizeLayout{width: 300, height: 40}, tc.in))
 			w.Resize(geo.NewSize(500, 700))
 			c := w.Canvas()
 
 			// Something to undo, something to redo, and something to show.
-			e.CursorColumn = len(e.Text)
+			e.cursorColumn = len(e.text)
 			tc.in.TypedRune(tc.typed)
 			bellui.CurrentApp().Clipboard().SetContent(tc.pasted)
 			tc.in.TypedShortcut(&bellui.ShortcutPaste{Clipboard: bellui.CurrentApp().Clipboard()})
@@ -231,44 +231,44 @@ func TestReadOnly_EntryInputs(t *testing.T) {
 			require.True(t, e.undoStack.CanRedo(), "nothing to redo, so redo would prove nothing")
 
 			editable := c.Capture()
-			e.ReadOnly = true
+			e.readOnly = true
 			tc.in.Refresh()
 			assertLooksEditable(t, c, tc.in, editable)
 
 			*tc.changes = 0
-			text := e.Text
+			text := e.text
 			assertTakesNoEdit(t, c, tc.in, tc.typed, tc.pasted)
 
-			if e.ActionItem != nil {
-				tapObject(c, e.ActionItem)
+			if e.actionItem != nil {
+				tapObject(c, e.actionItem)
 				assert.Nil(t, c.Overlays().Top(), "its button opens nothing")
-				assert.Equal(t, text, e.Text, "its button")
+				assert.Equal(t, text, e.text, "its button")
 			}
 			if tc.viaPopup {
 				// A popup left open when the input became read-only.
-				e.ReadOnly = false
-				tapObject(c, e.ActionItem)
+				e.readOnly = false
+				tapObject(c, e.actionItem)
 				require.NotNil(t, c.Overlays().Top(), "the button opens the popup while editable")
-				e.ReadOnly = true
+				e.readOnly = true
 				tc.finish(t, c)
-				assert.Equal(t, text, e.Text, "its open popup")
+				assert.Equal(t, text, e.text, "its open popup")
 				assert.Nil(t, c.Overlays().Top(), "the popup closes")
 			}
 			assert.Zero(t, *tc.changes, "nothing changed, so nothing is reported")
 
-			e.ReadOnly = false
+			e.readOnly = false
 			c.Focus(tc.in)
 			tc.in.TypedShortcut(&bellui.ShortcutUndo{})
-			assert.NotEqual(t, text, e.Text, "the history is kept for when it is editable again")
+			assert.NotEqual(t, text, e.text, "the history is kept for when it is editable again")
 			tc.in.TypedShortcut(&bellui.ShortcutRedo{})
-			assert.Equal(t, text, e.Text)
+			assert.Equal(t, text, e.text)
 			if tc.viaPopup {
-				tapObject(c, e.ActionItem)
+				tapObject(c, e.actionItem)
 				tc.finish(t, c)
-				assert.NotEqual(t, text, e.Text, "its popup edits again")
-			} else if e.ActionItem != nil {
-				tapObject(c, e.ActionItem)
-				assert.Empty(t, e.Text, "its button edits again")
+				assert.NotEqual(t, text, e.text, "its popup edits again")
+			} else if e.actionItem != nil {
+				tapObject(c, e.actionItem)
+				assert.Empty(t, e.text, "its button edits again")
 			}
 		})
 	}
@@ -280,13 +280,13 @@ func TestReadOnly_CutReportsNoChange(t *testing.T) {
 	e := NewEntry()
 	e.SetText("abc")
 	changes := 0
-	e.OnChanged = func(string) { changes++ }
-	e.ReadOnly = true
+	e.onChanged = func(string) { changes++ }
+	e.readOnly = true
 	cb := bellui.CurrentApp().Clipboard()
 	e.TypedShortcut(&bellui.ShortcutSelectAll{})
 	e.TypedShortcut(&bellui.ShortcutCut{Clipboard: cb})
 	assert.Equal(t, "abc", cb.Content())
-	assert.Equal(t, "abc", e.Text)
+	assert.Equal(t, "abc", e.text)
 	assert.Zero(t, changes)
 }
 
@@ -297,34 +297,34 @@ func TestReadOnly_WhileComposing(t *testing.T) {
 	e := NewEntry()
 	test.NewTempWindow(t, e)
 	e.SetText("ab")
-	e.CursorColumn = 1
+	e.cursorColumn = 1
 	e.Compose(&event.PreeditEvent{Text: "xy", CursorPos: 2})
 	require.True(t, e.composing)
-	e.ReadOnly = true
+	e.readOnly = true
 	e.ComposeCommit("xy")
 	assert.False(t, e.composing)
-	assert.Equal(t, "ab", e.Text)
+	assert.Equal(t, "ab", e.text)
 	assert.Equal(t, "ab", e.textProvider().String(), "the preedit leaves the display")
-	assert.Equal(t, 1, e.CursorColumn)
+	assert.Equal(t, 1, e.cursorColumn)
 
 	// A caret the user moved past the composition stays on its character: the
 	// dropped text adds nothing before it.
-	e.ReadOnly = false
+	e.readOnly = false
 	e.SetText("abcdef")
-	e.CursorColumn = 1
+	e.cursorColumn = 1
 	e.Compose(&event.PreeditEvent{Text: "xy", CursorPos: 2})
-	e.CursorColumn = 5 // "axybc|def"
-	e.ReadOnly = true
+	e.cursorColumn = 5 // "axybc|def"
+	e.readOnly = true
 	e.ComposeCommit("xy")
-	assert.Equal(t, "abcdef", e.Text)
-	assert.Equal(t, 3, e.CursorColumn) // "abc|def"
+	assert.Equal(t, "abcdef", e.text)
+	assert.Equal(t, 3, e.cursorColumn) // "abc|def"
 
 	r := NewRichEntry()
 	test.NewTempWindow(t, r)
 	typeString(r, "ab")
 	r.Compose(&event.PreeditEvent{Text: "xy", CursorPos: 2})
 	require.True(t, r.composing)
-	r.ReadOnly = true
+	r.readOnly = true
 	r.ComposeCommit("xy")
 	assert.False(t, r.composing)
 	assert.Equal(t, "ab", r.String())
@@ -342,10 +342,10 @@ func TestReadOnly_RichEntry(t *testing.T) {
 	e.Undo() // takes out "again"
 	require.True(t, e.undo.canUndo())
 	require.True(t, e.undo.canRedo())
-	e.OnChanged = func() { changes++ }
+	e.onChanged = func() { changes++ }
 
 	editable := c.Capture()
-	e.ReadOnly = true
+	e.readOnly = true
 	e.Refresh()
 	assertLooksEditable(t, c, e, editable)
 
@@ -375,7 +375,7 @@ func TestReadOnly_RichEntry(t *testing.T) {
 	e.SetSegments([]RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: "new"}})
 	assert.Equal(t, "new", e.String())
 
-	e.ReadOnly = false
+	e.readOnly = false
 	e.TypedRune('x')
 	assert.Equal(t, "xnew", e.String())
 	assert.Equal(t, 1, changes)
@@ -386,13 +386,13 @@ func TestReadOnly_SearchSelect(t *testing.T) {
 	test.NewTempApp(t)
 	changes := 0
 	s := NewSearchSelect([]string{"apple", "pear"}, func(string) { changes++ })
-	s.Selected = "apple"
-	w := test.NewTempWindow(t, &bellui.Container{Layout: &fixedSizeLayout{width: 300, height: 40}, Objects: []core.CanvasObject{s}})
+	s.selected = "apple"
+	w := test.NewTempWindow(t, bellui.NewContainer(&fixedSizeLayout{width: 300, height: 40}, s))
 	w.Resize(geo.NewSize(500, 700))
 	c := w.Canvas()
 
 	editable := c.Capture()
-	s.ReadOnly = true
+	s.readOnly = true
 	s.Refresh()
 	assertLooksEditable(t, c, s, editable)
 
@@ -402,21 +402,21 @@ func TestReadOnly_SearchSelect(t *testing.T) {
 	assert.False(t, pressed, "a tap that does nothing shows no press")
 
 	// A list left open when the field became read-only.
-	s.ReadOnly = false
+	s.readOnly = false
 	tapObject(c, s)
 	require.NotNil(t, c.Overlays().Top())
-	s.ReadOnly = true
+	s.readOnly = true
 	s.list.Select(1)
-	assert.Equal(t, "apple", s.Selected)
+	assert.Equal(t, "apple", s.selected)
 	assert.Nil(t, c.Overlays().Top(), "the list closes")
 	assert.Zero(t, changes)
 
 	s.SetSelected("pear") // the program still sets it, as with Entry.SetText
-	assert.Equal(t, "pear", s.Selected)
+	assert.Equal(t, "pear", s.selected)
 
-	s.ReadOnly = false
+	s.readOnly = false
 	tapObject(c, s)
 	require.NotNil(t, c.Overlays().Top())
 	s.list.Select(0)
-	assert.Equal(t, "apple", s.Selected)
+	assert.Equal(t, "apple", s.selected)
 }

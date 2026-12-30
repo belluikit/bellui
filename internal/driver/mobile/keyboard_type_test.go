@@ -4,12 +4,13 @@ package mobile
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // numberKeys takes keys, is not an editor, and asks for the number keyboard.
@@ -48,21 +49,24 @@ func TestNativeKeyboard(t *testing.T) {
 		"rich entry": {mobile.DefaultKeyboard, app.DefaultKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
 			return nativeKeyboard(widget.NewRichEntry())
 		}},
+		"calendar, which takes keys but no text (#2121)": {mobile.DefaultKeyboard, app.ReadOnlyKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
+			return nativeKeyboard(widget.NewDatePicker(time.Time{}, nil))
+		}},
 		"read-only single-line entry": {mobile.SingleLineKeyboard, app.ReadOnlyKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
 			e := widget.NewEntry()
-			e.ReadOnly = true
+			e.SetReadOnly(true)
 			return nativeKeyboard(e)
 		}},
 		"read-only rich entry": {mobile.DefaultKeyboard, app.ReadOnlyKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
 			e := widget.NewRichEntry()
-			e.ReadOnly = true
+			e.SetReadOnly(true)
 			return nativeKeyboard(e)
 		}},
 		"entry made editable again": {mobile.SingleLineKeyboard, app.SingleLineKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
 			e := widget.NewEntry()
-			e.ReadOnly = true
+			e.SetReadOnly(true)
 			nativeKeyboard(e)
-			e.ReadOnly = false
+			e.SetReadOnly(false)
 			return nativeKeyboard(e)
 		}},
 	} {
@@ -71,5 +75,26 @@ func TestNativeKeyboard(t *testing.T) {
 			assert.Equal(t, tt.kind, kind)
 			assert.Equal(t, tt.native, native)
 		})
+	}
+}
+
+// The platform's text input gets the native focus for a widget that may take
+// text. A calendar takes keys only: on iOS the text input would keep its arrows
+// (#2131), and on Android it holds the soft keyboard back (#2121).
+func TestTakesNativeInput(t *testing.T) {
+	calendar := widget.NewDatePicker(time.Time{}, nil)
+	readOnly := widget.NewEntry()
+	readOnly.SetReadOnly(true)
+	disabled := widget.NewEntry()
+	disabled.Disable()
+
+	assert.False(t, takesNativeInput(calendar, "ios"))
+	assert.True(t, takesNativeInput(calendar, "android"))
+	for _, goos := range []string{"ios", "android"} {
+		assert.True(t, takesNativeInput(widget.NewEntry(), goos), goos)
+		assert.True(t, takesNativeInput(readOnly, goos), "its text can be selected and copied")
+		assert.True(t, takesNativeInput(newKeyRecorder(), goos), "it may be waiting for text")
+		assert.False(t, takesNativeInput(disabled, goos), goos)
+		assert.False(t, takesNativeInput(nil, goos), goos)
 	}
 }

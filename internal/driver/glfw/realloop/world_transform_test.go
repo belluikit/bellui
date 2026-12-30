@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // tiltBox is a widget with a transform, holding its objects where they are put.
@@ -39,7 +39,8 @@ func (b *tiltBox) CreateRenderer() core.WidgetRenderer {
 // rotatedClip is a 60x60 clip holding content, at (20, 20) in a 100x100 box
 // at (40, 40) turned an eighth about its centre.
 func rotatedClip(content core.CanvasObject) core.CanvasObject {
-	clip := &bellui.Container{ClipToBounds: true, Objects: []core.CanvasObject{content}}
+	clip := bellui.NewContainer(nil, content)
+	clip.SetClipToBounds(true)
 	clip.Move(geo.NewPos(20, 20))
 	clip.Resize(geo.NewSize(60, 60))
 	box := newTiltBox(geo.NewRotationAround(math.Pi/4, 50, 50), clip)
@@ -122,7 +123,8 @@ func TestWorldTransformDraws(t *testing.T) {
 			// larger child where it is drawn: (110, 10)-(150, 50).
 			name: "clip under a transform",
 			scene: func() core.CanvasObject {
-				clip := &bellui.Container{ClipToBounds: true, Objects: []core.CanvasObject{rect(0, 0, 80, 80)}}
+				clip := bellui.NewContainer(nil, rect(0, 0, 80, 80))
+				clip.SetClipToBounds(true)
 				clip.Move(geo.NewPos(10, 10))
 				clip.Resize(geo.NewSize(40, 40))
 				box := newTiltBox(geo.NewTranslation(100, 0), clip)
@@ -145,7 +147,9 @@ func TestWorldTransformDraws(t *testing.T) {
 			// in the rounded one's (#1012).
 			name: "clip under a rotation, in a rounded clip",
 			scene: func() core.CanvasObject {
-				outer := &bellui.Container{ClipToBounds: true, ClipCornerRadius: 10, Objects: []core.CanvasObject{rotatedClip(rect(-50, -50, 160, 160))}}
+				outer := bellui.NewContainer(nil, rotatedClip(rect(-50, -50, 160, 160)))
+				outer.SetClipToBounds(true)
+				outer.SetClipCornerRadius(10)
 				outer.Resize(geo.NewSize(200, 200))
 				return outer
 			},
@@ -153,9 +157,10 @@ func TestWorldTransformDraws(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root := container.NewWithoutLayout(tc.scene())
+			var root core.CanvasObject
 			var w bellui.Window
 			bellui.DoAndWait(func() {
+				root = container.NewWithoutLayout(tc.scene())
 				w = testApp.NewWindow("world transform")
 				w.SetPadded(false)
 				w.SetContent(root)

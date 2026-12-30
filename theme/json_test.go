@@ -7,10 +7,10 @@ import (
 	"os"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	intRepo "github.com/belluikit/bellui/internal/repository"
-	"github.com/belluikit/bellui/internal/theme"
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2"
+	intRepo "github.com/belluikit/bellui/v2/internal/repository"
+	"github.com/belluikit/bellui/v2/internal/theme"
+	"github.com/belluikit/bellui/v2/storage/repository"
 
 	"github.com/stretchr/testify/assert"
 )

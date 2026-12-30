@@ -27,7 +27,7 @@ echo "${only:-none}"
 want=0
 missing=0
 for f in $only; do
-	for t in $(sed -nE 's/^func (Test[A-Za-z0-9_]+)\(t \*testing\.T\).*/\1/p' "${f#github.com/belluikit/bellui/}"); do
+	for t in $(sed -nE 's/^func (Test[A-Za-z0-9_]+)\(t \*testing\.T\).*/\1/p' "${f#github.com/belluikit/bellui/v2/}"); do
 		want=$((want + 1))
 		if ! grep -qE -- "^--- PASS: $t( |$)" "$log"; then
 			echo "::error::$t ($f) did not run and pass"

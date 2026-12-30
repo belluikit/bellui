@@ -3,7 +3,7 @@ package app
 import (
 	"encoding/json"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // Remote push delivery (#1517), shared by every build so the rules are tested

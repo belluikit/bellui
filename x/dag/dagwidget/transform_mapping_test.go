@@ -5,12 +5,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // A DAG canvas moved by a transform: a pointer's position maps into it
@@ -20,7 +19,7 @@ func TestDAGCanvas_PointsFollowTransform(t *testing.T) {
 	test.NewTempApp(t)
 	c := NewDAGCanvas(dag.NewGraph("test", "Test"))
 	box := newShiftBox(geo.NewTranslation(40, 30), c)
-	w := test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{box}})
+	w := test.NewTempWindow(t, bellui.NewContainer(nil, box))
 	w.Resize(geo.NewSize(400, 400))
 	box.Resize(geo.NewSize(300, 300))
 	c.Resize(geo.NewSize(200, 200))

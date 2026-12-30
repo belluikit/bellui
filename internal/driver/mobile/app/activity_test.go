@@ -3,7 +3,7 @@ package app
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/lifecycle"
 )
 
 // TestActivityStage pins how Android's onPause/onStop/onResume move the

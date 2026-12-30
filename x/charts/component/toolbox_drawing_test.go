@@ -5,12 +5,12 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/style"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/style"
 )
 
 // The active drawing tool is drawn in the accent colour, the others in the
@@ -31,12 +31,12 @@ func TestRenderDrawingToolsHighlightsActive(t *testing.T) {
 		if wantActive {
 			want = r.AccentColor()
 		}
-		if bg.FillColor != want {
-			t.Errorf("button %q drawn in %v, want %v", layout.Buttons[i].Action, bg.FillColor, want)
+		if bg.FillColor() != want {
+			t.Errorf("button %q drawn in %v, want %v", layout.Buttons[i].Action, bg.FillColor(), want)
 		}
 		if wantActive {
 			label := objs[2*i+1].(*canvas.Text)
-			if ratio := contrast(label.Color, bg.FillColor); ratio < 4.5 {
+			if ratio := contrast(label.Color(), bg.FillColor()); ratio < 4.5 {
 				t.Errorf("the active button's label has %.1f:1 contrast on its accent, under WCAG's 4.5:1", ratio)
 			}
 		}

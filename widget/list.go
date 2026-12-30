@@ -5,20 +5,24 @@ import (
 	"math"
 	"sort"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	internaltheme "github.com/belluikit/bellui/internal/theme"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // ListItemID uniquely identifies an item within a list.
@@ -53,31 +57,17 @@ func (l *List) AccessibleLabel() string { return "" }
 type List struct {
 	DisableableWidget
 
-	// Length is a callback for returning the number of items in the list.
-	Length func() int `json:"-"`
+	length         func() int
+	createItem     func() core.CanvasObject
+	updateItem     func(id ListItemID, item core.CanvasObject)
+	hideSeparators bool
 
-	// CreateItem is a callback invoked to create a new widget to render
-	// a row in the list.
-	CreateItem func() core.CanvasObject `json:"-"`
-
-	// UpdateItem is a callback invoked to update a list row widget
-	// to display a new row in the list. The UpdateItem callback should
-	// only update the given item, it should not invoke APIs that would
-	// change other properties of the list itself.
-	UpdateItem func(id ListItemID, item core.CanvasObject) `json:"-"`
-
-	// OnSelected is a callback to be notified when a given item
-	// in the list has been selected.
-	OnSelected func(id ListItemID) `json:"-"`
-
-	// OnUnselected is a callback to be notified when a given item
-	// in the list has been unselected.
-	OnUnselected func(id ListItemID) `json:"-"`
-
-	// HideSeparators hides the separators between list rows
-	//
-	// Since: 1.0
-	HideSeparators bool
+	onSelected          func(id ListItemID)
+	selectedListeners   listen.List[func(id ListItemID)]
+	onUnselected        func(id ListItemID)
+	unselectedListeners listen.List[func(id ListItemID)]
+	// boundSelected are the functions of BindListSelection and BindListEditing.
+	boundSelected listen.List[func(id ListItemID)]
 
 	currentFocus  ListItemID
 	focused       bool
@@ -97,9 +87,186 @@ type List struct {
 //
 // Since: 1.0
 func NewList(length func() int, createItem func() core.CanvasObject, updateItem func(ListItemID, core.CanvasObject)) *List {
-	list := &List{Length: length, CreateItem: createItem, UpdateItem: updateItem}
+	list := &List{length: length, createItem: createItem, updateItem: updateItem}
 	list.ExtendBaseWidget(list)
 	return list
+}
+
+// Length is the function that says how many rows there are, or nil.
+//
+// Since: 2.0
+func (l *List) Length() func() int {
+	own.Check()
+	return l.length
+}
+
+// SetLength sets the function that says how many rows there are. Call Refresh
+// when it would answer something else than before.
+//
+// Since: 2.0
+func (l *List) SetLength(length func() int) {
+	own.Check()
+	if l.length == nil && length == nil {
+		return
+	}
+	l.length = length
+	l.cleanItemHeights()
+	l.minSizeCache = geo.Size{}
+	l.stateChanged(tree.Layout)
+}
+
+// CreateItem is the function that makes the object a row is shown with, or nil.
+//
+// Since: 2.0
+func (l *List) CreateItem() func() core.CanvasObject {
+	own.Check()
+	return l.createItem
+}
+
+// SetCreateItem sets the function that makes the object a row is shown with. The
+// List makes only as many as it shows, and uses them again for other rows.
+// Setting it lets go of those made before. When UpdateItem has to change with it,
+// set both one after the other: the new objects are made for the next frame.
+//
+// Since: 2.0
+func (l *List) SetCreateItem(createItem func() core.CanvasObject) {
+	own.Check()
+	if l.createItem == nil && createItem == nil {
+		return
+	}
+	l.createItem = createItem
+	l.dropItems()
+	l.stateChanged(tree.Layout)
+}
+
+// UpdateItem is the function that fills in an object of CreateItem, or nil.
+//
+// Since: 2.0
+func (l *List) UpdateItem() func(id ListItemID, item core.CanvasObject) {
+	own.Check()
+	return l.updateItem
+}
+
+// SetUpdateItem sets the function that fills in an object of CreateItem for the
+// row it is to show. It should change that object only, and nothing else of the
+// List.
+//
+// Since: 2.0
+func (l *List) SetUpdateItem(updateItem func(id ListItemID, item core.CanvasObject)) {
+	own.Check()
+	if l.updateItem == nil && updateItem == nil {
+		return
+	}
+	l.updateItem = updateItem
+	l.stateChanged(tree.Paint)
+}
+
+// HideSeparators is whether there are no lines between the rows.
+//
+// Since: 2.0
+func (l *List) HideSeparators() bool {
+	own.Check()
+	return l.hideSeparators
+}
+
+// SetHideSeparators hides the lines between the rows, or shows them, as they are
+// at first.
+//
+// Since: 2.0
+func (l *List) SetHideSeparators(hide bool) {
+	own.Check()
+	if l.hideSeparators == hide {
+		return
+	}
+	l.hideSeparators = hide
+	l.stateChanged(tree.Paint)
+}
+
+// OnSelected is the handler [List.SetOnSelected] set, or nil.
+//
+// Since: 2.0
+func (l *List) OnSelected() func(id ListItemID) {
+	own.Check()
+	return l.onSelected
+}
+
+// SetOnSelected sets the one function to call with a row that was selected, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [List.AddSelectedListener].
+//
+// Since: 2.0
+func (l *List) SetOnSelected(selected func(id ListItemID)) {
+	own.Check()
+	l.onSelected = selected
+}
+
+// AddSelectedListener adds a function to call with a row that was selected, after
+// the handler and the listeners added before. The function it returns removes it.
+//
+// Since: 2.0
+func (l *List) AddSelectedListener(selected func(id ListItemID)) (remove func()) {
+	own.Check()
+	return l.selectedListeners.Add(selected)
+}
+
+// OnUnselected is the handler [List.SetOnUnselected] set, or nil.
+//
+// Since: 2.0
+func (l *List) OnUnselected() func(id ListItemID) {
+	own.Check()
+	return l.onUnselected
+}
+
+// SetOnUnselected sets the one function to call with a row that was unselected,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [List.AddUnselectedListener].
+//
+// Since: 2.0
+func (l *List) SetOnUnselected(unselected func(id ListItemID)) {
+	own.Check()
+	l.onUnselected = unselected
+}
+
+// AddUnselectedListener adds a function to call with a row that was unselected,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (l *List) AddUnselectedListener(unselected func(id ListItemID)) (remove func()) {
+	own.Check()
+	return l.unselectedListeners.Add(unselected)
+}
+
+// fireSelected tells what is bound to the list, the handler and then the
+// listeners.
+func (l *List) fireSelected(id ListItemID) {
+	l.boundSelected.Each(func(f func(id ListItemID)) { f(id) })
+	if f := l.onSelected; f != nil {
+		f(id)
+	}
+	l.selectedListeners.Each(func(selected func(id ListItemID)) { selected(id) })
+}
+
+// fireUnselected tells the handler and then the listeners.
+func (l *List) fireUnselected(id ListItemID) {
+	if f := l.onUnselected; f != nil {
+		f(id)
+	}
+	l.unselectedListeners.Each(func(unselected func(id ListItemID)) { unselected(id) })
+}
+
+// dropItems lets go of the objects CreateItem made, shown or kept for later.
+func (l *List) dropItems() {
+	if l.scroller == nil {
+		return
+	}
+	lo := l.scroller.Content().(*bellui.Container).Layout().(*listLayout)
+	for _, shown := range lo.visible {
+		unfocusInside(l.super(), shown.item)
+	}
+	clear(lo.visible)
+	lo.visible = lo.visible[:0]
+	lo.itemPool.drain()
 }
 
 // NewListWithData creates a new list widget that will display the contents of the provided data.
@@ -127,13 +294,13 @@ func NewListWithData(data binding.DataList, createItem func() core.CanvasObject,
 func (l *List) CreateRenderer() core.WidgetRenderer {
 	l.ExtendBaseWidget(l)
 
-	if f := l.CreateItem; f != nil && l.itemMin.IsZero() {
+	if f := l.createItem; f != nil && l.itemMin.IsZero() {
 		l.itemMin = measureTemplate(createItemAndApplyThemeScope(f, l))
 	}
 
-	layout := &bellui.Container{Layout: newListLayout(l)}
+	layout := bellui.NewContainer(newListLayout(l))
 	l.scroller = widget.NewVScroll(layout)
-	l.scroller.Inert = l.Disabled // a disabled list does not scroll (#1215)
+	l.scroller.SetInert(l.Disabled) // a disabled list does not scroll (#1215)
 	layout.Resize(layout.MinSize())
 	objects := []core.CanvasObject{l.scroller}
 	return newListRenderer(objects, l, l.scroller, layout)
@@ -157,6 +324,14 @@ func (l *List) MinSize() geo.Size {
 	return l.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (l *List) HeightForWidth(width float32) float32 {
+	l.ExtendBaseWidget(l)
+	return l.BaseWidget.HeightForWidth(width)
+}
+
 // RefreshItem refreshes a single item, specified by the item ID passed in.
 //
 // Since: 1.0
@@ -166,7 +341,7 @@ func (l *List) RefreshItem(id ListItemID) {
 		return
 	}
 	l.BaseWidget.Refresh()
-	lo := l.scroller.Content.(*bellui.Container).Layout.(*listLayout)
+	lo := l.scroller.Content().(*bellui.Container).Layout().(*listLayout)
 	item, ok := lo.searchVisible(lo.visible, id)
 	if ok {
 		lo.setupListItem(item, id, l.showsFocus(id))
@@ -180,11 +355,11 @@ func (l *List) focusedItemObject() core.CanvasObject {
 	if l.scroller == nil {
 		return nil
 	}
-	cont, ok := l.scroller.Content.(*bellui.Container)
+	cont, ok := l.scroller.Content().(*bellui.Container)
 	if !ok {
 		return nil
 	}
-	lo, ok := cont.Layout.(*listLayout)
+	lo, ok := cont.Layout().(*listLayout)
 	if !ok {
 		return nil
 	}
@@ -238,12 +413,12 @@ func (l *List) scrollTo(id ListItemID) {
 			lastItemHeight = h
 		}
 	}
-	if y < l.scroller.Offset.Y {
-		l.scroller.Offset.Y = y
-	} else if y+l.itemMin.Height > l.scroller.Offset.Y+l.scroller.Size().Height {
-		l.scroller.Offset.Y = y + lastItemHeight - l.scroller.Size().Height
+	if y < l.scroller.Offset().Y {
+		widget.StoreScrollOffset(l.scroller, geo.NewPos(l.scroller.Offset().X, y))
+	} else if y+l.itemMin.Height > l.scroller.Offset().Y+l.scroller.Size().Height {
+		widget.StoreScrollOffset(l.scroller, geo.NewPos(l.scroller.Offset().X, y+lastItemHeight-l.scroller.Size().Height))
 	}
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // Resize is called when this list should change size. We refresh to ensure invisible items are drawn.
@@ -253,8 +428,8 @@ func (l *List) Resize(s geo.Size) {
 		return
 	}
 
-	l.offsetUpdated(l.scroller.Offset)
-	l.scroller.Content.(*bellui.Container).Layout.(*listLayout).updateList(true)
+	l.offsetUpdated(l.scroller.Offset())
+	l.scroller.Content().(*bellui.Container).Layout().(*listLayout).updateList(true)
 }
 
 // Select add the item identified by the given ID to the selection.
@@ -263,7 +438,7 @@ func (l *List) Select(id ListItemID) {
 		return
 	}
 	length := 0
-	if f := l.Length; f != nil {
+	if f := l.length; f != nil {
 		length = f()
 	}
 	if id < 0 || id >= length {
@@ -272,12 +447,10 @@ func (l *List) Select(id ListItemID) {
 	old := l.selected
 	l.selected = []ListItemID{id}
 	defer func() {
-		if f := l.OnUnselected; f != nil && len(old) > 0 {
-			f(old[0])
+		if len(old) > 0 {
+			l.fireUnselected(old[0])
 		}
-		if f := l.OnSelected; f != nil {
-			f(id)
-		}
+		l.fireSelected(id)
 	}()
 	l.scrollTo(id)
 	l.Refresh()
@@ -288,7 +461,7 @@ func (l *List) Select(id ListItemID) {
 // Since: 1.0
 func (l *List) ScrollTo(id ListItemID) {
 	length := 0
-	if f := l.Length; f != nil {
+	if f := l.length; f != nil {
 		length = f()
 	}
 	if id < 0 || id >= length {
@@ -303,7 +476,7 @@ func (l *List) ScrollTo(id ListItemID) {
 // Since: 1.0
 func (l *List) ScrollToBottom() {
 	l.scroller.ScrollToBottom()
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // ScrollToTop scrolls to the start of the list
@@ -311,7 +484,7 @@ func (l *List) ScrollToBottom() {
 // Since: 1.0
 func (l *List) ScrollToTop() {
 	l.scroller.ScrollToTop()
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // ScrollToOffset scrolls the list to the given offset position.
@@ -332,7 +505,7 @@ func (l *List) ScrollToOffset(offset float32) {
 		offset = contentHeight
 	}
 	l.scroller.ScrollToOffset(geo.NewPos(0, offset))
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // GetScrollOffset returns the current scroll offset position
@@ -354,7 +527,7 @@ func (l *List) TypedKey(ev *event.KeyEvent) {
 	case event.KeySpace:
 		l.selectFocused()
 	case event.KeyDown:
-		if f := l.Length; f != nil && l.currentFocus >= f()-1 {
+		if f := l.length; f != nil && l.currentFocus >= f()-1 {
 			return
 		}
 		l.moveFocus(l.currentFocus + 1)
@@ -403,9 +576,7 @@ func (l *List) Unselect(id ListItemID) {
 
 	l.selected = nil
 	l.Refresh()
-	if f := l.OnUnselected; f != nil {
-		f(id)
-	}
+	l.fireUnselected(id)
 }
 
 // UnselectAll removes all items from the selection.
@@ -419,10 +590,8 @@ func (l *List) UnselectAll() {
 	selected := l.selected
 	l.selected = nil
 	l.Refresh()
-	if f := l.OnUnselected; f != nil {
-		for _, id := range selected {
-			f(id)
-		}
+	for _, id := range selected {
+		l.fireUnselected(id)
 	}
 }
 
@@ -436,10 +605,10 @@ func (l *List) Refresh() {
 // cleanItemHeights removes stale entries from itemHeights for IDs that
 // are no longer within the current list length.
 func (l *List) cleanItemHeights() {
-	if l.itemHeights == nil || l.Length == nil {
+	if l.itemHeights == nil || l.length == nil {
 		return
 	}
-	length := l.Length()
+	length := l.length()
 	for id := range l.itemHeights {
 		if id >= length {
 			delete(l.itemHeights, id)
@@ -453,10 +622,10 @@ func (l *List) contentMinSize() geo.Size {
 	}
 
 	separatorThickness := l.Theme().Size(theme.SizeNamePadding)
-	if l.Length == nil {
+	if l.length == nil {
 		return geo.NewSize(0, 0)
 	}
-	items := l.Length()
+	items := l.length()
 
 	if len(l.itemHeights) == 0 {
 		return geo.NewSize(l.itemMin.Width,
@@ -554,7 +723,7 @@ type listRenderer struct {
 
 func newListRenderer(objects []core.CanvasObject, l *List, scroller *widget.Scroll, layout *bellui.Container) *listRenderer {
 	lr := &listRenderer{BaseRenderer: widget.NewBaseRenderer(objects), list: l, scroller: scroller, layout: layout}
-	lr.scroller.OnScrolled = l.offsetUpdated
+	lr.scroller.SetOnScrolled(l.offsetUpdated)
 	return lr
 }
 
@@ -568,12 +737,14 @@ func (l *listRenderer) MinSize() geo.Size {
 
 func (l *listRenderer) Refresh() {
 	l.list.minSizeCache = geo.Size{}
-	if f := l.list.CreateItem; f != nil {
+	if f := l.list.createItem; f != nil {
 		l.list.itemMin = measureTemplate(createItemAndApplyThemeScope(f, l.list))
+	} else {
+		l.list.itemMin = geo.Size{}
 	}
 	l.Layout(l.list.Size())
 	l.scroller.Refresh()
-	layout := l.layout.Layout.(*listLayout)
+	layout := l.layout.Layout().(*listLayout)
 	layout.updateList(false)
 
 	for _, s := range layout.separators {
@@ -628,7 +799,7 @@ func (li *listItem) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	li.background = canvas.NewRectangle(th.Color(theme.ColorNameHover, v))
-	li.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	li.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	li.background.Hide()
 
 	accent := canvas.NewRectangle(th.Color(theme.ColorNamePrimary, v))
@@ -644,6 +815,11 @@ func (li *listItem) CreateRenderer() core.WidgetRenderer {
 func (li *listItem) MinSize() geo.Size {
 	li.ExtendBaseWidget(li)
 	return li.BaseWidget.MinSize()
+}
+
+func (li *listItem) HeightForWidth(width float32) float32 {
+	li.ExtendBaseWidget(li)
+	return li.BaseWidget.HeightForWidth(width)
 }
 
 // HoverIn is called when a desktop pointer enters the widget.
@@ -752,16 +928,16 @@ func (li *listItemRenderer) Refresh() {
 
 	disabled := li.item.disabled()
 	li.item.disabledShown = disabled
-	li.item.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	li.item.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	if li.item.selected && disabled {
-		li.item.background.FillColor = th.Color(theme.ColorNameDisabledButton, v)
+		li.item.background.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
 		li.item.background.Show()
 	} else if li.item.selected {
-		li.item.background.FillColor = th.Color(theme.ColorNameSelection, v)
+		li.item.background.SetFillColor(th.Color(theme.ColorNameSelection, v))
 		li.item.background.Show()
 	} else if li.item.hovered && !disabled {
 		onSurface := th.Color(theme.ColorNameOnSurface, v)
-		li.item.background.FillColor = theme.StateLayerHover(onSurface)
+		li.item.background.SetFillColor(theme.StateLayerHover(onSurface))
 		li.item.background.Show()
 	} else {
 		li.item.background.Hide()
@@ -771,11 +947,11 @@ func (li *listItemRenderer) Refresh() {
 	// Show the accent bar, at the leading edge, on selected items in modern mode.
 	if li.accent != nil {
 		if li.item.selected && style == internaltheme.RenderStyleModern {
-			li.accent.FillColor = th.Color(theme.ColorNamePrimary, v)
+			li.accent.SetFillColor(th.Color(theme.ColorNamePrimary, v))
 			if disabled {
-				li.accent.FillColor = th.Color(theme.ColorNameDisabled, v)
+				li.accent.SetFillColor(th.Color(theme.ColorNameDisabled, v))
 			}
-			li.accent.CornerRadius = 1.5
+			li.accent.SetCornerRadius(1.5)
 			li.accent.Show()
 			li.accent.Refresh()
 		} else {
@@ -799,7 +975,7 @@ type listLayout struct {
 	separators []core.CanvasObject
 	children   []core.CanvasObject
 
-	itemPool          async.Pool[core.CanvasObject]
+	itemPool          rowPool[*listItem]
 	visible           []listItemAndID
 	wasVisible        []listItemAndID
 	visibleRowHeights []float32
@@ -827,7 +1003,7 @@ func (l *listLayout) Layout([]core.CanvasObject, geo.Size) {
 // across the content's width and reach under it there.
 func (l *listLayout) mirrorRow(o core.CanvasObject) {
 	if l.rtl {
-		layout.MirrorChildren([]core.CanvasObject{o}, l.list.scroller.Content.Size().Width)
+		layout.MirrorChildren([]core.CanvasObject{o}, l.list.scroller.Content().Size().Width)
 	}
 }
 
@@ -835,16 +1011,19 @@ func (l *listLayout) MinSize([]core.CanvasObject) geo.Size {
 	return l.list.contentMinSize()
 }
 
-func (l *listLayout) getItem() *listItem {
-	item := l.itemPool.Get()
-	if item == nil {
-		if f := l.list.CreateItem; f != nil {
-			item2 := createItemAndApplyThemeScope(f, l.list)
+func (l *listLayout) HeightForWidth(objs []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objs).Height
+}
 
-			item = newListItem(item2, nil)
+func (l *listLayout) getItem() *listItem {
+	li, ok := l.itemPool.get()
+	if !ok {
+		f := l.list.createItem
+		if f == nil {
+			return nil
 		}
+		li = newListItem(createItemAndApplyThemeScope(f, l.list), nil)
 	}
-	li := item.(*listItem)
 	li.list = l.list
 	return matchThemeScope(li, l.list)
 }
@@ -874,7 +1053,7 @@ func (l *listLayout) setupListItem(li *listItem, id ListItemID, focus bool) {
 		li.hovered = false
 		li.Refresh()
 	}
-	if f := l.list.UpdateItem; f != nil {
+	if f := l.list.updateItem; f != nil {
 		f(id, li.child)
 	}
 	li.onTapped = func() {
@@ -896,10 +1075,10 @@ func (l *listLayout) updateList(newOnly bool) {
 	separatorThickness := th.Size(theme.SizeNamePadding)
 	width := l.list.Size().Width
 	length := 0
-	if f := l.list.Length; f != nil {
+	if f := l.list.length; f != nil {
 		length = f()
 	}
-	if l.list.UpdateItem == nil {
+	if l.list.updateItem == nil {
 		bellui.LogError("Missing UpdateCell callback required for List", nil)
 	}
 
@@ -942,20 +1121,20 @@ func (l *listLayout) updateList(newOnly bool) {
 
 	for _, wasVis := range l.wasVisible {
 		if _, ok := l.searchVisible(l.visible, wasVis.id); !ok {
-			unfocusInside(wasVis.item)
-			l.itemPool.Put(wasVis.item)
+			unfocusInside(l.list.super(), wasVis.item)
+			l.itemPool.put(wasVis.item, l.list.super())
 		}
 	}
 
 	l.updateSeparators()
 
-	c := l.list.scroller.Content.(*bellui.Container)
-	oldObjLen := len(c.Objects)
-	replaced := !objectsAre(c.Objects, l.children, l.separators)
-	c.Objects = c.Objects[:0]
-	c.Objects = append(c.Objects, l.children...)
-	c.Objects = append(c.Objects, l.separators...)
-	l.nilOldSliceData(c.Objects, len(c.Objects), oldObjLen)
+	c := l.list.scroller.Content().(*bellui.Container)
+	oldObjLen := len(kids.Of(c))
+	replaced := !objectsAre(kids.Of(c), l.children, l.separators)
+	kids.Set(c, kids.Of(c)[:0])
+	kids.Set(c, append(kids.Of(c), l.children...))
+	kids.Set(c, append(kids.Of(c), l.separators...))
+	l.nilOldSliceData(kids.Of(c), len(kids.Of(c)), oldObjLen)
 	if replaced {
 		childrenReplaced(c)
 	}
@@ -972,10 +1151,7 @@ func (l *listLayout) updateList(newOnly bool) {
 		}
 
 		// a full refresh may change theme, we should drain the pool of unused items instead of refreshing them.
-		// A drained item is dropped, so its renderers go with it (#722).
-		for item := l.itemPool.Get(); item != nil; item = l.itemPool.Get() {
-			intdriver.DestroyRenderers(item)
-		}
+		l.itemPool.drain()
 	}
 
 	// we don't need wasVisible now until next call to update
@@ -987,7 +1163,7 @@ func (l *listLayout) updateList(newOnly bool) {
 }
 
 func (l *listLayout) updateSeparators() {
-	if l.list.HideSeparators {
+	if l.list.hideSeparators {
 		l.separators = dropObjects(l.separators, 0)
 		return
 	}
@@ -1037,9 +1213,9 @@ func (l *listLayout) nilOldSliceData(objs []core.CanvasObject, len, oldLen int) 
 }
 
 // measureTemplate measures an item template that is never shown, then
-// destroys the renderers measuring it cached, for the whole tree under it. No
-// window holds the template, so nothing else releases them before the cache
-// expiry, and without a driver nothing ever does (#722).
+// destroys the renderers measuring it cached, for the whole tree under it.
+// They would otherwise wait for the next frame, and without a driver there is
+// none (#722).
 func measureTemplate(template core.CanvasObject) geo.Size {
 	size := template.MinSize()
 	intdriver.DestroyRenderers(template)
@@ -1047,8 +1223,8 @@ func measureTemplate(template core.CanvasObject) geo.Size {
 }
 
 // releaseRenderer destroys the cached renderer of an object a widget stops
-// holding, such as a separator it no longer needs: once the object is out of
-// the tree, nothing else releases it before the cache expiry (#722).
+// holding, such as a separator it no longer needs, without waiting for the
+// next frame (#722).
 func releaseRenderer(o core.CanvasObject) {
 	if w, ok := o.(core.Widget); ok {
 		cache.DestroyRenderer(w)

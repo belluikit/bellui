@@ -3,7 +3,7 @@ package analytics
 import (
 	"sync"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 var (

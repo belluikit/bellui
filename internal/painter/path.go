@@ -3,8 +3,8 @@ package painter
 import (
 	"math"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 const flattenTolerance = 0.25 // max deviation in logical pixels before subdivision

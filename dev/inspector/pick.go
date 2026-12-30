@@ -3,12 +3,12 @@ package inspector
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // highlightFill and highlightStroke tint the selected object's bounds. Kept
@@ -21,8 +21,8 @@ var (
 // newHighlight returns a stroke-only rectangle used as a bounds marker overlay.
 func newHighlight() *canvas.Rectangle {
 	r := canvas.NewRectangle(highlightFill)
-	r.StrokeColor = highlightStroke
-	r.StrokeWidth = 2
+	r.SetStrokeColor(highlightStroke)
+	r.SetStrokeWidth(2)
 	r.Hide()
 	return r
 }

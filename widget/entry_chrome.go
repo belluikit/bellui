@@ -3,8 +3,8 @@ package widget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // shapeEntryChrome finishes the background box and border of an entry whose
@@ -18,18 +18,20 @@ import (
 // layoutEntryChrome needs.
 func shapeEntryChrome(box, border *canvas.Rectangle, filled, thick bool, radius, borderSize float32) float32 {
 	if !filled {
-		box.CornerRadius = radius
-		box.TopLeftCornerRadius, box.TopRightCornerRadius = 0, 0
-		border.CornerRadius = radius
-		border.FillColor = color.Transparent
+		box.SetCornerRadius(radius)
+		box.SetTopLeftCornerRadius(0)
+		box.SetTopRightCornerRadius(0)
+		border.SetCornerRadius(radius)
+		border.SetFillColor(color.Transparent)
 		return 0
 	}
 
-	box.CornerRadius = 0
-	box.TopLeftCornerRadius, box.TopRightCornerRadius = radius, radius
-	border.CornerRadius = 0
-	border.FillColor = border.StrokeColor
-	border.StrokeWidth = 0
+	box.SetCornerRadius(0)
+	box.SetTopLeftCornerRadius(radius)
+	box.SetTopRightCornerRadius(radius)
+	border.SetCornerRadius(0)
+	border.SetFillColor(border.StrokeColor())
+	border.SetStrokeWidth(0)
 	if thick {
 		return borderSize * 2
 	}

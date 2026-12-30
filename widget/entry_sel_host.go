@@ -1,10 +1,10 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // entrySelectionHost is the Entry as the host of its own selectable (#1564).
@@ -41,7 +41,7 @@ func (h entrySelectionHost) inEntry(p geo.Position) geo.Position {
 	e := h.e
 	p = p.Add(e.sel.Position()).Add(e.content.Position())
 	if !e.contentUnscrolled() {
-		p = p.Add(e.scroll.Position())
+		p = p.Add(e.scroller.Position())
 	}
 	return p
 }

@@ -1,6 +1,6 @@
 package core
 
-import "github.com/belluikit/bellui/geo"
+import "github.com/belluikit/bellui/v2/geo"
 
 // DragImageProvider is an optional extension of a drag source (event.Draggable):
 // when a drag begins the driver paints the returned object as a "ghost" that

@@ -7,10 +7,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // recTracker records Track calls synchronously. It is enabled by default so the
@@ -70,15 +70,17 @@ func newStub(role core.AccessibleRole, label string) *stubWidget {
 	return &stubWidget{role: role, label: label, visible: true}
 }
 
-func (s *stubWidget) MinSize() geo.Size      { return geo.Size{} }
-func (s *stubWidget) Move(geo.Position)      {}
-func (s *stubWidget) Position() geo.Position { return geo.Position{} }
-func (s *stubWidget) Resize(geo.Size)        {}
-func (s *stubWidget) Size() geo.Size         { return geo.Size{} }
-func (s *stubWidget) Hide()                  { s.visible = false }
-func (s *stubWidget) Visible() bool          { return s.visible }
-func (s *stubWidget) Show()                  { s.visible = true }
-func (s *stubWidget) Refresh()               {}
+func (s *stubWidget) MinSize() geo.Size { return geo.Size{} }
+
+func (s *stubWidget) HeightForWidth(float32) float32 { return s.MinSize().Height }
+func (s *stubWidget) Move(geo.Position)              {}
+func (s *stubWidget) Position() geo.Position         { return geo.Position{} }
+func (s *stubWidget) Resize(geo.Size)                {}
+func (s *stubWidget) Size() geo.Size                 { return geo.Size{} }
+func (s *stubWidget) Hide()                          { s.visible = false }
+func (s *stubWidget) Visible() bool                  { return s.visible }
+func (s *stubWidget) Show()                          { s.visible = true }
+func (s *stubWidget) Refresh()                       {}
 
 func (s *stubWidget) AccessibleRole() core.AccessibleRole      { return s.role }
 func (s *stubWidget) AccessibleLabel() string                  { return s.label }

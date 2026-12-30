@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	intapp "github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/test"
+	intapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

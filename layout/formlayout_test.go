@@ -4,13 +4,13 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -52,12 +52,10 @@ func TestFormLayout(t *testing.T) {
 	content2 := canvas.NewRectangle(color.Black)
 	content2.SetMinSize(geo.NewSize(120, 80))
 
-	container := &bellui.Container{
-		Objects: []core.CanvasObject{label1, content1, label2, content2},
-	}
+	container := bellui.NewContainer(nil, label1, content1, label2, content2)
 	container.Resize(gridSize)
 
-	layout.NewFormLayout().Layout(container.Objects, gridSize)
+	layout.NewFormLayout().Layout(container.Objects(), gridSize)
 
 	assert.Equal(t, geo.NewSize(70, 100), label1.Size())
 	assert.Equal(t, geo.NewSize(120, 100), content1.Size())
@@ -70,11 +68,9 @@ func TestFormLayout_Text(t *testing.T) {
 	label := canvas.NewText("Label", color.Black)
 	content := canvas.NewText("Content", color.Black)
 
-	container := &bellui.Container{
-		Objects: []core.CanvasObject{label, content},
-	}
+	container := bellui.NewContainer(nil, label, content)
 	container.Resize(size)
-	layout.NewFormLayout().Layout(container.Objects, size)
+	layout.NewFormLayout().Layout(container.Objects(), size)
 
 	assert.Equal(t, label.Size().Height, content.Size().Height)
 }
@@ -94,12 +90,10 @@ func TestFormLayout_Hidden(t *testing.T) {
 	content2 := canvas.NewRectangle(color.Black)
 	content2.SetMinSize(geo.NewSize(100, 80))
 
-	container := &bellui.Container{
-		Objects: []core.CanvasObject{label1, content1, label2, content2},
-	}
+	container := bellui.NewContainer(nil, label1, content1, label2, content2)
 	container.Resize(gridSize)
 
-	layout.NewFormLayout().Layout(container.Objects, gridSize)
+	layout.NewFormLayout().Layout(container.Objects(), gridSize)
 
 	assert.Equal(t, geo.NewSize(50, 80), label2.Size())
 	assert.Equal(t, geo.NewSize(140, 80), content2.Size())
@@ -115,12 +109,10 @@ func TestFormLayout_StretchX(t *testing.T) {
 	content1 := canvas.NewRectangle(color.Black)
 	content1.SetMinSize(geo.NewSize(50, 50))
 
-	container := &bellui.Container{
-		Objects: []core.CanvasObject{label1, content1},
-	}
+	container := bellui.NewContainer(nil, label1, content1)
 	container.Resize(wideSize)
 
-	layout.NewFormLayout().Layout(container.Objects, wideSize)
+	layout.NewFormLayout().Layout(container.Objects(), wideSize)
 
 	assert.Equal(t, geo.NewSize(50, 50), label1.Size())
 	assert.Equal(t, geo.NewSize(wideSize.Width-50-theme.Padding(), 50), content1.Size())
@@ -137,12 +129,10 @@ func TestFormLayout_MinSize(t *testing.T) {
 	content2 := canvas.NewRectangle(color.Black)
 	content2.SetMinSize(geo.NewSize(120, 80))
 
-	container := &bellui.Container{
-		Objects: []core.CanvasObject{label1, content1, label2, content2},
-	}
+	container := bellui.NewContainer(nil, label1, content1, label2, content2)
 
 	l := layout.NewFormLayout()
-	layoutMin := l.MinSize(container.Objects)
+	layoutMin := l.MinSize(container.Objects())
 	expectedRowWidth := 70 + 120 + theme.Padding()
 	expectedRowHeight := 100 + 80 + theme.Padding()
 	assert.Equal(t, geo.NewSize(expectedRowWidth, expectedRowHeight), layoutMin)
@@ -168,12 +158,10 @@ func TestFormLayout_MinSize_Hidden(t *testing.T) {
 	content2.SetMinSize(geo.NewSize(120, 80))
 	content2.Hide()
 
-	container := &bellui.Container{
-		Objects: []core.CanvasObject{label1, content1, label2, content2},
-	}
+	container := bellui.NewContainer(nil, label1, content1, label2, content2)
 
 	l := layout.NewFormLayout()
-	layoutMin := l.MinSize(container.Objects)
+	layoutMin := l.MinSize(container.Objects())
 	expectedRowWidth := 50 + 100 + theme.Padding()
 	expectedRowHeight := float32(100)
 	assert.Equal(t, geo.NewSize(expectedRowWidth, expectedRowHeight), layoutMin)

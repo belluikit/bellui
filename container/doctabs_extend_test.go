@@ -3,12 +3,12 @@ package container
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,7 +22,7 @@ func newExtendedDocTabs(items ...*TabItem) *extendedDocTabs {
 	ret := &extendedDocTabs{}
 	ret.ExtendBaseWidget(ret)
 
-	ret.Items = items
+	ret.items = items
 	return ret
 }
 
@@ -34,30 +34,30 @@ func TestDocTabs_Extended_Tapped(t *testing.T) {
 	tabs.Resize(geo.NewSize(150, 150)) // Ensure DocTabs is big enough to show both tab buttons
 	r := test.TempWidgetRenderer(t, tabs).(*docTabsRenderer)
 
-	buttons := r.bar.Objects[0].(*Scroll).Content.(*bellui.Container).Objects
+	buttons := r.bar.Objects()[0].(*Scroll).Content().(*bellui.Container).Objects()
 	tab1 := buttons[0].(*tabButton)
 	tab2 := buttons[1].(*tabButton)
 	require.Equal(t, 0, tabs.SelectedIndex())
-	require.Equal(t, theme.Color(theme.ColorNamePrimary), test.TempWidgetRenderer(t, tab1).(*tabButtonRenderer).label.Color)
+	require.Equal(t, theme.Color(theme.ColorNamePrimary), test.TempWidgetRenderer(t, tab1).(*tabButtonRenderer).label.Color())
 
 	tab2.Tapped(&event.PointEvent{})
 	assert.Equal(t, 1, tabs.SelectedIndex())
-	require.Equal(t, theme.Color(theme.ColorNameForeground), test.TempWidgetRenderer(t, tab1).(*tabButtonRenderer).label.Color)
-	require.Equal(t, theme.Color(theme.ColorNamePrimary), test.TempWidgetRenderer(t, tab2).(*tabButtonRenderer).label.Color)
-	assert.False(t, tabs.Items[0].Content.Visible())
-	assert.True(t, tabs.Items[1].Content.Visible())
+	require.Equal(t, theme.Color(theme.ColorNameForeground), test.TempWidgetRenderer(t, tab1).(*tabButtonRenderer).label.Color())
+	require.Equal(t, theme.Color(theme.ColorNamePrimary), test.TempWidgetRenderer(t, tab2).(*tabButtonRenderer).label.Color())
+	assert.False(t, tabs.items[0].Content.Visible())
+	assert.True(t, tabs.items[1].Content.Visible())
 
 	tab2.Tapped(&event.PointEvent{})
 	assert.Equal(t, 1, tabs.SelectedIndex())
-	require.Equal(t, theme.Color(theme.ColorNameForeground), test.TempWidgetRenderer(t, tab1).(*tabButtonRenderer).label.Color)
-	require.Equal(t, theme.Color(theme.ColorNamePrimary), test.TempWidgetRenderer(t, tab2).(*tabButtonRenderer).label.Color)
-	assert.False(t, tabs.Items[0].Content.Visible())
-	assert.True(t, tabs.Items[1].Content.Visible())
+	require.Equal(t, theme.Color(theme.ColorNameForeground), test.TempWidgetRenderer(t, tab1).(*tabButtonRenderer).label.Color())
+	require.Equal(t, theme.Color(theme.ColorNamePrimary), test.TempWidgetRenderer(t, tab2).(*tabButtonRenderer).label.Color())
+	assert.False(t, tabs.items[0].Content.Visible())
+	assert.True(t, tabs.items[1].Content.Visible())
 
 	tab1.Tapped(&event.PointEvent{})
 	assert.Equal(t, 0, tabs.SelectedIndex())
-	require.Equal(t, theme.Color(theme.ColorNamePrimary), test.TempWidgetRenderer(t, tab1).(*tabButtonRenderer).label.Color)
-	require.Equal(t, theme.Color(theme.ColorNameForeground), test.TempWidgetRenderer(t, tab2).(*tabButtonRenderer).label.Color)
-	assert.True(t, tabs.Items[0].Content.Visible())
-	assert.False(t, tabs.Items[1].Content.Visible())
+	require.Equal(t, theme.Color(theme.ColorNamePrimary), test.TempWidgetRenderer(t, tab1).(*tabButtonRenderer).label.Color())
+	require.Equal(t, theme.Color(theme.ColorNameForeground), test.TempWidgetRenderer(t, tab2).(*tabButtonRenderer).label.Color())
+	assert.True(t, tabs.items[0].Content.Visible())
+	assert.False(t, tabs.items[1].Content.Visible())
 }

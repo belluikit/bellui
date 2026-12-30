@@ -4,13 +4,13 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/internal/decal"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/internal/decal"
 )
 
 // PieDataItem represents a single slice in a pie chart.
@@ -178,16 +178,16 @@ func (r *pieRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			ly := centerY + float32(math.Sin(rad))*labelR
 
 			label := canvas.NewText(d.Name, sliceColor)
-			label.TextSize = 11
+			label.SetTextSize(11)
 			labelW := float32(len(d.Name))*7 + 10 // approximate width with padding
 			// Determine side by checking if the label point is left or right of center
 			if lx < centerX {
 				// Left side: text ends at the computed point
-				label.Alignment = bellui.TextAlignTrailing
+				label.SetAlignment(bellui.TextAlignTrailing)
 				label.Move(geo.NewPos(lx-labelW, ly-7))
 			} else {
 				// Right side: text starts at the computed point
-				label.Alignment = bellui.TextAlignLeading
+				label.SetAlignment(bellui.TextAlignLeading)
 				label.Move(geo.NewPos(lx, ly-7))
 			}
 			label.Resize(geo.NewSize(labelW, 14))

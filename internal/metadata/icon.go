@@ -7,8 +7,8 @@ import (
 
 	"github.com/nfnt/resize"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/colorprofile"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/colorprofile"
 )
 
 // ScaleIcon returns the icon data scaled down to size pixels square, or data

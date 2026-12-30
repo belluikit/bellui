@@ -1,10 +1,11 @@
 package test
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/memcanvas"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/memcanvas"
 )
 
 type window struct {
@@ -40,11 +41,14 @@ func (w *window) Clipboard() bellui.Clipboard {
 }
 
 func (w *window) Close() {
+	syncPoint()
+	defer published()
 	if w.onClosed != nil {
 		w.onClosed()
 	}
 	w.focused = false
 	w.driver.removeWindow(w)
+	cache.CleanCanvas(w.Canvas())
 }
 
 func (w *window) Content() core.CanvasObject {
@@ -61,6 +65,7 @@ func (w *window) FullScreen() bool {
 
 func (w *window) Hide() {
 	w.focused = false
+	w.canvas.SetOffScreen(true)
 }
 
 func (w *window) Icon() bellui.Resource {
@@ -84,10 +89,14 @@ func (w *window) RequestFocus() {
 }
 
 func (w *window) Resize(size geo.Size) {
+	syncPoint()
+	defer published()
 	w.canvas.Resize(size)
 }
 
 func (w *window) SetContent(obj core.CanvasObject) {
+	syncPoint()
+	defer published()
 	w.Canvas().SetContent(obj)
 }
 
@@ -139,6 +148,7 @@ func (w *window) SetTitle(title string) {
 }
 
 func (w *window) Show() {
+	w.canvas.SetOffScreen(false)
 	w.RequestFocus()
 }
 

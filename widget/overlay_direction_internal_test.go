@@ -7,15 +7,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // The overlays below are shown on a canvas, with no opener a direction scope
@@ -35,11 +35,11 @@ func overlayWindow(t *testing.T) core.Canvas {
 func sheetRow() (core.CanvasObject, *Icon, *Label) {
 	icon := NewIcon(theme.HomeIcon())
 	label := NewLabel("الإعدادات")
-	return &bellui.Container{Layout: layout.NewHBoxLayout(), Objects: []core.CanvasObject{icon, label}}, icon, label
+	return bellui.NewContainer(layout.NewHBoxLayout(), icon, label), icon, label
 }
 
 type sheet interface {
-	Show(core.Canvas)
+	ShowOn(core.Canvas)
 	Hide()
 }
 
@@ -47,12 +47,12 @@ func TestSheets_Direction(t *testing.T) {
 	kinds := map[string]func(core.CanvasObject, bellui.Direction) sheet{
 		"bottom": func(c core.CanvasObject, dir bellui.Direction) sheet {
 			s := NewBottomSheet(c)
-			s.Direction = dir
+			s.direction = dir
 			return s
 		},
 		"side": func(c core.CanvasObject, dir bellui.Direction) sheet {
 			s := NewSideSheet(c)
-			s.Direction = dir
+			s.direction = dir
 			return s
 		},
 	}
@@ -62,26 +62,26 @@ func TestSheets_Direction(t *testing.T) {
 
 			content, icon, label := sheetRow()
 			s := newSheet(content, bellui.DirectionRTL)
-			s.Show(c)
+			s.ShowOn(c)
 			assert.Equal(t, bellui.DirectionRTL, driver.ResolvedDirectionOf(label))
 			assert.Greater(t, icon.Position().X, label.Position().X, "the icon leads on the right")
 			s.Hide()
 
 			content, _, label = sheetRow()
 			s = newSheet(content, bellui.TextDirectionFirstStrong)
-			s.Show(c)
+			s.ShowOn(c)
 			assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(label))
 			assert.Equal(t, bellui.DirectionLTR, driver.ResolvedDirectionOf(label), "a text direction leaves layout as it is")
 			// The canvas forgets the pop-up's direction when the sheet
 			// closes; the next Show applies it again.
 			s.Hide()
-			s.Show(c)
+			s.ShowOn(c)
 			assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(label), "shown again")
 			s.Hide()
 
 			content, icon, label = sheetRow()
 			s = newSheet(content, bellui.DirectionAuto)
-			s.Show(c)
+			s.ShowOn(c)
 			assert.Equal(t, bellui.DirectionAuto, driver.TextDirectionOf(label))
 			assert.Equal(t, bellui.DirectionLTR, driver.ResolvedDirectionOf(label))
 			assert.Less(t, icon.Position().X, label.Position().X, "the icon leads on the left")
@@ -97,7 +97,7 @@ func toastText(t *testing.T, toast *Toast) *canvas.Text {
 	p := toast.popUp
 	toast.mu.Unlock()
 	require.NotNil(t, p, "the toast is shown")
-	txt, ok := p.Content.(*bellui.Container).Objects[1].(*canvas.Text)
+	txt, ok := p.content.(*bellui.Container).Objects()[1].(*canvas.Text)
 	require.True(t, ok, "the toast's text")
 	return txt
 }
@@ -136,7 +136,7 @@ func shownPicker(t *testing.T, c core.Canvas) core.CanvasObject {
 	p, ok := c.Overlays().Top().(*PopUp)
 	require.True(t, ok, "a pop-up is shown")
 	t.Cleanup(p.Hide)
-	return p.Content.(*bellui.Container).Objects[0]
+	return p.content.(*bellui.Container).Objects()[0]
 }
 
 func TestPickers_Direction(t *testing.T) {

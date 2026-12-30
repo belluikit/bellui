@@ -3,9 +3,9 @@
 package glfw
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/gpu"
-	"github.com/belluikit/bellui/internal/painter/gl"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/painter/gl"
 )
 
 // Legacy GL fallback backend: OpenGL/GLES (and the WebGL gl-js path on wasm),
@@ -23,7 +23,11 @@ func applyBackendWindowHints() {}
 
 // newCanvasPainter creates the GL painter for a window's canvas.
 func newCanvasPainter(c core.Canvas, w *window) gpu.Painter {
-	return gl.NewPainter(c, w)
+	p := gl.NewPainter(c, w)
+	if w.inPage() {
+		p.(interface{ SeeThrough() }).SeeThrough()
+	}
+	return p
 }
 
 // tagSRGBSurface declares the window's pixels sRGB where the platform would

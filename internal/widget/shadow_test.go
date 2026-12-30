@@ -3,12 +3,12 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -31,7 +31,7 @@ func TestShadow_ApplyTheme(t *testing.T) {
 	test.AssertImageMatches(t, "shadow/theme_default.png", w.Canvas().Capture())
 
 	test.ApplyTheme(t, test.NewTheme())
-	over.FillColor = theme.ColorForWidget(theme.ColorNameBackground, s)
+	over.SetFillColor(theme.ColorForWidget(theme.ColorNameBackground, s))
 	over.Refresh()
 	test.AssertImageMatches(t, "shadow/theme_ugly.png", w.Canvas().Capture())
 }

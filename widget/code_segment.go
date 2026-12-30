@@ -4,11 +4,11 @@ import (
 	"image/color"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // CodeSegment represents a syntax-highlighted code block within a RichText widget.
@@ -110,8 +110,8 @@ func (r *richCodeBlockRenderer) buildObjects() {
 			}
 			col := syntaxColor(tok.kind, variant)
 			txt := canvas.NewText(tok.text, col)
-			txt.TextSize = textSize
-			txt.TextStyle = monoStyle
+			txt.SetTextSize(textSize)
+			txt.SetTextStyle(monoStyle)
 			sz := bellui.MeasureText(tok.text, textSize, monoStyle)
 			txt.Move(geo.NewPos(x, y))
 			txt.Resize(sz)

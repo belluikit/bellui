@@ -6,11 +6,11 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/painter/software"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // paintShadow paints s alone on a transparent 300×200 canvas.
@@ -60,7 +60,8 @@ func TestPainter_paintBoxShadowOffsetAndColor(t *testing.T) {
 	s := canvas.NewBoxShadow(color.NRGBA{R: 0x20, G: 0x40, B: 0x80, A: 0x80}, 4)
 	s.Move(geo.NewPos(100, 50))
 	s.Resize(geo.NewSize(100, 100))
-	s.OffsetX, s.OffsetY = 10, 6
+	s.SetOffsetX(10)
+	s.SetOffsetY(6)
 	img := paintShadow(t, s)
 
 	mid := color.NRGBAModel.Convert(img.At(160, 106)).(color.NRGBA)

@@ -3,18 +3,22 @@ package widget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	internalapp "github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/cache"
-	internaltheme "github.com/belluikit/bellui/internal/theme"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	internalapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // ThemeVariantSelection is the variant choice of a [ThemeSelection]: follow
@@ -133,8 +137,8 @@ func LoadThemeSelection(p bellui.Preferences) (ThemeSelection, bool) {
 
 // ThemeSelector is a compact appearance picker for app settings pages: a
 // System/Light/Dark variant selector above the standard primary color
-// swatches. It is callback-driven — interacting updates Selection and fires
-// OnChanged, but nothing is applied or persisted by the widget itself.
+// swatches. It is callback-driven — a tap changes Selection and calls the
+// handler of OnChanged, but nothing is applied or persisted by the widget itself.
 // Use [ThemeSelection.Apply] and [SaveThemeSelection] for that.
 //
 // A disabled ThemeSelector keeps its place in the disabled look: its variant
@@ -145,10 +149,10 @@ func LoadThemeSelection(p bellui.Preferences) (ThemeSelection, bool) {
 type ThemeSelector struct {
 	DisableableWidget
 
-	// Selection is the current choice shown by the widget.
-	Selection ThemeSelection
-	// OnChanged fires whenever the user changes the selection.
-	OnChanged func(ThemeSelection) `json:"-"`
+	selection ThemeSelection
+
+	onChanged        func(ThemeSelection)
+	changedListeners listen.List[func(ThemeSelection)]
 }
 
 // NewThemeSelector creates a theme selector. The initial selection is the
@@ -156,33 +160,100 @@ type ThemeSelector struct {
 //
 // Since: 1.0
 func NewThemeSelector(changed func(ThemeSelection)) *ThemeSelector {
-	t := &ThemeSelector{OnChanged: changed}
+	t := &ThemeSelector{onChanged: changed}
 	if a := bellui.CurrentApp(); a != nil {
-		t.Selection.Primary = a.Settings().PrimaryColor()
+		t.selection.Primary = a.Settings().PrimaryColor()
 	}
-	if t.Selection.Primary == "" {
-		t.Selection.Primary = theme.ColorBlue
+	if t.selection.Primary == "" {
+		t.selection.Primary = theme.ColorBlue
 	}
 	t.ExtendBaseWidget(t)
 	return t
 }
 
-// SetSelection updates the shown selection, firing OnChanged if it changed.
-func (t *ThemeSelector) SetSelection(sel ThemeSelection) {
-	if sel == t.Selection {
-		return
+// Selection is the choice shown.
+//
+// Since: 2.0
+func (t *ThemeSelector) Selection() ThemeSelection {
+	own.Check()
+	return t.selection
+}
+
+// SetSelection sets the choice shown. It reports the change as the user's own
+// does. [ThemeSelector.SetSelectionSilently] doesn't.
+//
+// Since: 2.0
+func (t *ThemeSelector) SetSelection(selection ThemeSelection) {
+	if t.setSelection(selection) {
+		t.fireChanged()
 	}
-	t.Selection = sel
-	if t.OnChanged != nil {
-		t.OnChanged(sel)
+}
+
+// SetSelectionSilently is SetSelection without a report: no handler or listener is called.
+//
+// Since: 2.0
+func (t *ThemeSelector) SetSelectionSilently(selection ThemeSelection) {
+	t.setSelection(selection)
+}
+
+func (t *ThemeSelector) setSelection(selection ThemeSelection) (changed bool) {
+	own.Check()
+	if t.selection == selection {
+		return false
 	}
-	t.Refresh()
+	t.selection = selection
+	t.stateChanged(tree.Paint)
+	return true
+}
+
+// OnChanged is the handler [ThemeSelector.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (t *ThemeSelector) OnChanged() func(ThemeSelection) {
+	own.Check()
+	return t.onChanged
+}
+
+// SetOnChanged sets the one function to call with the choice when it changes, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [ThemeSelector.AddChangedListener].
+//
+// Since: 2.0
+func (t *ThemeSelector) SetOnChanged(changed func(ThemeSelection)) {
+	own.Check()
+	t.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the choice when it changes,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (t *ThemeSelector) AddChangedListener(changed func(ThemeSelection)) (remove func()) {
+	own.Check()
+	return t.changedListeners.Add(changed)
+}
+
+// fireChanged tells the handler and then the listeners.
+func (t *ThemeSelector) fireChanged() {
+	if f := t.onChanged; f != nil {
+		f(t.selection)
+	}
+	t.changedListeners.Each(func(changed func(ThemeSelection)) { changed(t.selection) })
 }
 
 // MinSize returns the size that this widget should not shrink below.
 func (t *ThemeSelector) MinSize() geo.Size {
 	t.ExtendBaseWidget(t)
 	return t.BaseWidget.MinSize()
+}
+
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (t *ThemeSelector) HeightForWidth(width float32) float32 {
+	t.ExtendBaseWidget(t)
+	return t.BaseWidget.HeightForWidth(width)
 }
 
 // CreateRenderer returns a new renderer for the theme selector.
@@ -193,7 +264,7 @@ func (t *ThemeSelector) CreateRenderer() core.WidgetRenderer {
 		[]string{lang.L("System"), lang.L("Light"), lang.L("Dark")},
 		func(index int) { t.setVariant(ThemeVariantSelection(index)) },
 	)
-	variants.Selected = int(t.Selection.Variant)
+	variants.selected = int(t.selection.Variant)
 	if t.Disabled() {
 		variants.Disable()
 	}
@@ -207,34 +278,24 @@ func (t *ThemeSelector) CreateRenderer() core.WidgetRenderer {
 		swatches[i] = s
 		objects[i] = s
 	}
-	row := &bellui.Container{Layout: layout.NewGridLayout(len(objects)), Objects: objects}
-	content := &bellui.Container{
-		Layout:  layout.NewVBoxLayout(),
-		Objects: []core.CanvasObject{variants, row},
-	}
+	row := bellui.NewContainer(layout.NewGridLayout(len(objects)), objects...)
+	content := bellui.NewContainer(layout.NewVBoxLayout(), variants, row)
 
 	return &themeSelectorRenderer{selector: t, variants: variants, swatches: swatches, content: content}
 }
 
 func (t *ThemeSelector) setVariant(v ThemeVariantSelection) {
-	if t.Selection.Variant == v || t.Disabled() {
+	if t.Disabled() {
 		return
 	}
-	t.Selection.Variant = v
-	if t.OnChanged != nil {
-		t.OnChanged(t.Selection)
-	}
+	t.SetSelection(ThemeSelection{Variant: v, Primary: t.selection.Primary})
 }
 
 func (t *ThemeSelector) setPrimary(name string) {
-	if t.Selection.Primary == name || t.Disabled() {
+	if t.Disabled() {
 		return
 	}
-	t.Selection.Primary = name
-	if t.OnChanged != nil {
-		t.OnChanged(t.Selection)
-	}
-	t.Refresh()
+	t.SetSelection(ThemeSelection{Variant: t.selection.Variant, Primary: name})
 }
 
 type themeSelectorRenderer struct {
@@ -264,8 +325,8 @@ func (r *themeSelectorRenderer) Refresh() {
 	} else {
 		r.variants.Enable()
 	}
-	if v := int(r.selector.Selection.Variant); v != r.variants.Selected {
-		r.variants.Selected = v
+	if v := int(r.selector.selection.Variant); v != r.variants.selected {
+		r.variants.selected = v
 		r.variants.Refresh()
 	}
 	for _, s := range r.swatches {
@@ -339,7 +400,9 @@ func (s *themeSwatch) pressShape() (widget.PressShape, bool) {
 // CreateRenderer returns a new renderer for the swatch.
 func (s *themeSwatch) CreateRenderer() core.WidgetRenderer {
 	dot := &canvas.Circle{}
-	ring := &canvas.Circle{FillColor: color.Transparent, StrokeWidth: 2}
+	ring := bellui.With(canvas.NewCircle(color.Transparent), func(c *canvas.Circle) {
+		c.SetStrokeWidth(2)
+	})
 
 	r := &themeSwatchRenderer{swatch: s, dot: dot, ring: ring, ripple: widget.AttachPress(&s.pressTarget, s.pressShape)}
 	r.Refresh()
@@ -385,11 +448,11 @@ func (r *themeSwatchRenderer) Refresh() {
 		// swatch alike (#1212).
 		c = disabledSwatchColor(c)
 	}
-	r.dot.FillColor = c
-	if r.swatch.owner.Selection.Primary == r.swatch.name {
-		r.ring.StrokeColor = c
+	r.dot.SetFillColor(c)
+	if r.swatch.owner.selection.Primary == r.swatch.name {
+		r.ring.SetStrokeColor(c)
 	} else {
-		r.ring.StrokeColor = color.Transparent
+		r.ring.SetStrokeColor(color.Transparent)
 	}
 	r.dot.Refresh()
 	r.ring.Refresh()

@@ -26,13 +26,13 @@ package main
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // longPressButton is a minimal accessible, long-pressable widget.
@@ -66,7 +66,7 @@ func main() {
 	w := a.NewWindow("A11y gesture probe (#762)")
 
 	status := widget.NewLabel("last gesture: (none)")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	set := func(s string) { bellui.Do(func() { status.SetText("last gesture: " + s) }) }
 
 	// Scrollable list.
@@ -89,7 +89,7 @@ func main() {
 
 	// Slider (adjustable — the pre-existing increment/decrement path).
 	slider := widget.NewSlider(0, 100)
-	slider.OnChanged = func(v float64) { set(fmt.Sprintf("slider = %.0f", v)) }
+	slider.SetOnChanged(func(v float64) { set(fmt.Sprintf("slider = %.0f", v)) })
 
 	top := container.NewVBox(
 		widget.NewLabelWithStyle("#762 a11y gestures", bellui.TextAlignCenter, bellui.TextStyle{Bold: true}),

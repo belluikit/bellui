@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // isWithinDir reports whether path is lexically inside dir.

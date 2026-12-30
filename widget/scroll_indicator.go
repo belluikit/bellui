@@ -3,12 +3,15 @@ package widget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	iwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	iwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var _ core.Widget = (*ScrollIndicator)(nil)
@@ -19,21 +22,17 @@ var _ core.Widget = (*ScrollIndicator)(nil)
 // minimap in the corner showing the viewport position within the total content.
 //
 // Attach it to a Scroll container using NewScrollIndicator, which automatically
-// registers a scroll listener (via Scroll.AddScrollListener) to stay in sync.
+// registers a scroll listener (via Scroll.AddScrolledListener) to stay in sync.
 //
 // Since: 1.0
 type ScrollIndicator struct {
 	BaseWidget
 
-	Scroll *iwidget.Scroll
-
-	// Placement controls which corner the minimap appears in.
-	// Defaults to BottomRight.
-	Placement ScrollIndicatorPlacement
-
+	scroll         *iwidget.Scroll
+	placement      ScrollIndicatorPlacement
 	removeListener func()
 
-	// Cached state
+	// what the scroll said at the last refresh
 	contentSize geo.Size
 	viewSize    geo.Size
 	offset      geo.Position
@@ -73,12 +72,59 @@ const (
 // Since: 1.0
 func NewScrollIndicator(scroll *iwidget.Scroll) *ScrollIndicator {
 	si := &ScrollIndicator{
-		Scroll:    scroll,
-		Placement: ScrollIndicatorBottomRight,
+		scroll:    scroll,
+		placement: ScrollIndicatorBottomRight,
 	}
 	si.ExtendBaseWidget(si)
 	si.attach()
 	return si
+}
+
+// Scroll is the scroll whose position the indicator shows.
+//
+// Since: 2.0
+func (si *ScrollIndicator) Scroll() *iwidget.Scroll {
+	own.Check()
+	return si.scroll
+}
+
+// SetScroll sets the scroll whose position the indicator shows, or none with nil.
+//
+// Since: 2.0
+func (si *ScrollIndicator) SetScroll(scroll *iwidget.Scroll) {
+	own.Check()
+	if si.scroll == scroll {
+		return
+	}
+	_, drawn := cache.CachedRenderer(si.super())
+	listens := si.removeListener != nil
+	si.detach()
+	si.scroll = scroll
+	if drawn || listens { // else CreateRenderer attaches it
+		si.attach()
+	}
+	si.stateChanged(tree.Paint)
+}
+
+// Placement is the corner the minimap is in.
+//
+// Since: 2.0
+func (si *ScrollIndicator) Placement() ScrollIndicatorPlacement {
+	own.Check()
+	return si.placement
+}
+
+// SetPlacement sets the corner the minimap is in. The default is the bottom right
+// one.
+//
+// Since: 2.0
+func (si *ScrollIndicator) SetPlacement(placement ScrollIndicatorPlacement) {
+	own.Check()
+	if si.placement == placement {
+		return
+	}
+	si.placement = placement
+	si.stateChanged(tree.Paint)
 }
 
 // MinSize returns zero — the overlay stretches to fill its parent stack.
@@ -86,36 +132,39 @@ func (si *ScrollIndicator) MinSize() geo.Size {
 	return geo.NewSize(0, 0)
 }
 
-// Refresh updates the indicator to reflect the current scroll state.
-func (si *ScrollIndicator) Refresh() {
-	si.updateState()
-	si.BaseWidget.Refresh()
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (si *ScrollIndicator) HeightForWidth(width float32) float32 {
+	si.ExtendBaseWidget(si)
+	return si.BaseWidget.HeightForWidth(width)
 }
 
 // CreateRenderer returns the renderer for the scroll indicator overlay.
 func (si *ScrollIndicator) CreateRenderer() core.WidgetRenderer {
 	si.ExtendBaseWidget(si)
 	si.attach() // re-attach after a previous Destroy (e.g. hide/show cycle)
-	si.updateState()
 
 	bg := canvas.NewRectangle(color.Transparent)
-	bg.CornerRadius = 4
+	bg.SetCornerRadius(4)
 
 	viewport := canvas.NewRectangle(color.Transparent)
-	viewport.CornerRadius = 3
+	viewport.SetCornerRadius(3)
 
-	return &scrollIndicatorRenderer{
+	r := &scrollIndicatorRenderer{
 		si:       si,
 		bg:       bg,
 		viewport: viewport,
 	}
+	r.Refresh() // colors it, else it shows only once the scroll moves
+	return r
 }
 
 func (si *ScrollIndicator) attach() {
-	if si.Scroll == nil || si.removeListener != nil {
+	if si.scroll == nil || si.removeListener != nil {
 		return
 	}
-	si.removeListener = si.Scroll.AddScrollListener(func(geo.Position) {
+	si.removeListener = si.scroll.AddScrolledListener(func(geo.Position) {
 		si.Refresh()
 	})
 }
@@ -123,7 +172,7 @@ func (si *ScrollIndicator) attach() {
 // detach removes the indicator's scroll listener, releasing the reference the
 // Scroll holds to it. Without it the listener keeps a detached indicator alive —
 // and refreshing on every scroll — for the whole lifetime of the (longer-lived)
-// Scroll. AddScrollListener removals are order-independent, so this is safe even
+// Scroll. AddScrolledListener removals are order-independent, so this is safe even
 // when other consumers observe the same Scroll.
 func (si *ScrollIndicator) detach() {
 	if si.removeListener == nil {
@@ -134,13 +183,14 @@ func (si *ScrollIndicator) detach() {
 }
 
 func (si *ScrollIndicator) updateState() {
-	if si.Scroll == nil {
+	if si.scroll == nil {
+		si.offset, si.viewSize, si.contentSize = geo.Position{}, geo.Size{}, geo.Size{}
 		return
 	}
-	si.offset = si.Scroll.Offset
-	si.viewSize = si.Scroll.Size()
-	if si.Scroll.Content != nil {
-		si.contentSize = si.Scroll.Content.MinSize()
+	si.offset = si.scroll.Offset()
+	si.viewSize = si.scroll.Size()
+	if si.scroll.Content() != nil {
+		si.contentSize = si.scroll.Content().MinSize()
 	}
 }
 
@@ -152,7 +202,7 @@ type scrollIndicatorRenderer struct {
 	viewport *canvas.Rectangle
 }
 
-// Destroy detaches from the Scroll's OnScrolled chain so the indicator can be
+// Destroy detaches from the Scroll's listeners so the indicator can be
 // released once it is removed from the canvas (see ScrollIndicator.detach).
 func (r *scrollIndicatorRenderer) Destroy() {
 	r.si.detach()
@@ -171,17 +221,18 @@ func (r *scrollIndicatorRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *scrollIndicatorRenderer) Refresh() {
+	r.si.updateState()
 	th := r.si.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	bgColor := th.Color(theme.ColorNameOverlayBackground, v)
-	r.bg.FillColor = withAlpha(bgColor, 160)
-	r.bg.StrokeColor = withAlpha(th.Color(theme.ColorNameSeparator, v), 100)
-	r.bg.StrokeWidth = 1
+	r.bg.SetFillColor(withAlpha(bgColor, 160))
+	r.bg.SetStrokeColor(withAlpha(th.Color(theme.ColorNameSeparator, v), 100))
+	r.bg.SetStrokeWidth(1)
 	r.bg.Refresh()
 
 	vpColor := th.Color(theme.ColorNamePrimary, v)
-	r.viewport.FillColor = withAlpha(vpColor, 140)
+	r.viewport.SetFillColor(withAlpha(vpColor, 140))
 	r.viewport.Refresh()
 
 	r.positionIndicator(r.si.Size())
@@ -204,7 +255,7 @@ func (r *scrollIndicatorRenderer) positionIndicator(parentSize geo.Size) {
 
 	// Position the minimap box in the chosen corner
 	var x, y float32
-	switch si.Placement {
+	switch si.placement {
 	case ScrollIndicatorTopLeft:
 		x, y = m, m
 	case ScrollIndicatorTopRight:

@@ -4,12 +4,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 const tooltipDelay = 500 * time.Millisecond
@@ -25,14 +28,14 @@ var (
 func (t *Tooltip) AccessibleRole() core.AccessibleRole { return core.RoleTooltip }
 
 // AccessibleLabel returns the tooltip text.
-func (t *Tooltip) AccessibleLabel() string { return t.Text }
+func (t *Tooltip) AccessibleLabel() string { return t.text }
 
 var _ core.ToolTipable = (*Tooltip)(nil)
 
 // ToolTip returns the tooltip text, so the driver-level tooltip path (pre-rebrand tracker #800)
 // shows this wrapper's text on the glfw desktop driver where the internal
 // hover-catcher overlay never receives hover events.
-func (t *Tooltip) ToolTip() string { return t.Text }
+func (t *Tooltip) ToolTip() string { return t.text }
 
 // newToolTipBubble builds the tooltip bubble content: a rounded background rect
 // filled with the foreground colour and inverted (background-coloured) caption
@@ -40,7 +43,7 @@ func (t *Tooltip) ToolTip() string { return t.Text }
 // the driver-level tooltip controller.
 func newToolTipBubble(th bellui.Theme, v bellui.ThemeVariant, text string) core.CanvasObject {
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameForeground, v))
-	bg.CornerRadius = th.Size(theme.SizeNameInputRadius)
+	bg.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
 
 	// RichText gives multiline support with an explicit inverted colour.
 	fg := NewRichText(&TextSegment{
@@ -52,10 +55,7 @@ func newToolTipBubble(th bellui.Theme, v bellui.ThemeVariant, text string) core.
 	})
 
 	pad := th.Size(theme.SizeNamePadding)
-	return &bellui.Container{
-		Objects: []core.CanvasObject{bg, fg},
-		Layout:  &tooltipContentLayout{padding: pad},
-	}
+	return bellui.NewContainer(&tooltipContentLayout{padding: pad}, bg, fg)
 }
 
 // Tooltip wraps any CanvasObject and shows hover text after a short delay.
@@ -67,8 +67,8 @@ func newToolTipBubble(th bellui.Theme, v bellui.ThemeVariant, text string) core.
 type Tooltip struct {
 	BaseWidget
 
-	Content core.CanvasObject // The wrapped widget
-	Text    string            // The tooltip text
+	content core.CanvasObject
+	text    string
 
 	mu        sync.Mutex
 	tip       *tooltipOverlay
@@ -81,10 +81,58 @@ type Tooltip struct {
 //
 // Since: 1.0
 func NewTooltip(content core.CanvasObject, text string) *Tooltip {
-	t := &Tooltip{Content: content, Text: text}
+	t := &Tooltip{content: content, text: text}
 	t.overlay = newHoverOverlay(t)
 	t.ExtendBaseWidget(t)
 	return t
+}
+
+// Content is the wrapped object.
+//
+// Since: 2.0
+func (t *Tooltip) Content() core.CanvasObject {
+	own.Check()
+	return t.content
+}
+
+// SetContent sets the wrapped object.
+//
+// Since: 2.0
+func (t *Tooltip) SetContent(content core.CanvasObject) {
+	own.Check()
+	if sameObject(t.content, content) {
+		return
+	}
+	t.content = content
+	t.stateChanged(tree.Layout)
+}
+
+// Text is the tooltip text.
+//
+// Since: 2.0
+func (t *Tooltip) Text() string {
+	own.Check()
+	return t.text
+}
+
+// SetText sets the tooltip text. A tooltip that is showing changes with it, and
+// goes when the text is empty.
+//
+// Since: 2.0
+func (t *Tooltip) SetText(text string) {
+	own.Check()
+	if t.text == text {
+		return
+	}
+	t.text = text
+
+	t.mu.Lock()
+	showing := t.tip != nil
+	t.mu.Unlock()
+	if showing {
+		t.hidePopUp()
+		t.showPopUp()
+	}
 }
 
 // CreateRenderer returns the renderer for this tooltip.
@@ -101,7 +149,7 @@ func (t *Tooltip) Tapped(e *event.PointEvent) {
 	t.cancelTimer()
 	t.hidePopUp()
 
-	if tappable, ok := t.Content.(event.Tappable); ok {
+	if tappable, ok := t.content.(event.Tappable); ok {
 		tappable.Tapped(e)
 	}
 }
@@ -122,6 +170,14 @@ func (t *Tooltip) HoverOut() { t.handleMouseOut() }
 func (t *Tooltip) MinSize() geo.Size {
 	t.ExtendBaseWidget(t)
 	return t.BaseWidget.MinSize()
+}
+
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (t *Tooltip) HeightForWidth(width float32) float32 {
+	t.ExtendBaseWidget(t)
+	return t.BaseWidget.HeightForWidth(width)
 }
 
 func (t *Tooltip) handleHoverIn(e *event.HoverEvent) {
@@ -155,7 +211,7 @@ func (t *Tooltip) cancelTimer() {
 }
 
 func (t *Tooltip) showPopUp() {
-	if t.Text == "" {
+	if t.text == "" {
 		return
 	}
 	c := bellui.CurrentApp().Driver().CanvasForObject(t)
@@ -167,7 +223,7 @@ func (t *Tooltip) showPopUp() {
 
 	th := t.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	content := newToolTipBubble(th, v, t.Text)
+	content := newToolTipBubble(th, v, t.text)
 
 	t.mu.Lock()
 	t.tip = newTooltipOverlay(content, t.tooltipPos())
@@ -277,7 +333,7 @@ func (o *hoverOverlay) HoverOut() {
 
 func (o *hoverOverlay) Tapped(e *event.PointEvent) {
 	// Forward tap to the content underneath
-	if tappable, ok := o.tooltip.Content.(event.Tappable); ok {
+	if tappable, ok := o.tooltip.content.(event.Tappable); ok {
 		o.tooltip.cancelTimer()
 		o.tooltip.hidePopUp()
 		tappable.Tapped(e)
@@ -296,9 +352,9 @@ func (r *tooltipRenderer) Destroy() {
 }
 
 func (r *tooltipRenderer) Layout(size geo.Size) {
-	if r.tooltip.Content != nil {
-		r.tooltip.Content.Resize(size)
-		r.tooltip.Content.Move(geo.NewPos(0, 0))
+	if r.tooltip.content != nil {
+		r.tooltip.content.Resize(size)
+		r.tooltip.content.Move(geo.NewPos(0, 0))
 	}
 	if r.tooltip.overlay != nil {
 		r.tooltip.overlay.Resize(size)
@@ -307,16 +363,23 @@ func (r *tooltipRenderer) Layout(size geo.Size) {
 }
 
 func (r *tooltipRenderer) MinSize() geo.Size {
-	if r.tooltip.Content != nil {
-		return r.tooltip.Content.MinSize()
+	if r.tooltip.content != nil {
+		return r.tooltip.content.MinSize()
 	}
 	return geo.NewSize(0, 0)
 }
 
+func (r *tooltipRenderer) HeightForWidth(width float32) float32 {
+	if r.tooltip.content != nil {
+		return r.tooltip.content.HeightForWidth(width)
+	}
+	return 0
+}
+
 func (r *tooltipRenderer) Objects() []core.CanvasObject {
 	var objs []core.CanvasObject
-	if r.tooltip.Content != nil {
-		objs = append(objs, r.tooltip.Content)
+	if r.tooltip.content != nil {
+		objs = append(objs, r.tooltip.content)
 	}
 	if r.tooltip.overlay != nil {
 		objs = append(objs, r.tooltip.overlay)
@@ -327,9 +390,11 @@ func (r *tooltipRenderer) Objects() []core.CanvasObject {
 func (r *tooltipRenderer) SetObjects(objs []core.CanvasObject) {}
 
 func (r *tooltipRenderer) Refresh() {
-	if r.tooltip.Content != nil {
-		r.tooltip.Content.Refresh()
+	r.Layout(r.tooltip.Size()) // another content has no place yet
+	if r.tooltip.content != nil {
+		r.tooltip.content.Refresh()
 	}
+	canvas.Refresh(r.tooltip.super())
 }
 
 // --- tooltipContentLayout: background fills area, text is padded ---
@@ -359,4 +424,11 @@ func (l *tooltipContentLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	// The last object is always the text.
 	textMin := objects[len(objects)-1].MinSize()
 	return geo.NewSize(textMin.Width+l.padding*2, textMin.Height+l.padding*2)
+}
+
+func (l *tooltipContentLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	if len(objects) == 0 {
+		return 0
+	}
+	return objects[len(objects)-1].HeightForWidth(width-l.padding*2) + l.padding*2
 }

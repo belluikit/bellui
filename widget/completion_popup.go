@@ -2,17 +2,21 @@ package widget
 
 import (
 	"image/color"
+	"slices"
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var (
@@ -84,52 +88,20 @@ type CompletionItem struct {
 type CompletionPopup struct {
 	BaseWidget
 
-	// OnSelected is called when the user accepts an item (Enter, Space or tap).
-	OnSelected func(index int, item CompletionItem)
+	onSelected        func(index int, item CompletionItem)
+	selectedListeners listen.List[func(index int, item CompletionItem)]
+	onMoved           func(geo.Rectangle)
+	movedListeners    listen.List[func(geo.Rectangle)]
 
-	// MaxVisibleRows caps how many suggestion rows are visible at once; a
-	// longer list scrolls behind that window (Up/Down keep the selection in
-	// view, the mouse wheel moves the window, and a thin indicator shows the
-	// position). Zero applies the default of 8 rows (pre-rebrand tracker #436).
-	//
-	// Since: 1.0
-	MaxVisibleRows int
-
-	// KeepHostFocus, when set before Show, leaves keyboard focus where it is
-	// instead of focusing the popup: the popup's overlay becomes
-	// focus-transparent, so the canvas keeps delivering keys, runes and
-	// shortcuts to the focused widget through its own dispatch as if the
-	// popup were not open. The popup then receives no key events itself; the
-	// host offers them via [CompletionPopup.HandleKey] (arrows, Enter, Tab,
-	// Escape → consumed) and accepts the selection through OnSelected as
-	// usual. The overlay is also tap-through on desktop (pre-rebrand tracker #472): a click
-	// outside the popup dismisses it and is re-delivered to the widget
-	// beneath, so the same click places the caret in the editor host.
-	// Intended for editor hosts whose caret, focus-loss logic, window
-	// shortcuts and key routing must survive the popup being open (pre-rebrand tracker #442);
-	// plain [Entry.ShowCompletion] hosts keep the default forwarding model
-	// (pre-rebrand tracker #361).
-	//
-	// Since: 1.0
-	KeepHostFocus bool
-
-	// OnMoved, when set, is called with the popup's final on-canvas rectangle
-	// — the same values [CompletionPopup.Position] and [CompletionPopup.Size]
-	// report — whenever the placement changes while the popup is visible: the
-	// initial show (after [CompletionPopup.ShowAtCaret]'s below/above flip and
-	// on-screen clamping), a live [CompletionPopup.SetItems] resize, or any
-	// explicit move. When the popup hides it is called once with the zero
-	// rectangle. Hosts use it to anchor a companion surface — e.g. a signature
-	// help card — next to wherever the popup actually landed (pre-rebrand tracker #437).
-	//
-	// Since: 1.0
-	OnMoved func(geo.Rectangle) `json:"-"`
+	maxVisibleRows int // 0 is defaultMaxVisibleRows
+	keepHostFocus  bool
 
 	canvas   core.Canvas
 	overlay  *intWidget.OverlayContainer
 	items    []CompletionItem
 	title    string
 	selected int
+	version  int // counts the changes of items and title, for the renderer
 
 	// top is the first visible row of the scrolled window onto items, kept in
 	// [0, len(items)-visibleRows()]. scrollAccum banks sub-row wheel deltas.
@@ -165,7 +137,7 @@ type CompletionPopup struct {
 //
 // Since: 1.0
 func NewCompletionPopup(c core.Canvas, items []CompletionItem) *CompletionPopup {
-	p := &CompletionPopup{canvas: c, items: items, detailRow: -1}
+	p := &CompletionPopup{canvas: c, items: slices.Clone(items), detailRow: -1}
 	p.ExtendBaseWidget(p)
 	o := intWidget.NewOverlayContainer(p, c, p.dismiss)
 	o.Resize(o.MinSize())
@@ -176,26 +148,37 @@ func NewCompletionPopup(c core.Canvas, items []CompletionItem) *CompletionPopup 
 // SetTitle sets an optional header shown above the suggestions. An empty string
 // removes the header.
 func (p *CompletionPopup) SetTitle(title string) {
+	own.Check()
+	if p.title == title {
+		return
+	}
 	p.title = title
-	p.Refresh()
+	p.contentChanged()
+}
+
+// contentChanged draws the pop-up after a change that can make it larger or smaller.
+func (p *CompletionPopup) contentChanged() {
+	p.version++
+	p.hideDetail() // the row under the pointer/selection may now mean something else
+	if p.shown {
+		p.Resize(p.MinSize())
+	}
+	p.stateChanged(tree.Layout)
 }
 
 // SetItems replaces the popup's suggestions, resetting the active selection.
 // When the popup is already showing it resizes to fit the new items, so it can
 // be driven live as the edited text filters the list.
 func (p *CompletionPopup) SetItems(items []CompletionItem) {
-	p.items = items
+	own.Check()
+	p.items = slices.Clone(items)
 	if p.selected >= len(items) {
 		p.selected = 0
 	}
 	p.top = 0
 	p.scrollAccum = 0
 	p.scrollSelectionIntoView()
-	if p.Visible() {
-		p.Resize(p.MinSize())
-	}
-	p.hideDetail() // the row under the pointer/selection may now mean something else
-	p.Refresh()
+	p.contentChanged()
 }
 
 // AccessibleRole returns [core.RoleList].
@@ -332,7 +315,7 @@ func (p *CompletionPopup) Resize(size geo.Size) {
 // from the last report. Nothing is reported while the popup is hidden; Hide
 // sends the zero rectangle itself.
 func (p *CompletionPopup) notifyMoved() {
-	if p.OnMoved == nil || !p.shown {
+	if !p.shown {
 		return
 	}
 	r := geo.Rectangle{Pos: p.Position(), Size: p.Size()}
@@ -340,7 +323,7 @@ func (p *CompletionPopup) notifyMoved() {
 		return
 	}
 	p.lastRect = r
-	p.OnMoved(r)
+	p.fireMoved(r)
 }
 
 // inheritHostDirection makes the popup lay out in the direction its host Entry
@@ -364,12 +347,12 @@ func (p *CompletionPopup) Show() {
 	// also tap-through (pre-rebrand tracker #472): the outside click that dismisses the popup is
 	// re-delivered to the widget beneath, so an editor host dismisses and
 	// places the caret in one click.
-	p.overlay.FocusTransparent = p.KeepHostFocus
-	p.overlay.TapThrough = p.KeepHostFocus
+	p.overlay.FocusTransparent = p.keepHostFocus
+	p.overlay.TapThrough = p.keepHostFocus
 	p.inheritHostDirection()
 	p.overlay.Show()
 	p.BaseWidget.Show()
-	if !p.KeepHostFocus && !bellui.CurrentDevice().IsMobile() {
+	if !p.keepHostFocus && !bellui.CurrentDevice().IsMobile() {
 		p.canvas.Focus(p)
 	}
 	p.shown = true
@@ -384,9 +367,9 @@ func (p *CompletionPopup) Hide() {
 	p.overlay.Hide()
 	p.BaseWidget.Hide()
 	p.shown = false
-	if p.OnMoved != nil && p.lastRect != (geo.Rectangle{}) {
+	if p.lastRect != (geo.Rectangle{}) {
 		p.lastRect = geo.Rectangle{}
-		p.OnMoved(geo.Rectangle{})
+		p.fireMoved(geo.Rectangle{})
 	}
 }
 
@@ -515,7 +498,7 @@ func (p *CompletionPopup) moveSelection(delta int) {
 // visibleRows returns how many suggestion rows the popup shows at once: the
 // whole list, bounded by the visible-row cap.
 func (p *CompletionPopup) visibleRows() int {
-	limit := p.MaxVisibleRows
+	limit := p.maxVisibleRows
 	if limit <= 0 {
 		limit = defaultMaxVisibleRows
 	}
@@ -579,7 +562,7 @@ func (p *CompletionPopup) scrollDocPage(down bool) bool {
 		return false
 	}
 	viewport := p.docScroll.Size().Height
-	maxOff := p.docScroll.Content.Size().Height - viewport
+	maxOff := p.docScroll.Content().Size().Height - viewport
 	if maxOff < 0 {
 		maxOff = 0
 	}
@@ -587,7 +570,7 @@ func (p *CompletionPopup) scrollDocPage(down bool) bool {
 	if !down {
 		step = -step
 	}
-	off := p.docScroll.Offset
+	off := p.docScroll.Offset()
 	off.Y += step
 	if off.Y > maxOff {
 		off.Y = maxOff
@@ -595,8 +578,7 @@ func (p *CompletionPopup) scrollDocPage(down bool) bool {
 	if off.Y < 0 {
 		off.Y = 0
 	}
-	p.docScroll.Offset = off
-	p.docScroll.Refresh()
+	p.docScroll.ScrollToOffset(off)
 	return true
 }
 
@@ -632,9 +614,7 @@ func (p *CompletionPopup) trigger(i int) {
 	p.selected = i
 	item := p.items[i]
 	p.Hide()
-	if p.OnSelected != nil {
-		p.OnSelected(i, item)
-	}
+	p.fireSelected(i, item)
 }
 
 // --- detail tooltip (pre-rebrand tracker #362) ---
@@ -684,15 +664,12 @@ func (p *CompletionPopup) showDetail(row int) {
 	th := p.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameInverseSurface, v))
-	bg.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
+	bg.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
 	fg := NewRichText(&TextSegment{Text: detail, Style: RichTextStyle{
 		ColorName: theme.ColorNameInverseOnSurface,
 		SizeName:  theme.SizeNameCaptionText,
 	}})
-	content := &bellui.Container{
-		Objects: []core.CanvasObject{bg, fg},
-		Layout:  &tooltipContentLayout{padding: th.Size(theme.SizeNamePadding)},
-	}
+	content := bellui.NewContainer(&tooltipContentLayout{padding: th.Size(theme.SizeNamePadding)}, bg, fg)
 	pop := newPopUpWithBgColor(content, p.canvas, th.Color(theme.ColorNameInverseSurface, v))
 
 	r := p.infoIconRect(row)
@@ -847,24 +824,25 @@ func (p *CompletionPopup) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerMedium, v))
-	bg.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
-	bg.StrokeColor = th.Color(theme.ColorNameOutlineVariant, v)
-	bg.StrokeWidth = 1
+	bg.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
+	bg.SetStrokeColor(th.Color(theme.ColorNameOutlineVariant, v))
+	bg.SetStrokeWidth(1)
 	sel := canvas.NewRectangle(color.Transparent)
-	sel.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
+	sel.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
 
 	bar := canvas.NewRectangle(th.Color(theme.ColorNameScrollBar, v))
-	bar.CornerRadius = th.Size(theme.SizeNameScrollBarSmall) / 2
+	bar.SetCornerRadius(th.Size(theme.SizeNameScrollBarSmall) / 2)
 
 	if p.docRich == nil {
 		p.docRich = NewRichText()
-		p.docRich.Wrapping = bellui.TextWrapWord
+		p.docRich.wrapping = bellui.TextWrapWord
 		p.docScroll = intWidget.NewVScroll(p.docRich)
 	}
 	docDivider := canvas.NewRectangle(th.Color(theme.ColorNameOutlineVariant, v))
 
 	r := &completionPopupRenderer{popup: p, bg: bg, sel: sel, bar: bar, docDivider: docDivider, docFor: -1}
 	r.rebuild()
+	r.restyle()
 	return r
 }
 
@@ -889,6 +867,8 @@ type completionPopupRenderer struct {
 	docDivider *canvas.Rectangle
 	docFor     int
 
+	version int // that of the popup the rows were made for
+
 	objects []core.CanvasObject
 }
 
@@ -905,8 +885,8 @@ func (r *completionPopupRenderer) rebuild() {
 	r.divider = nil
 	if p.title != "" {
 		t := canvas.NewText(p.title, th.Color(theme.ColorNameOnSurfaceVariant, v))
-		t.TextSize = th.Size(theme.SizeNameText)
-		t.TextStyle = bellui.TextStyle{Bold: true}
+		t.SetTextSize(th.Size(theme.SizeNameText))
+		t.SetTextStyle(bellui.TextStyle{Bold: true})
 		r.title = t
 		r.divider = canvas.NewRectangle(th.Color(theme.ColorNameOutlineVariant, v))
 		r.objects = append(r.objects, t, r.divider)
@@ -916,16 +896,16 @@ func (r *completionPopupRenderer) rebuild() {
 	for i, item := range p.items {
 		row := completionRow{}
 		row.text = canvas.NewText(item.Text, textCol)
-		row.text.TextSize = th.Size(theme.SizeNameText)
+		row.text.SetTextSize(th.Size(theme.SizeNameText))
 		r.objects = append(r.objects, row.text)
 		if item.Icon != nil {
 			row.icon = canvas.NewImageFromResource(item.Icon)
-			row.icon.FillMode = canvas.ImageFillContain
+			row.icon.SetFillMode(canvas.ImageFillContain)
 			r.objects = append(r.objects, row.icon)
 		}
 		if item.Detail != "" {
 			row.info = canvas.NewImageFromResource(theme.InfoIcon())
-			row.info.FillMode = canvas.ImageFillContain
+			row.info.SetFillMode(canvas.ImageFillContain)
 			r.objects = append(r.objects, row.info)
 		}
 		r.rows[i] = row
@@ -934,6 +914,7 @@ func (r *completionPopupRenderer) rebuild() {
 	if p.docScroll != nil {
 		r.objects = append(r.objects, r.docDivider, p.docScroll)
 	}
+	r.version = p.version
 	r.docFor = -1 // the new items' documentation must be re-rendered
 }
 
@@ -994,7 +975,7 @@ func (r *completionPopupRenderer) Layout(size geo.Size) {
 			row.icon.Move(geo.NewPos(leadX, iconY))
 		}
 		if rtl {
-			tw := bellui.MeasureText(row.text.Text, m.textSize, bellui.TextStyle{}).Width
+			tw := bellui.MeasureText(row.text.Text(), m.textSize, bellui.TextStyle{}).Width
 			tx := listX0 + listW - m.pad - tw
 			if row.icon != nil {
 				tx = leadX - m.gap - tw
@@ -1119,37 +1100,42 @@ func (r *completionPopupRenderer) MinSize() geo.Size {
 
 func (r *completionPopupRenderer) Refresh() {
 	p := r.popup
-	th := p.Theme()
-	v := bellui.CurrentApp().Settings().ThemeVariant()
-
-	if len(r.rows) != len(p.items) || (r.title == nil) != (p.title == "") {
+	if r.version != p.version {
 		r.rebuild()
 	}
 	r.refreshDoc()
+	r.restyle()
 
-	r.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerMedium, v)
-	r.bg.StrokeColor = th.Color(theme.ColorNameOutlineVariant, v)
-	r.bg.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
-	r.sel.FillColor = th.Color(theme.ColorNameSecondaryContainer, v)
-	r.bar.FillColor = th.Color(theme.ColorNameScrollBar, v)
-	r.bar.CornerRadius = th.Size(theme.SizeNameScrollBarSmall) / 2
-	r.docDivider.FillColor = th.Color(theme.ColorNameOutlineVariant, v)
+	// Outside a layout walk (typing, arrow keys), so lay out in the popup's
+	// own direction (#696).
+	inDirectionOf(p.super(), func() { r.Layout(p.Size()) })
+	canvas.Refresh(p.super())
+}
+
+// restyle colours the parts, the selected row among them.
+func (r *completionPopupRenderer) restyle() {
+	p := r.popup
+	th := p.Theme()
+	v := bellui.CurrentApp().Settings().ThemeVariant()
+
+	r.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerMedium, v))
+	r.bg.SetStrokeColor(th.Color(theme.ColorNameOutlineVariant, v))
+	r.bg.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
+	r.sel.SetFillColor(th.Color(theme.ColorNameSecondaryContainer, v))
+	r.bar.SetFillColor(th.Color(theme.ColorNameScrollBar, v))
+	r.bar.SetCornerRadius(th.Size(theme.SizeNameScrollBarSmall) / 2)
+	r.docDivider.SetFillColor(th.Color(theme.ColorNameOutlineVariant, v))
 
 	onSurface := th.Color(theme.ColorNameOnSurface, v)
 	onSelected := th.Color(theme.ColorNameOnSecondaryContainer, v)
 	for i, row := range r.rows {
 		if i == p.selected {
-			row.text.Color = onSelected
+			row.text.SetColor(onSelected)
 		} else {
-			row.text.Color = onSurface
+			row.text.SetColor(onSurface)
 		}
 		row.text.Refresh()
 	}
-
-	// Outside a layout walk (typing, arrow keys), so lay out in the popup's
-	// own direction (#696).
-	inDirectionOf(p.super(), func() { r.Layout(p.Size()) })
-	canvas.Refresh(p)
 }
 
 // refreshDoc re-fills the documentation panel when the selection moved to a
@@ -1172,14 +1158,14 @@ func (r *completionPopupRenderer) refreshDoc() {
 	item := p.items[sel]
 	if item.Documentation != "" {
 		if item.DocumentationMarkdown {
-			segments = NewRichTextFromMarkdown(item.Documentation).Segments
+			segments = NewRichTextFromMarkdown(item.Documentation).segments
 		} else {
 			segments = []RichTextSegment{&TextSegment{Text: item.Documentation, Style: RichTextStyleParagraph}}
 		}
 	}
-	p.docRich.Segments = segments
+	p.docRich.segments = segments
 	p.docRich.Refresh()
-	p.docScroll.Offset = geo.Position{}
+	intWidget.StoreScrollOffset(p.docScroll, geo.Position{})
 	p.docScroll.Refresh()
 }
 

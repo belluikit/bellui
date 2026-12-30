@@ -48,7 +48,7 @@ import (
 	"fmt"
 	"unsafe"
 
-	"github.com/belluikit/bellui/driver"
+	"github.com/belluikit/bellui/v2/driver"
 )
 
 func callBgAudio(method string) (string, error) {

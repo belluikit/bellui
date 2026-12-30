@@ -3,14 +3,16 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // phoneInsets are a phone canvas's system insets in one orientation.
@@ -58,10 +60,10 @@ func assertRests(t *testing.T, d *NavigationDrawer, c rotatingCanvas, atRight bo
 	} else {
 		assert.Equal(t, float32(0), pos.X, "against the left edge")
 	}
-	assert.Equal(t, d.Top, pos.Y, "from Top")
-	assert.Equal(t, geo.NewSize(wantWidth, cs.Height-d.Top), size, "the width and height for this canvas")
-	if d.Modal {
-		assert.Equal(t, geo.NewSize(cs.Width, cs.Height-d.Top), drawerScrim(t, d).Size(), "the scrim covers the canvas")
+	assert.Equal(t, d.top, pos.Y, "from Top")
+	assert.Equal(t, geo.NewSize(wantWidth, cs.Height-d.top), size, "the width and height for this canvas")
+	if d.modal {
+		assert.Equal(t, geo.NewSize(cs.Width, cs.Height-d.top), drawerScrim(t, d).Size(), "the scrim covers the canvas")
 	}
 	_, rowLeft, _ := drawerRowsAbs(t, d)
 	if atRight {
@@ -105,10 +107,10 @@ func TestNavigationDrawer_Rotates(t *testing.T) {
 			w.Resize(tc.from)
 
 			d := NewNavigationDrawer(items, nil)
-			d.Side = tc.side
-			d.Modal = tc.modal
-			d.Top = tc.top
-			d.Show(c)
+			d.side = tc.side
+			d.modal = tc.modal
+			d.top = tc.top
+			d.ShowOn(c)
 			defer d.Hide()
 			atRight := tc.side == DrawerSideEnd
 			assertRests(t, d, c, atRight)
@@ -135,14 +137,15 @@ func TestNavigationDrawer_RotatesWhileSlidingIn(t *testing.T) {
 	c := rotatingCanvas{Canvas: w.Canvas(), ins: &ins}
 	w.Resize(landscape)
 	d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "Home", Icon: theme.HomeIcon()}}, nil)
-	d.Side = DrawerSideEnd
-	d.Show(c)
+	d.side = DrawerSideEnd
+	d.ShowOn(c)
 	t.Cleanup(d.hideNow)
 	slide := d.slide
 	require.NotNil(t, slide)
 	slide.Tick(0.5)
 
 	rotate(w, c, portrait, portraitIns)
+	tree.CatchUpAll()
 	assert.Contains(t, drv.stopped, slide, "the slide in stops")
 	assert.Nil(t, d.slide)
 	assertRests(t, d, c, true)
@@ -162,8 +165,8 @@ func TestNavigationDrawer_RotatesWhileSlidingOut(t *testing.T) {
 	c := rotatingCanvas{Canvas: w.Canvas(), ins: &ins}
 	w.Resize(portrait)
 	d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "Home", Icon: theme.HomeIcon()}}, nil)
-	d.Side = DrawerSideEnd
-	d.Show(c)
+	d.side = DrawerSideEnd
+	d.ShowOn(c)
 	d.slide.Tick(1)
 	t.Cleanup(d.hideNow)
 
@@ -189,7 +192,7 @@ func TestNavigationDrawer_InsetsChangeAlone(t *testing.T) {
 	c := rotatingCanvas{Canvas: w.Canvas(), ins: &ins}
 	w.Resize(landscape)
 	d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "Home", Icon: theme.HomeIcon()}}, nil)
-	d.Show(c)
+	d.ShowOn(c)
 	defer d.Hide()
 	assertRests(t, d, c, false)
 

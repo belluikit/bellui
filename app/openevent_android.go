@@ -5,8 +5,8 @@ package app
 import (
 	"net/url"
 
-	mobileapp "github.com/belluikit/bellui/internal/driver/mobile/app"
-	"github.com/belluikit/bellui/storage"
+	mobileapp "github.com/belluikit/bellui/v2/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // platformLaunchOpen wires the Android "open with" intent seam (pre-rebrand tracker #622) to the

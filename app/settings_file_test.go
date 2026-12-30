@@ -14,10 +14,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	internalapp "github.com/belluikit/bellui/internal/app"
-	internalTest "github.com/belluikit/bellui/internal/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	internalapp "github.com/belluikit/bellui/v2/internal/app"
+	internalTest "github.com/belluikit/bellui/v2/internal/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

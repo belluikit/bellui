@@ -5,15 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/model"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/model"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
 
-func labelText(o core.CanvasObject) string { return o.(*widget.Label).Text }
+func labelText(o core.CanvasObject) string { return o.(*widget.Label).Text() }
 
 func TestBindListModel_RendersAndTracks(t *testing.T) {
 	test.NewTempApp(t)
@@ -27,16 +27,16 @@ func TestBindListModel_RendersAndTracks(t *testing.T) {
 	)
 	defer unbind()
 
-	assert.Equal(t, 3, list.Length())
+	assert.Equal(t, 3, list.Length()())
 
-	tmpl := list.CreateItem()
-	list.UpdateItem(1, tmpl)
+	tmpl := list.CreateItem()()
+	list.UpdateItem()(1, tmpl)
 	assert.Equal(t, "b", labelText(tmpl))
 
 	// A model change is reflected through the same callbacks.
 	m.Append("d")
-	assert.Equal(t, 4, list.Length())
-	list.UpdateItem(3, tmpl)
+	assert.Equal(t, 4, list.Length()())
+	list.UpdateItem()(3, tmpl)
 	assert.Equal(t, "d", labelText(tmpl))
 }
 
@@ -49,10 +49,10 @@ func TestBindListModel_OutOfRangeGuard(t *testing.T) {
 		func() core.CanvasObject { return widget.NewLabel("") },
 		func(s string, o core.CanvasObject) { o.(*widget.Label).SetText(s) },
 	)
-	tmpl := list.CreateItem()
+	tmpl := list.CreateItem()()
 	m.Set([]string{"x"}) // shrink
 
-	assert.NotPanics(t, func() { list.UpdateItem(2, tmpl) }, "stale id must be guarded")
+	assert.NotPanics(t, func() { list.UpdateItem()(2, tmpl) }, "stale id must be guarded")
 }
 
 func TestBindListModel_OverProxies(t *testing.T) {
@@ -70,11 +70,11 @@ func TestBindListModel_OverProxies(t *testing.T) {
 		func(s string, o core.CanvasObject) { o.(*widget.Label).SetText(s) },
 	)
 
-	assert.Equal(t, 2, list.Length()) // alpha, avocado (beta/delta filtered out)
-	tmpl := list.CreateItem()
-	list.UpdateItem(0, tmpl)
+	assert.Equal(t, 2, list.Length()()) // alpha, avocado (beta/delta filtered out)
+	tmpl := list.CreateItem()()
+	list.UpdateItem()(0, tmpl)
 	assert.Equal(t, "alpha", labelText(tmpl))
-	list.UpdateItem(1, tmpl)
+	list.UpdateItem()(1, tmpl)
 	assert.Equal(t, "avocado", labelText(tmpl))
 }
 
@@ -99,14 +99,14 @@ func TestBindTableModel_RendersRowsAndCols(t *testing.T) {
 		},
 	)
 
-	rows, cols := table.Length()
+	rows, cols := table.Length()()
 	assert.Equal(t, 2, rows)
 	assert.Equal(t, 2, cols)
 
-	tmpl := table.CreateCell()
-	table.UpdateCell(widget.TableCellID{Row: 1, Col: 0}, tmpl)
+	tmpl := table.CreateCell()()
+	table.UpdateCell()(widget.TableCellID{Row: 1, Col: 0}, tmpl)
 	assert.Equal(t, "Bo", labelText(tmpl))
-	table.UpdateCell(widget.TableCellID{Row: 1, Col: 1}, tmpl)
+	table.UpdateCell()(widget.TableCellID{Row: 1, Col: 1}, tmpl)
 	assert.Equal(t, "41", labelText(tmpl))
 }
 

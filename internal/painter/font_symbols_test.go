@@ -5,8 +5,8 @@ import (
 
 	"github.com/belluikit/typesetting/font"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // TestBundledFacesCoverCommonSymbols locks in host-independent text metrics

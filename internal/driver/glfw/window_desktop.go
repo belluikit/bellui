@@ -10,25 +10,25 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/activity"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/colorprofile"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/scale"
-	"github.com/belluikit/bellui/internal/svg"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/activity"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/colorprofile"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/internal/svg"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/storage"
 
 	"github.com/belluikit/glfw"
 )
@@ -134,6 +134,7 @@ type window struct {
 	fullScreenSecondary bool
 	centered            bool
 	visible             bool
+	wasOnScreen         bool // what checkSight last saw
 	iconified           bool // minimized, as last told by GLFW; Wayland never tells
 	onTop               bool
 	wantAttention       bool
@@ -228,8 +229,6 @@ type window struct {
 	shouldExpand                    bool
 
 	pending []func()
-
-	lastWalkedTime time.Time
 
 	// paintRetryAt is set while the canvas holds changes a frame could not
 	// show: when to try painting them again (see noteFrameBegan).
@@ -585,7 +584,7 @@ func (w *window) SetIcon(icon bellui.Resource) {
 
 		var img image.Image
 		if svg.IsResourceSVG(w.icon) {
-			img = painter.PaintImage(&canvas.Image{Resource: w.icon}, nil, windowIconSize, windowIconSize)
+			img = painter.PaintImage(canvas.NewImageFromResource(w.icon), nil, windowIconSize, windowIconSize)
 		} else {
 			pix, err := colorprofile.Decode(w.icon.Content())
 			if err != nil {

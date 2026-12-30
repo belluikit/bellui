@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/apphook"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/apphook"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // TestLookupBeforeTheAppStarts pins #861: a theme icon or colour looked up

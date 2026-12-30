@@ -9,10 +9,10 @@ package dialog
 // the overlay popup presentation is used (see windowHostSupported).
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // hosted reports whether this file dialog should open in its own window.
@@ -28,11 +28,11 @@ func (f *fileDialog) showHostWindow(size geo.Size) {
 		return
 	}
 
-	w := bellui.CurrentApp().NewWindow(f.title.Text)
+	w := bellui.CurrentApp().NewWindow(f.title.Text())
 	f.hostWin = w
 	w.SetContent(f.body)
 	w.Resize(size)
-	w.SetCloseIntercept(func() { f.dismiss.OnTapped() })
+	w.SetCloseIntercept(func() { f.dismiss.OnTapped()() })
 	w.SetOnClosed(f.hostWindowClosed)
 	w.Canvas().SetOnTypedKey(func(ev *event.KeyEvent) {
 		if ev.Name == event.KeyEscape {
@@ -41,7 +41,7 @@ func (f *fileDialog) showHostWindow(size geo.Size) {
 			if f.exitSelectionMode() {
 				return
 			}
-			f.dismiss.OnTapped()
+			f.dismiss.OnTapped()()
 		}
 	})
 
@@ -133,7 +133,7 @@ func (f *fileDialog) canvas() core.Canvas {
 	if f.hostWin != nil {
 		return f.hostWin.Canvas()
 	}
-	return f.win.Canvas
+	return f.win.Canvas()
 }
 
 // dialogParent is the window that nested dialogs (New Folder form, Overwrite

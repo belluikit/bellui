@@ -4,11 +4,11 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // activateEvent is the single fixed event name auto-capture emits.
@@ -202,6 +202,14 @@ func (noCaptureLayout) MinSize(objs []core.CanvasObject) geo.Size {
 	return m
 }
 
+func (noCaptureLayout) HeightForWidth(objs []core.CanvasObject, width float32) float32 {
+	h := float32(0)
+	for _, o := range objs {
+		h = max(h, o.HeightForWidth(width))
+	}
+	return h
+}
+
 // NoCapture wraps content in a layout-transparent container that marks its whole
 // subtree opt-out: [EnableAutoCapture] skips any activation that occurs within
 // it. It does not change hit-testing, focus or appearance — only the capture
@@ -216,7 +224,7 @@ func NoCapture(content core.CanvasObject) core.CanvasObject {
 // the marker layout).
 func isNoCapture(obj core.CanvasObject) bool {
 	if c, ok := obj.(*bellui.Container); ok {
-		_, ok := c.Layout.(noCaptureLayout)
+		_, ok := c.Layout().(noCaptureLayout)
 		return ok
 	}
 	return false

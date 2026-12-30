@@ -7,9 +7,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func inlineImageSeg() *ImageSegment {
@@ -81,7 +81,7 @@ func TestRichEntry_InlineImageRoundTrip(t *testing.T) {
 	test.NewTempApp(t)
 	for _, wrap := range []bellui.TextWrap{bellui.TextWrapOff, bellui.TextWrapWord} {
 		e := NewRichEntry()
-		e.Wrapping = wrap
+		e.wrapping = wrap
 		e.SetSegments([]RichTextSegment{
 			&TextSegment{Style: normalStyle(), Text: "hello "},
 			inlineImageSeg(),

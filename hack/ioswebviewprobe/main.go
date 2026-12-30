@@ -26,12 +26,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/webview"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/webview"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const page = `data:text/html,` +
@@ -49,7 +49,7 @@ func main() {
 	w := a.NewWindow("webview #75")
 
 	logLbl := widget.NewLabel("")
-	logLbl.Wrapping = bellui.TextWrapWord
+	logLbl.SetWrapping(bellui.TextWrapWord)
 	var lines []string
 	logf := func(format string, args ...any) {
 		msg := fmt.Sprintf(format, args...)
@@ -167,10 +167,10 @@ func run(a bellui.App, w bellui.Window, host *webview.Host, view *webview.WebVie
 	logf("4 nav veto: %s — refused load reported cancelled", pf(veto))
 
 	// --- clip: scroll the host half out, then fully out ----------------------
-	bellui.DoAndWait(func() { scroll.Offset = geo.NewPos(0, 190); scroll.Refresh() })
+	bellui.DoAndWait(func() { scroll.ScrollToOffset(geo.NewPos(0, 190)) })
 	logf("5 clip: LOOK — page must be CUT at the scroll edge, not overflow (7s)")
 	step(7 * time.Second)
-	bellui.DoAndWait(func() { scroll.Offset = geo.NewPos(0, 0); scroll.Refresh() })
+	bellui.DoAndWait(func() { scroll.ScrollToOffset(geo.NewPos(0, 0)) })
 
 	// --- focus bridge: native side ------------------------------------------
 	logf("6 focus: TAP the white 'page input' field in the magenta page now")

@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -43,7 +43,7 @@ func TestEntry_HiddenRanges_CollapsesGeometry(t *testing.T) {
 	_, stride := e.RowMetrics()
 	require.Greater(t, stride, float32(0))
 
-	e.HiddenRanges = []widget.LineRange{{Start: 5, End: 10}} // fold rows 5..9
+	e.SetHiddenRanges([]widget.LineRange{{Start: 5, End: 10}}) // fold rows 5..9
 	e.Refresh()
 
 	yp, h := e.RowPositions()
@@ -67,7 +67,7 @@ func TestEntry_HiddenRanges_ScrollExtentShrinks(t *testing.T) {
 	yp0, _ := e.RowPositions()
 	_, stride := e.RowMetrics()
 
-	e.HiddenRanges = []widget.LineRange{{Start: 10, End: 20}} // fold 10 rows
+	e.SetHiddenRanges([]widget.LineRange{{Start: 10, End: 20}}) // fold 10 rows
 	e.Refresh()
 	yp, _ := e.RowPositions()
 
@@ -77,18 +77,18 @@ func TestEntry_HiddenRanges_ScrollExtentShrinks(t *testing.T) {
 
 func TestEntry_HiddenRanges_TextUnaffected(t *testing.T) {
 	e := foldEntry(t, 12)
-	before := e.Text
+	before := e.Text()
 
-	e.HiddenRanges = []widget.LineRange{{Start: 3, End: 8}}
+	e.SetHiddenRanges([]widget.LineRange{{Start: 3, End: 8}})
 	e.Refresh()
 
-	assert.Equal(t, before, e.Text, "folding is a view concern: Text() is unchanged")
-	assert.Contains(t, e.Text, "line05", "a folded line is still in the model")
+	assert.Equal(t, before, e.Text(), "folding is a view concern: Text() is unchanged")
+	assert.Contains(t, e.Text(), "line05", "a folded line is still in the model")
 }
 
 func TestEntry_HiddenRanges_CaretRectZeroForHidden(t *testing.T) {
 	e := foldEntry(t, 20)
-	e.HiddenRanges = []widget.LineRange{{Start: 5, End: 10}}
+	e.SetHiddenRanges([]widget.LineRange{{Start: 5, End: 10}})
 	e.Refresh()
 
 	assert.True(t, e.CaretRect(7, 0).IsZero(), "a folded row has no caret rectangle")
@@ -102,23 +102,23 @@ func TestEntry_HiddenRanges_CaretRectZeroForHidden(t *testing.T) {
 
 func TestEntry_HiddenRanges_CaretNavSkips(t *testing.T) {
 	e := foldEntry(t, 20)
-	e.HiddenRanges = []widget.LineRange{{Start: 5, End: 10}}
+	e.SetHiddenRanges([]widget.LineRange{{Start: 5, End: 10}})
 	e.Refresh()
 
 	// Down from the row above the fold lands on the first visible row after it.
-	e.CursorRow, e.CursorColumn = 4, 0
+	e.SetCursorRowColumn(4, 0)
 	e.TypedKey(&event.KeyEvent{Name: event.KeyDown})
-	assert.Equal(t, 10, e.CursorRow, "down-arrow skips the folded block")
+	assert.Equal(t, 10, e.CursorRow(), "down-arrow skips the folded block")
 
 	// Up from the row below the fold lands on the last visible row before it.
-	e.CursorRow, e.CursorColumn = 10, 0
+	e.SetCursorRowColumn(10, 0)
 	e.TypedKey(&event.KeyEvent{Name: event.KeyUp})
-	assert.Equal(t, 4, e.CursorRow, "up-arrow skips the folded block")
+	assert.Equal(t, 4, e.CursorRow(), "up-arrow skips the folded block")
 }
 
 func TestEntry_HiddenRanges_SelectionIncludesHiddenText(t *testing.T) {
 	e := foldEntry(t, 12)
-	e.HiddenRanges = []widget.LineRange{{Start: 5, End: 10}}
+	e.SetHiddenRanges([]widget.LineRange{{Start: 5, End: 10}})
 	e.Refresh()
 
 	// A selection spanning the fold still includes the hidden text in the model.
@@ -129,7 +129,7 @@ func TestEntry_HiddenRanges_SelectionIncludesHiddenText(t *testing.T) {
 
 func TestEntry_HiddenRanges_ReconcileOnShrink(t *testing.T) {
 	e := foldEntry(t, 20)
-	e.HiddenRanges = []widget.LineRange{{Start: 15, End: 18}}
+	e.SetHiddenRanges([]widget.LineRange{{Start: 15, End: 18}})
 	e.Refresh()
 
 	// Document shrinks below the folded range — the stale range must be ignored.

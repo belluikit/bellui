@@ -12,7 +12,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/belluikit/bellui/internal/rasterx"
+	"github.com/belluikit/bellui/v2/internal/rasterx"
 )
 
 // IconCursor is used while parsing SVG files.

@@ -32,13 +32,13 @@ import (
 	"os"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -58,9 +58,9 @@ func main() {
 	multi := widget.NewMultiLineEntry()
 	multi.SetPlaceHolder("Multi-line")
 	setReadOnly := func(on bool) {
-		entry.ReadOnly, rich.ReadOnly = on, on
+		entry.SetReadOnly(on)
+		rich.SetReadOnly(on)
 		entry.Refresh()
-		rich.Refresh()
 	}
 	setReadOnly(true)
 	editable := widget.NewButton("Editable", func() { setReadOnly(false) })
@@ -98,7 +98,7 @@ func main() {
 		}
 		pos, size := w.Canvas().InteractiveArea()
 		s := fmt.Sprintf("readonlyprobe focus=%s ro=%v text=%q sel=%q caret=%d clip=%q menu=%v bottom=%.0f",
-			name, entry.ReadOnly, text, sel, caret, clip, w.Canvas().Overlays().Top() != nil,
+			name, entry.ReadOnly(), text, sel, caret, clip, w.Canvas().Overlays().Top() != nil,
 			w.Canvas().Size().Height-pos.Y-size.Height)
 		if s != last {
 			last = s

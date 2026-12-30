@@ -8,11 +8,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // drawerBelowHeader is a window with a header field above a field the drawer
@@ -26,11 +26,11 @@ func drawerBelowHeader(t *testing.T) (w *window, header, covered, inDrawer *widg
 	w = &window{canvas: c}
 
 	drawer = widget.NewNavigationDrawer([]*widget.NavigationDrawerItem{{Label: "Home", Icon: theme.HomeIcon()}}, nil)
-	drawer.Header = inDrawer
-	drawer.Modal = true
-	drawer.Top = header.Position().Y + header.Size().Height
-	require.Greater(t, drawer.Top, float32(0), "precondition: the header is laid out")
-	drawer.Show(c)
+	drawer.SetHeader(inDrawer)
+	drawer.SetModal(true)
+	drawer.SetTop(header.Position().Y + header.Size().Height)
+	require.Greater(t, drawer.Top(), float32(0), "precondition: the header is laid out")
+	drawer.ShowOn(c)
 	return w, header, covered, inDrawer, drawer
 }
 
@@ -48,13 +48,13 @@ func TestWindow_HeaderAboveDrawerTakesFocus(t *testing.T) {
 	w.canvas.Focus(header) // what a tap on it does
 	assert.Equal(t, event.Focusable(header), w.canvas.Focused(), "the header field did not take the focus")
 	w.typeText("hi")
-	assert.Equal(t, "hi", header.Text, "the keys did not reach the header field")
+	assert.Equal(t, "hi", header.Text(), "the keys did not reach the header field")
 
 	w.press(event.KeyTab, 0)
 	assert.Equal(t, event.Focusable(inDrawer), w.canvas.Focused(), "Tab did not move on to the drawer")
 	w.typeText("x")
-	assert.Equal(t, "x", inDrawer.Text)
-	assert.Equal(t, "hi", header.Text, "the header field kept the keys")
+	assert.Equal(t, "x", inDrawer.Text())
+	assert.Equal(t, "hi", header.Text(), "the header field kept the keys")
 
 	w.press(event.KeyTab, 0)
 	assert.Equal(t, event.Focusable(header), w.canvas.Focused(), "Tab did not come back to the header")
@@ -70,12 +70,12 @@ func TestWindow_HeaderAboveDrawerTakesFocus(t *testing.T) {
 	w.canvas.Focus(header)
 	w.canvas.Focus(covered)
 	w.typeText("z")
-	assert.Empty(t, covered.Text, "a key reached the field under the scrim")
-	assert.Equal(t, "hi", header.Text, "the header field kept the keys")
+	assert.Empty(t, covered.Text(), "a key reached the field under the scrim")
+	assert.Equal(t, "hi", header.Text(), "the header field kept the keys")
 
 	// Shown again, the drawer has the keyboard, not the content.
 	drawer.Hide()
-	drawer.Show(w.canvas)
+	drawer.ShowOn(w.canvas)
 	assert.Nil(t, w.canvas.Focused(), "the drawer shown again started with the content's focus")
 }
 
@@ -84,10 +84,10 @@ func TestWindow_HeaderAboveDrawerTakesFocus(t *testing.T) {
 func TestWindow_FullHeightDrawerKeepsTheKeyboard(t *testing.T) {
 	w, header, _, _, drawer := drawerBelowHeader(t)
 	drawer.Hide()
-	drawer.Top = 0
-	drawer.Show(w.canvas)
+	drawer.SetTop(0)
+	drawer.ShowOn(w.canvas)
 
 	w.canvas.Focus(header)
 	w.typeText("q")
-	assert.Empty(t, header.Text, "a key reached a field under a full-height drawer")
+	assert.Empty(t, header.Text(), "a key reached a field under a full-height drawer")
 }

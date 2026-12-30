@@ -6,13 +6,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // windowFinder hit-tests a window's content the way the mobile driver does.
@@ -37,7 +37,7 @@ func TestList_FlingLeavesNoRowPressed(t *testing.T) {
 	list := widget.NewList(func() int { return 100 },
 		func() core.CanvasObject { return widget.NewLabel("row") },
 		func(widget.ListItemID, core.CanvasObject) {})
-	list.OnSelected = func(widget.ListItemID) { t.Error("the fling selected a row") }
+	list.SetOnSelected(func(widget.ListItemID) { t.Error("the fling selected a row") })
 	w := test.NewTempWindow(t, list)
 	w.Resize(geo.NewSize(200, 300))
 	c := w.Canvas()

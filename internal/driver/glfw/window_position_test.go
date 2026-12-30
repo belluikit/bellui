@@ -5,8 +5,8 @@ package glfw
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
 
 	"github.com/belluikit/glfw"
 	"github.com/stretchr/testify/assert"
