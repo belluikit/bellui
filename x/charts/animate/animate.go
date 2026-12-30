@@ -4,7 +4,7 @@ package animate
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // Controller manages animations for a chart widget.

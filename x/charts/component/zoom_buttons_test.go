@@ -3,7 +3,7 @@ package component
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 func TestRenderZoomButtons_ReturnsObjects(t *testing.T) {

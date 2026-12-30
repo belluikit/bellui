@@ -2,8 +2,8 @@
 package coord
 
 import (
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/x/charts/axis"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
 )
 
 // Rect defines a pixel-space rectangle.

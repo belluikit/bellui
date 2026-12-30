@@ -3,10 +3,10 @@ package component
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/x/charts/interact"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
 )
 
 func tagText(objs []core.CanvasObject, s string) *canvas.Text {

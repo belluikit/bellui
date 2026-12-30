@@ -3,10 +3,12 @@ package chart
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
+
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // A VBox gives a chart the height SetMinSize set, where a Resize before
@@ -64,5 +66,18 @@ func TestChartGroupUsesPaneMinSize(t *testing.T) {
 	after := NewChartGroup(Pane{Chart: a, Height: 1}, Pane{Chart: b, Height: 1}).MinSize()
 	if after.Height-before.Height != 250 {
 		t.Errorf("group min height went %v → %v, want +250 for a pane raised from 150 to 400", before.Height, after.Height)
+	}
+}
+
+// A new minimum changes no shape, so the chart isn't drawn again for it. A new
+// size from its layout does that.
+func TestChartSetMinSizeRedrawsNothing(t *testing.T) {
+	c := rescaleChart(t, 21, 0, 5, nil, &series.BarSeries{SeriesName: "b", Data: spike()})
+	drawFrame(c)
+	before := c.renderer.objects
+	c.SetMinSize(geo.NewSize(0, 300))
+	drawFrame(c)
+	if &before[0] != &c.renderer.objects[0] {
+		t.Error("SetMinSize rebuilt the chart")
 	}
 }

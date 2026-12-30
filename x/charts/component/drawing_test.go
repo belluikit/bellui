@@ -4,14 +4,14 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/style"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/style"
 )
 
 func makeDrawingCoord() coord.System {

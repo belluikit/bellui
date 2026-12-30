@@ -367,6 +367,20 @@ func (w *BaseWidget) Repaint() {
 	w.changed(tree.Paint)
 }
 
+// Remeasure is for a widget whose size changed and whose looks did not, such as
+// after a new smallest size was set. What holds it is laid out again before the
+// next frame. The widget is not redrawn, unless it gets another size there. If it
+// looks different too, call Refresh.
+//
+// Since: 2.0
+func (w *BaseWidget) Remeasure() {
+	own.Check()
+	if w.minSource == minRenderer {
+		w.minSource = minUnknown
+	}
+	w.node.Remeasure()
+}
+
 // changed marks the widget to be brought up to date before the next frame, or
 // does it now, in an update.
 func (w *BaseWidget) changed(c tree.Change) {

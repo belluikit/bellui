@@ -1,6 +1,6 @@
 package interact
 
-import "github.com/belluikit/bellui/x/charts/internal/mathutil"
+import "github.com/belluikit/bellui/x/charts/v2/internal/mathutil"
 
 // DataWindow represents the visible data range as a fraction [0, 1] of the full range.
 type DataWindow struct {

@@ -4,7 +4,7 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 func TestRenderLegend_Empty(t *testing.T) {

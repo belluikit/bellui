@@ -4,15 +4,15 @@ import (
 	"fmt"
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/internal/mathutil"
-	"github.com/belluikit/bellui/x/charts/internal/polyfill"
-	"github.com/belluikit/bellui/x/charts/style"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/internal/mathutil"
+	"github.com/belluikit/bellui/x/charts/v2/internal/polyfill"
+	"github.com/belluikit/bellui/x/charts/v2/style"
 )
 
 const (

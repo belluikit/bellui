@@ -3,14 +3,14 @@ package chart
 import (
 	"testing"
 
-	fynecanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	fynecanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // The chart claims a touch drag exactly when resolveDrag acts on it (#1266):

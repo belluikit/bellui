@@ -3,10 +3,10 @@ package series
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
 
-	"github.com/belluikit/bellui/x/charts/internal/mathutil"
+	"github.com/belluikit/bellui/x/charts/v2/internal/mathutil"
 )
 
 // PictorialSeries configures a pictorial bar chart where bars are replaced

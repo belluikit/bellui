@@ -3,7 +3,7 @@ package component
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // TimelineConfig configures timeline playback through a sequence of chart states.

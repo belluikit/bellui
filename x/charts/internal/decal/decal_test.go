@@ -5,8 +5,8 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // inked draws r at scale device pixels a unit and reports what it inks.

@@ -1,25 +1,26 @@
 // Separate module so x/charts' own go.mod stays free of x/tables and of the
 // app/GUI dependency tree this probe pulls in. It builds against the sibling
-// checkouts of both, and the pinned bellui release.
+// checkouts of all three. x/tables is still on v1, so it brings v1 along (#2127).
 module github.com/belluikit/bellui/x/charts/hack/tradeprobe
 
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.20.0
-	github.com/belluikit/bellui/x/charts v0.0.0
+	github.com/belluikit/bellui/v2 v2.0.0
+	github.com/belluikit/bellui/x/charts/v2 v2.0.0
 	github.com/belluikit/bellui/x/tables v0.0.0
 )
 
 require (
 	github.com/Microsoft/go-winio v0.6.2 // indirect
+	github.com/belluikit/bellui v1.20.0 // indirect
 	github.com/belluikit/fsnotify v1.10.2 // indirect
 	github.com/belluikit/gl-js v0.2.1 // indirect
 	github.com/belluikit/glfw v1.14.0 // indirect
-	github.com/belluikit/glfw-js v1.0.4 // indirect
+	github.com/belluikit/glfw-js v1.1.1 // indirect
 	github.com/belluikit/systray v1.12.2 // indirect
 	github.com/belluikit/typesetting v0.5.0 // indirect
-	github.com/belluikit/webgpu v1.2.5 // indirect
+	github.com/belluikit/webgpu v1.2.7 // indirect
 	github.com/belluikit/webgpu/libs-android v0.0.0-20261213033234-95c5194a77d8 // indirect
 	github.com/belluikit/webgpu/libs-darwin v0.0.0-20261111082641-092cb90d718e // indirect
 	github.com/belluikit/webgpu/libs-ios v0.0.0-20261111082643-f4adf07a4281 // indirect
@@ -48,6 +49,7 @@ require (
 )
 
 replace (
-	github.com/belluikit/bellui/x/charts => ../..
+	github.com/belluikit/bellui/v2 => ../../../..
+	github.com/belluikit/bellui/x/charts/v2 => ../..
 	github.com/belluikit/bellui/x/tables => ../../../tables
 )

@@ -230,7 +230,7 @@ the rebased WebGPU bindings pull in per-OS `wgpu-native` libs modules whose
 `go mod tidy` is what fixes that class, which is why it is in the loop above.
 
 Then tidy the nested modules that build against an `x/*` checkout through
-`replace ../..` (today `x/editor/examples/wasm`, `x/mmedia/hack/*` and
+`replace ../..` (today `x/charts/hack/*`, `x/editor/examples/wasm`, `x/mmedia/hack/*` and
 `x/tables/hack/*`):
 
 ```sh

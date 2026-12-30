@@ -5,12 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // shown puts obj in a window of the test app.
@@ -51,7 +50,7 @@ func playName(t *TimelineControls) string { return t.play.AccessibilityLabel() }
 // state is what the controls show: the step's name, the slider's place and
 // which buttons can be pressed.
 func controlsState(t *TimelineControls) string {
-	s := fmt.Sprintf("%q %v/%v %s", t.label.Text, t.slider.Value, t.slider.Max, playName(t))
+	s := fmt.Sprintf("%q %v/%v %s", t.label.Text(), t.slider.Value(), t.slider.Max(), playName(t))
 	for _, b := range []struct {
 		name string
 		off  bool
@@ -74,7 +73,7 @@ func wantControls(t *testing.T, c *TimelineControls, want string) {
 // whoever steps it.
 func TestTimelineControls_StepAndFollow(t *testing.T) {
 	ts, c, steps := timelineOf(t, 3, TimelineConfig{}, "2019", "", "2021")
-	shown(t, c)
+	w := shown(t, c)
 	wantControls(t, c, `"2019" 0/2 Play no-prev`)
 
 	test.Tap(c.next)
@@ -95,6 +94,7 @@ func TestTimelineControls_StepAndFollow(t *testing.T) {
 
 	c.Labels[2] = "now"
 	c.Refresh()
+	test.Frame(w.Canvas())
 	wantControls(t, c, `"now" 2/2 Play no-next`)
 }
 
@@ -180,7 +180,7 @@ func TestTimelineControls_AutoPlayWhenFirstShown(t *testing.T) {
 
 	// The user paused it: shown again, it stays paused.
 	bellui.DoAndWait(func() {
-		cache.DestroyRenderer(c)
+		test.DestroyRenderers(t, c)
 		w.SetContent(c)
 	})
 	time.Sleep(600 * time.Millisecond)
@@ -208,7 +208,7 @@ func TestTimelineControls_PausesWhenGone(t *testing.T) {
 	bellui.DoAndWait(func() {
 		w = shown(t, c)
 		test.Tap(c.play)
-		cache.DestroyRenderer(c)
+		test.DestroyRenderers(t, c)
 		if ts.Playing {
 			t.Error("the timeline plays on with its controls gone")
 		}
@@ -223,7 +223,7 @@ func TestTimelineControls_PausesWhenGone(t *testing.T) {
 	bellui.DoAndWait(func() {
 		ts.Stop()
 		ts.Play() // the app's
-		cache.DestroyRenderer(c)
+		test.DestroyRenderers(t, c)
 		if !ts.Playing {
 			t.Error("the controls stopped playback the app started")
 		}

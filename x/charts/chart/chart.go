@@ -14,23 +14,21 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	fynecanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/dialog"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/layoutgen"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	fynecanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/dialog"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/charts/animate"
-	"github.com/belluikit/bellui/x/charts/component"
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/animate"
+	"github.com/belluikit/bellui/x/charts/v2/component"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // dirtyFlags indicates what state changed and needs re-rendering.
@@ -61,7 +59,7 @@ type Chart struct {
 	pendingDirty  dirtyFlags // what changed since last render; protected by mu
 	capturing     bool       // a capture is under way: draw the chart without its controls (see captureImage); protected by mu
 
-	// Renderer reference for direct rebuilds (bypassing widget.Refresh).
+	// The last renderer made. Only the tests use it.
 	renderer *chartRenderer
 
 	// min is the size SetMinSize set; an axis at 0 keeps defaultMinSize's.
@@ -321,7 +319,7 @@ func (c *Chart) SetMinSize(min geo.Size) {
 		return
 	}
 	c.min = min
-	layoutgen.Changed()
+	c.Remeasure()
 }
 
 // IsSeriesVisible returns whether a series is currently visible.
@@ -842,8 +840,8 @@ func (c *Chart) applyZoom(fn func(*interact.ZoomState) bool) (interact.DataWindo
 	return c.zoomState.Window, c.OnZoomChange, true
 }
 
-// emitZoomChange fires zoom events and forces a synchronous rebuild.
-// Must be called without lock held, from the Fyne main thread.
+// emitZoomChange fires zoom events and has the chart redrawn in the next frame.
+// Must be called without lock held, from the main goroutine.
 func (c *Chart) emitZoomChange(w interact.DataWindow, onZoom func(interact.DataWindow)) {
 	c.Events.Emit(interact.ZoomChangeEvent{
 		Event: interact.Event{Type: interact.EventZoomChange},
@@ -852,20 +850,15 @@ func (c *Chart) emitZoomChange(w interact.DataWindow, onZoom func(interact.DataW
 	if onZoom != nil {
 		onZoom(w)
 	}
-	// Force a synchronous full rebuild. We bypass refreshDirty/pendingDirty
-	// because the flag-based system can lose zoom updates when racing with
-	// AppendData's bellui.Do callbacks on streaming charts.
-	// Note: rangeDirty is NOT set here — the range stays frozen so the axis
-	// doesn't shift on every scroll tick during streaming. The range is
-	// rebuilt on zoom reset (resetZoom) instead.
+	// rangeDirty is NOT set here: the range stays frozen so the axis doesn't
+	// shift on every scroll tick during streaming. The range is rebuilt on zoom
+	// reset (resetZoom) instead.
 	//
-	// An event arrives outside any layout walk, in the app's direction, so the
-	// rebuild runs in the chart's own: a DirectionScope's, if one is around it.
-	// Otherwise a zoom tap redrew a right-to-left chart in a left-to-right app
-	// left to right (#1758).
-	if r := c.renderer; r != nil {
-		intdriver.InDirectionOf(c, func() { r.fullRebuild(c.Size()) })
-	}
+	// The rebuild runs in the renderer's Refresh, never straight from here: it
+	// replaces the chart's children, which the canvas hears of only there, and
+	// that Refresh runs in the chart's own direction, that of a DirectionScope
+	// around it (#1758).
+	c.refreshDirty(dirtyFull)
 }
 
 // --- Tappable ---

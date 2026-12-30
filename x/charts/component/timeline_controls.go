@@ -5,13 +5,13 @@ import (
 	"image/color"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TimelineControls are the default controls of a timeline: step back, play or
@@ -51,9 +51,9 @@ func NewTimelineControls(ts *TimelineState, labels ...string) *TimelineControls 
 	t.play = iconButton("Play", theme.MediaPlayIcon(), t.togglePlay)
 	t.next = iconButton("Next step", theme.MediaSkipNextIcon(), ts.Next)
 	t.slider = &timelineSlider{}
-	t.slider.Step = 1
-	t.slider.OnChanged = func(v float64) { ts.GoTo(int(v + 0.5)) }
 	t.slider.ExtendBaseWidget(t.slider)
+	t.slider.SetStep(1)
+	t.slider.SetOnChanged(func(v float64) { ts.GoTo(int(v + 0.5)) })
 	t.slider.SetAccessibilityLabel("Step")
 	t.label = widget.NewLabel("")
 	t.sizer = canvas.NewRectangle(color.Transparent)
@@ -103,8 +103,7 @@ func (t *TimelineControls) sync() {
 	}
 	if t.play.AccessibilityLabel() != name {
 		t.play.SetAccessibilityLabel(name)
-		t.play.Icon = icon
-		t.play.Refresh()
+		t.play.SetIcon(icon)
 	}
 	many := ts.Total > 1
 	enable(t.prev, many && ts.Current > 0)
@@ -113,12 +112,11 @@ func (t *TimelineControls) sync() {
 	enable(t.slider, many)
 	name = t.stepName(ts.Current)
 	t.slider.step = name
-	if last := float64(max(1, ts.Total-1)); t.slider.Max != last {
-		t.slider.Max = last
-		t.slider.Refresh()
+	if last := float64(max(1, ts.Total-1)); t.slider.Max() != last {
+		t.slider.SetMax(last)
 	}
 	t.slider.SetValueSilently(float64(ts.Current))
-	if t.label.Text != name {
+	if t.label.Text() != name {
 		t.label.SetText(name)
 	}
 }
@@ -141,7 +139,7 @@ func enable(w interface {
 func (t *TimelineControls) measure() {
 	var widest geo.Size
 	for i := range max(1, t.state.Total) {
-		widest = widest.Max(bellui.MeasureText(t.stepName(i), t.Theme().Size(theme.SizeNameText), t.label.TextStyle))
+		widest = widest.Max(bellui.MeasureText(t.stepName(i), t.Theme().Size(theme.SizeNameText), t.label.TextStyle()))
 	}
 	widest.Width += 2 * t.Theme().Size(theme.SizeNameInnerPadding)
 	t.sizer.SetMinSize(geo.NewSize(widest.Width, 0))

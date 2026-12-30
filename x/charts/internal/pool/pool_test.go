@@ -5,8 +5,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 func TestNew(t *testing.T) {
@@ -184,8 +184,8 @@ func TestPolygon_NewAndReuse(t *testing.T) {
 	if again.Sides != 4 || again.FillColor != color.Black || again.Position() != geo.NewPos(46, 46) || again.Size() != geo.NewSize(8, 8) {
 		t.Errorf("reused Polygon = %d sides, fill %v, at %v size %v", again.Sides, again.FillColor, again.Position(), again.Size())
 	}
-	if again.StrokeColor != nil || again.StrokeWidth != 0 || again.Angle != 0 || again.Hidden {
-		t.Errorf("reused Polygon kept stroke %v/%v, angle %v, hidden %v", again.StrokeColor, again.StrokeWidth, again.Angle, again.Hidden)
+	if again.StrokeColor != nil || again.StrokeWidth != 0 || again.Angle != 0 || !again.Visible() {
+		t.Errorf("reused Polygon kept stroke %v/%v, angle %v, hidden %v", again.StrokeColor, again.StrokeWidth, again.Angle, !again.Visible())
 	}
 }
 

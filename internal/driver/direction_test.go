@@ -7,8 +7,13 @@ import (
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/uidir"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A walk pops what an overlay pushed at its before-children callback, even
@@ -48,7 +53,29 @@ func TestInDirectionOf_InheritedOverlayPushesItsOwn(t *testing.T) {
 	uidir.Push(bellui.DirectionLTR)
 	defer uidir.Pop(bellui.DirectionLTR)
 
-	var inside bellui.Direction
-	driver.InDirectionOf(popup, func() { inside, _ = uidir.Current() })
-	assert.Equal(t, bellui.DirectionRTL, inside)
+	for name, in := range map[string]func(core.CanvasObject, func()){
+		"driver": driver.InDirectionOf,
+		"bellui": bellui.InDirectionOf,
+	} {
+		inside := bellui.DirectionAuto
+		in(popup, func() { inside, _ = uidir.Current() })
+		assert.Equal(t, bellui.DirectionRTL, inside, name)
+		after, _ := uidir.Current()
+		assert.Equal(t, bellui.DirectionLTR, after, "%s: it applies to the function alone", name)
+	}
+}
+
+// What a custom widget calls outside a layout: it gets the direction of the
+// scope around it, in an app of the other direction (#2127).
+func TestInDirectionOf_InAScope(t *testing.T) {
+	test.NewTempApp(t)
+	inside, outside := widget.NewLabel("in"), widget.NewLabel("out")
+	test.NewTempWindow(t, container.NewVBox(container.NewDirectionScope(inside, bellui.DirectionRTL), outside))
+
+	var in, out bool
+	bellui.InDirectionOf(inside, func() { in = lang.IsRTLDirection() })
+	bellui.InDirectionOf(outside, func() { out = lang.IsRTLDirection() })
+	assert.True(t, in, "right to left in the scope")
+	assert.False(t, out, "and left to right beside it")
+	assert.False(t, lang.IsRTLDirection())
 }

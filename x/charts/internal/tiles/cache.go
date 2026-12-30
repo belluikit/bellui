@@ -18,7 +18,7 @@ import (
 	// Register JPEG decoder for tile sources that serve JPEG
 	_ "image/jpeg"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // DefaultTileURL is the OpenStreetMap tile server URL template.

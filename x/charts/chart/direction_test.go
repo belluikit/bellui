@@ -3,18 +3,18 @@ package chart
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/component"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/component"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 const rtlChartW, rtlChartH = 800, 500
@@ -196,15 +196,15 @@ func TestChart_RTLControlsTapWhereDrawn(t *testing.T) {
 		t.Errorf("a tap on the mirrored zoom-in button left the span at %v, want it smaller", span())
 	}
 
-	// A zoom tap rebuilds the chart from the event, outside any layout walk;
-	// it rebuilds in the scope's direction, not the app's left to right.
+	// A zoom tap redraws the chart in the scope's direction, not in the app's
+	// left to right.
 	if got, want := chartText(t, c, "Reset").Position(), chartText(t, rtlChart(t, bellui.DirectionRTL), "Reset").Position(); got != want {
 		t.Errorf("after a zoom tap Reset is at %v, want %v as right to left", got, want)
 	}
 
 	// The breadcrumb's back button is mirrored too.
 	c.DrillInto("Q2", Option{Series: []series.Series{&series.BarSeries{SeriesName: "child", Data: []float64{1, 2}}}})
-	c.Refresh()
+	drawFrame(c)
 	back := c.renderSnap.breadcrumbLayout.BackButton
 	c.Tapped(&event.PointEvent{Position: geo.NewPos(c.Size().Width-back.Pos.X-back.Size.Width/2, back.Pos.Y+back.Size.Height/2)})
 	if p := c.DrillPath(); len(p) != 0 {

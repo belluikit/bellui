@@ -157,6 +157,23 @@ The handler runs first, then the listeners in the order they were added.
 method or field of the same name on your widget hides them. Rename yours if both
 are needed.
 
+## A widget with a renderer of its own
+
+- **Change a renderer's children in its `Refresh` or `Layout`, and nowhere else.** The
+  canvas hears of new children only there. A handler that rebuilt them itself stores
+  what changed and calls the widget's `Refresh()`, which redraws it before the next
+  frame. A build with `-race` or `-tags debug` panics on children nobody announced.
+- **A widget whose `MinSize` changed calls `Refresh()`**, so that what holds it is laid
+  out again. If it looks the same as before, `Remeasure()` does that without redrawing
+  it.
+- **`Refresh` and `Layout` run in the direction the widget sits in.** To lay something
+  out at another time, wrap that in `bellui.InDirectionOf(widget, func() { ... })`.
+- **A test that looks at the renderer after a change draws a frame first**, with
+  `test.Frame(window.Canvas())`.
+- **Package `test/touch` is a touchscreen for tests.** It hands a finger's moves to the
+  widget that would get them on a phone, so a test needs none of Bellui's `internal`
+  packages for that.
+
 ## Containers
 
 `Container.Objects` is a method that returns a copy. `Add`, `Remove` and
@@ -344,3 +361,12 @@ now. Every widget has a `Show()`, so the one that takes a canvas is `ShowOn`.
 - **The duration of a snackbar counts from when it was shown**, also when it is set
   while it is showing. Its action runs the handler that was set at the press.
 - They are not placed in a layout. One that is put in a container takes no room there.
+
+## Charts
+
+The module is `github.com/belluikit/bellui/x/charts/v2`. Its import paths gain `/v2`
+after `charts`, as in `github.com/belluikit/bellui/x/charts/v2/chart`. Its own types
+are as they were, with exported fields.
+
+- **A zoom is drawn in the next frame**, as every other change is. `ZoomWindow()` gives
+  the new window at once.

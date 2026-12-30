@@ -3,7 +3,7 @@ package component
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // The slider takes a touch drag along it and leaves one across it to the

@@ -3,7 +3,7 @@ package series_test
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 func ExampleLineSeries() {

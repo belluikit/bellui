@@ -1,9 +1,9 @@
-module github.com/belluikit/bellui/x/charts
+module github.com/belluikit/bellui/x/charts/v2
 
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.20.0
+	github.com/belluikit/bellui/v2 v2.0.0-20261230014025-a2546f798c2d
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/text v0.44.0
 )
@@ -13,10 +13,10 @@ require (
 	github.com/belluikit/fsnotify v1.10.2 // indirect
 	github.com/belluikit/gl-js v0.2.1 // indirect
 	github.com/belluikit/glfw v1.14.0 // indirect
-	github.com/belluikit/glfw-js v1.0.4 // indirect
+	github.com/belluikit/glfw-js v1.1.1 // indirect
 	github.com/belluikit/systray v1.12.2 // indirect
 	github.com/belluikit/typesetting v0.5.0 // indirect
-	github.com/belluikit/webgpu v1.2.5 // indirect
+	github.com/belluikit/webgpu v1.2.7 // indirect
 	github.com/belluikit/webgpu/libs-android v0.0.0-20261213033234-95c5194a77d8 // indirect
 	github.com/belluikit/webgpu/libs-darwin v0.0.0-20261111082641-092cb90d718e // indirect
 	github.com/belluikit/webgpu/libs-ios v0.0.0-20261111082643-f4adf07a4281 // indirect

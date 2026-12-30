@@ -3,14 +3,14 @@ package chart
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/component"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/component"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 func drawingChart(t *testing.T) *Chart {
@@ -60,8 +60,8 @@ func TestSetDrawingToolEmitsChange(t *testing.T) {
 func activeButtons(tb *DrawingToolbar) []string {
 	var labels []string
 	for _, b := range tb.buttons {
-		if b.Importance == widget.HighImportance {
-			labels = append(labels, b.Text)
+		if b.Importance() == widget.HighImportance {
+			labels = append(labels, b.Text())
 		}
 	}
 	return labels
@@ -82,8 +82,8 @@ func TestDrawingToolbarFollowsChart(t *testing.T) {
 	}
 
 	text := tb.buttons[len(tb.buttons)-3] // ..., Text, Measure, Clear All
-	if text.Text != "Text" {
-		t.Fatalf("button order: got %q where Text should be", text.Text)
+	if text.Text() != "Text" {
+		t.Fatalf("button order: got %q where Text should be", text.Text())
 	}
 	test.Tap(text)
 	if c.DrawingTool() != interact.DrawingToolTextLabel {
@@ -118,7 +118,7 @@ func TestDrawingToolbarCustomTools(t *testing.T) {
 	tb := NewDrawingToolbar(c, interact.DrawingToolTextLabel, interact.DrawingToolHLine)
 	var labels []string
 	for _, b := range tb.buttons {
-		labels = append(labels, b.Text)
+		labels = append(labels, b.Text())
 	}
 	want := []string{"Text", "H-Line", "Clear All"}
 	if len(labels) != len(want) {

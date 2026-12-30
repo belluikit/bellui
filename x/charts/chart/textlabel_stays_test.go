@@ -3,17 +3,17 @@ package chart
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	fynecanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	fynecanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/component"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/component"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // drawnTexts counts the canvas texts the chart's renderer draws.
@@ -28,7 +28,7 @@ func drawnTexts(t *testing.T, c *Chart) map[string]int {
 		case *fynecanvas.Text:
 			out[v.Text]++
 		case *bellui.Container:
-			for _, child := range v.Objects {
+			for _, child := range v.Objects() {
 				walk(child)
 			}
 		}

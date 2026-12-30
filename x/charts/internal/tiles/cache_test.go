@@ -3,7 +3,7 @@ package tiles
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 func TestNewCache_DefaultURL(t *testing.T) {
