@@ -5,14 +5,15 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/component"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/component"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // rescaleChart shows s on a category axis of n, zoomed to categories from..to.
@@ -41,7 +42,13 @@ func rescaleChart(t *testing.T, n, from, to int, change func(*Option), s ...seri
 	return c
 }
 
+// drawFrame draws the frame that brings c up to date after a change.
+func drawFrame(c *Chart) {
+	test.Frame(bellui.CurrentApp().Driver().CanvasForObject(c))
+}
+
 func yRangeOf(c *Chart, i int) (float64, float64) {
+	drawFrame(c)
 	return c.renderSnap.coordSystems[i].YScale().Range()
 }
 
@@ -359,5 +366,25 @@ func TestZoom_RayIntoThePlot(t *testing.T) {
 	pr := c.renderSnap.plotRect
 	if len(objs) != 1 || objs[0].Position().X != pr.X || objs[0].Size().Width != pr.W {
 		t.Fatalf("the ray drew %d objects, want one line across the plot", len(objs))
+	}
+}
+
+// A zoom replaces what the chart draws. The canvas has to hear of it: with a
+// rebuild straight from the event, the object tree panicked in a checking build
+// at the next look for what is under the pointer (#2127).
+func TestZoom_TheCanvasHearsOfTheNewShapes(t *testing.T) {
+	c := rescaleChart(t, 21, 0, 5, nil, &series.BarSeries{SeriesName: "b", Data: spike()})
+	before := c.renderer.objects
+	c.applyZoom(func(z *interact.ZoomState) bool { return z.Pan(0.2) })
+	c.emitZoomChange(c.zoomState.Window, nil)
+	drawFrame(c)
+	if &before[0] == &c.renderer.objects[0] {
+		t.Fatal("the zoom redrew nothing")
+	}
+	canvasOf := bellui.CurrentApp().Driver().CanvasForObject
+	for _, o := range c.renderer.objects {
+		if canvasOf(o) != canvasOf(c) {
+			t.Fatalf("a %T the zoom drew is on no canvas", o)
+		}
 	}
 }

@@ -4,12 +4,12 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
-	"github.com/belluikit/bellui/x/charts/series"
-	"github.com/belluikit/bellui/x/charts/style"
+	"github.com/belluikit/bellui/x/charts/v2/series"
+	"github.com/belluikit/bellui/x/charts/v2/style"
 )
 
 // A series that sets its own colour shows that colour in the legend. The

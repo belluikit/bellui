@@ -6,7 +6,7 @@ package itemstyle
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/x/charts/internal/decal"
+	"github.com/belluikit/bellui/x/charts/v2/internal/decal"
 )
 
 // Items styles the items of one series. Nil styles nothing.

@@ -5,8 +5,8 @@
 package barlayout
 
 import (
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // Bar is what the layout needs to know about a bar series.

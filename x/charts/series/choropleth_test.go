@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // twoBoxGeoJSON is a minimal two-feature collection, enough to exercise the

@@ -5,12 +5,12 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/series"
-	"github.com/belluikit/bellui/x/charts/style"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/series"
+	"github.com/belluikit/bellui/x/charts/v2/style"
 )
 
 // gridLinePositions returns the x of each vertical grid line and the y of each

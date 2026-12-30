@@ -26,7 +26,7 @@ A native Go charting library inspired by [Apache ECharts](https://echarts.apache
 ## Installation
 
 ```bash
-go get github.com/belluikit/bellui/x/charts
+go get github.com/belluikit/bellui/x/charts/v2
 ```
 
 ## Quick Start
@@ -35,13 +35,13 @@ go get github.com/belluikit/bellui/x/charts
 package main
 
 import (
-    "github.com/belluikit/bellui"
-    "github.com/belluikit/bellui/app"
-    "github.com/belluikit/bellui/geo"
+    "github.com/belluikit/bellui/v2"
+    "github.com/belluikit/bellui/v2/app"
+    "github.com/belluikit/bellui/v2/geo"
 
-    "github.com/belluikit/bellui/x/charts/axis"
-    "github.com/belluikit/bellui/x/charts/chart"
-    "github.com/belluikit/bellui/x/charts/series"
+    "github.com/belluikit/bellui/x/charts/v2/axis"
+    "github.com/belluikit/bellui/x/charts/v2/chart"
+    "github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 func main() {
@@ -73,7 +73,7 @@ func main() {
 ### Builder API
 
 ```go
-import "github.com/belluikit/bellui/x/charts/builder"
+import "github.com/belluikit/bellui/x/charts/v2/builder"
 
 w := builder.LineChart().
     Title("Weekly Sales").

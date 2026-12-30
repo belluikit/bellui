@@ -6,11 +6,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/v2/canvas"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // benchBigSeries approximates the real country data set: a few hundred regions

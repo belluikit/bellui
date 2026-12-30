@@ -1,6 +1,6 @@
 package series
 
-import "github.com/belluikit/bellui/core"
+import "github.com/belluikit/bellui/v2/core"
 
 // CustomRenderFunc is the user-provided rendering function for custom series.
 // It receives the render context and returns canvas objects.

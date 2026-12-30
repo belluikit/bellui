@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"strconv"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // GeoScatterSeries renders data points at geographic (lon, lat) coordinates.

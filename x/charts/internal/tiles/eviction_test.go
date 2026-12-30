@@ -13,7 +13,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // The cache holds at most maxTiles tiles, dropping the least recently used.

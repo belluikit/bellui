@@ -4,8 +4,8 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/x/charts/interact"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
 )
 
 func TestRenderTooltip_Hidden(t *testing.T) {

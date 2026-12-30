@@ -4,8 +4,8 @@
 package heatgrid
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // LabelSize is the text size of the row and column labels.

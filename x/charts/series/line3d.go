@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // DefaultLine3DWidth is the default ribbon half-width for 3D lines.

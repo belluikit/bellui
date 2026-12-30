@@ -3,8 +3,8 @@ package chart
 import (
 	"math"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // rangesInView is what ZoomConfig.RescaleY scales each Y axis to: the values

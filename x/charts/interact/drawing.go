@@ -5,8 +5,8 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // DrawingToolMode identifies the active drawing tool.

@@ -6,9 +6,9 @@ import (
 	"image/color"
 	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // ObjectPool manages reusable canvas objects.
@@ -54,7 +54,7 @@ func (p *ObjectPool) Line(p1, p2 geo.Position, c color.Color, width float32) *ca
 		l.Position2 = p2
 		l.StrokeColor = c
 		l.StrokeWidth = width
-		l.Hidden = false
+		l.Show()
 		return l
 	}
 
@@ -83,7 +83,7 @@ func (p *ObjectPool) Rect(pos geo.Position, size geo.Size, fill color.Color) *ca
 		r.CornerRadius = 0
 		r.Move(pos)
 		r.Resize(size)
-		r.Hidden = false
+		r.Show()
 		return r
 	}
 
@@ -108,7 +108,7 @@ func (p *ObjectPool) Circle(center geo.Position, radius float32, fill color.Colo
 		c.StrokeWidth = 0
 		c.Position1 = geo.NewPos(center.X-radius, center.Y-radius)
 		c.Position2 = geo.NewPos(center.X+radius, center.Y+radius)
-		c.Hidden = false
+		c.Show()
 		return c
 	}
 
@@ -134,7 +134,7 @@ func (p *ObjectPool) Polygon(center geo.Position, size float32, sides uint, fill
 		poly.StrokeWidth = 0
 		poly.CornerRadius = 0
 		poly.Angle = 0
-		poly.Hidden = false
+		poly.Show()
 	} else {
 		poly = &canvas.Polygon{}
 		p.polygons = append(p.polygons, poly)
@@ -158,7 +158,7 @@ func (p *ObjectPool) Text(text string, c color.Color, size float32) *canvas.Text
 		t.Text = text
 		t.Color = c
 		t.TextSize = size
-		t.Hidden = false
+		t.Show()
 		// A reused text starts as a new one does: what its last use set
 		// (bold, an alignment, a direction the chart pinned it to right to
 		// left, #1758) does not carry over to a use that does not set it.

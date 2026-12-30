@@ -1,12 +1,12 @@
 package chart
 
 import (
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/charts/interact"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
 )
 
 // DrawingToolbar is the default drawing-tools UI for a chart: one button per
@@ -57,10 +57,7 @@ func (t *DrawingToolbar) showActive(active interact.DrawingToolMode) {
 		if tool == active {
 			want = widget.HighImportance
 		}
-		if b.Importance != want {
-			b.Importance = want
-			b.Refresh()
-		}
+		b.SetImportance(want)
 	}
 }
 

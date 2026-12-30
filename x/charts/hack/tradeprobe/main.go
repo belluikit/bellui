@@ -8,6 +8,9 @@
 //	go run . -scope charts -rate 10000 -hold 2
 //	go run -tags notable . -measure   # built without x/tables
 //
+// x/tables is still on v1, whose widgets can't go in a v2 window, so for now it
+// builds only with -tags notable (#2127).
+//
 // Keep the window in view: a covered window may stop drawing. Run one -measure at
 // a time, as another would share its CPU. -hold runs can share the machine.
 //
@@ -31,16 +34,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/chart"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/chart"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 const (
@@ -109,7 +112,7 @@ func main() {
 		cells[i] = charts[i]
 	}
 	split := container.NewHSplit(newTable(), container.NewGridWithColumns(3, cells...))
-	split.Offset = .36
+	split.SetOffset(.36)
 	w.SetContent(container.NewBorder(marker, nil, nil, nil, split))
 	w.Resize(geo.NewSize(1600, 960))
 	if d, ok := w.(desktop.Window); ok && (*measure || *hold > 0) {

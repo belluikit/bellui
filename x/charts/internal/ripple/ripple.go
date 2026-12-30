@@ -6,8 +6,8 @@ import (
 	"image/color"
 	"time"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Period is how long a ring takes to grow and fade.

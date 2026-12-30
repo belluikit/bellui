@@ -4,8 +4,8 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // GeoScatterSeries.Symbol picks the marker; it was never read and every point

@@ -4,11 +4,11 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/x/charts/component"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/internal/decal"
-	"github.com/belluikit/bellui/x/charts/internal/itemstyle"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/component"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/internal/decal"
+	"github.com/belluikit/bellui/x/charts/v2/internal/itemstyle"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // itemStyles is what the option's VisualMap and Decal make of the items of the
