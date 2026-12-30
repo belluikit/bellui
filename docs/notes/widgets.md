@@ -323,5 +323,9 @@ A widget's state is unexported. `Text()` reads it, `SetText(s)` changes it, and 
 - **Modal or not** is changed on the open pop-up (`PopUp.setModal`), which lets go of its renderer. Another pop-up in its place would close what was opened over it and drop the focus.
 - **A setter on something that slides in** goes through `onRefresh`, which moves it only when the place where it rests is another one. Otherwise every refresh would end the slide.
 - **A renderer that takes new children over lays them out itself**: one that keeps its size gets no `Resize`, so they would stay without a place. The tests set content of the same size to catch it.
+- **An `Entry` setter works before the entry was drawn** (#2208). The setters make no renderer, so `scroller` and `content` are nil until then. Use `scrollOffset()` and `placeCursor()`, which know that.
+- **Every change of an entry's text ends in `Entry.reportText`**: it validates, then runs the hook of the widget built on it (`textHook`), `bound`, the handler and the listeners. Call `updateText` and then `reportText`; it does nothing when nothing is unreported.
+- **A widget built on `Entry`** has its check in `validatorOwn`, its icon in `defaultIcon` and its button in `makeAction`, set before the first drawing. The app's `SetValidator`, `SetIcon` and `SetActionItem` don't replace them.
+- **What sits above the page** (selection handles, the caret handle) is hidden in `FocusLost` itself, and not at the next frame: an entry taken off its canvas gets none.
 - **`hack/accessors`** converts the code around a type, and finds the accessors that are not called. Run it after each rebase (its README says how).
 - **Inside package `widget`** code reads and writes the unexported field directly. After a write it calls `Refresh` as before.

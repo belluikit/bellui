@@ -57,6 +57,9 @@ And what is shown over a canvas: `BottomSheet`, `SideSheet`, `NavigationDrawer`,
 [Sheets, drawers, snackbars and FAB menus](#sheets-drawers-snackbars-and-fab-menus).
 The toolbar's `ToolbarAction` and `TwoStateToolbarAction` too.
 
+And text entry: `Entry`, `NumericEntry`, `DateEntry`, `DateTimeEntry`, `SearchField`,
+`SelectEntry` and `CompletionPopup`. See [Text entry](#text-entry).
+
 - **No `Refresh()` after a setter.** It draws the widget before the next frame.
   Setting the value it has already does nothing.
 - **The compiler misses a read without its `()` where any type is accepted.**
@@ -96,6 +99,41 @@ The toolbar's `ToolbarAction` and `TwoStateToolbarAction` too.
   `SetSelectedSilently("")` selects none. For any text, use `SearchSelect`.
 - **`SetOnTapped` on a filter chip** no longer stops it from being selected.
   Selecting it was itself the `OnTapped` that `NewFilterChip` had set.
+
+## Text entry
+
+| v1 | v2 |
+|---|---|
+| `&widget.Entry{MultiLine: true}` | `widget.NewMultiLineEntry()`, or `entry.SetMultiLine(true)` |
+| `entry.Text = "x"` then `entry.Refresh()` | `entry.SetTextSilently("x")`, or `SetText("x")` to have it reported |
+| `entry.OnChanged = f` | `entry.SetOnChanged(f)`, or `entry.AddChangedListener(f)` beside it |
+| `entry.Validator = check` | `entry.SetValidator(check)` |
+| `entry.Password = false` then `entry.Refresh()` | `entry.SetPassword(false)` |
+| `entry.ActionItem = button` | `entry.SetActionItem(button)` |
+| `entry.CursorRow, entry.CursorColumn = 2, 5` | `entry.SetCursorRowColumn(2, 5)` |
+| `number.Min = &low` | `number.SetMin(low)` |
+| `number.Min == nil` | `math.IsInf(number.Min(), -1)` |
+| `date.Selected = day` | `date.SetSelectedSilently(day)`, or `SetSelected(day)` to have it reported |
+
+- **`SetText`, `SetPlaceHolder`, `SetIcon`, `Append`, `SyncText` and
+  `SetMinRowsVisible` stay on the goroutine they are called from.** They used to
+  switch to the main one by themselves. From another one, wrap them in `bellui.Do`.
+- **`Text()` is always the text as it shows**, also with `SetDeferTextSync(true)`. In
+  v1 the field stayed behind until the next sync point. The handlers still hear of it
+  at the sync points only.
+- **A validator of the app comes on top of the widget's own.** `SetValidator` on a
+  `NumericEntry`, `DateEntry` or `DateTimeEntry` used to replace the check that the
+  text is a number or a date. It is checked at once when the entry is showing.
+- **`OnCursorChanged` is called when the cursor moved.** In v1 it was also called when
+  the cursor stayed where it was, at each refresh.
+- **`Password()` stays true while the user looks at the text** with the button of the
+  entry. In v1 the button cleared the field.
+- **`SetActionItem(nil)` brings the widget's own button back**, such as the calendar of
+  a `DateEntry`.
+- **`BeforeChange`, `LineHighlighter` and `StyleOverlayForRow` are functions that
+  provide something**, so they have a setter and no listener.
+- **A cursor outside the text is moved into it**, and setting the cursor clears the
+  selection.
 
 ## Rich text, links and text grids
 
