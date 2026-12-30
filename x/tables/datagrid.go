@@ -277,7 +277,7 @@ type filterState struct {
 
 // undoEntry records a cell edit for undo/redo.
 type undoEntry struct {
-	Cell     CellID
+	Cell     cellKey
 	OldValue any
 	NewValue any
 }

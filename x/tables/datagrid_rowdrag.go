@@ -121,6 +121,9 @@ func (g *DataGrid) remapMovedSource(from, to int) {
 	}
 	g.selCellRow = remap(g.selCellRow)
 	g.focusSrcRow = remap(g.focusSrcRow)
+	for i := range g.undoStack {
+		g.undoStack[i].Cell.src = remap(g.undoStack[i].Cell.src)
+	}
 }
 
 // moveFocusedRow moves the row the keyboard cursor is on by delta rows, up
