@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/audio"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/audio"
 )
 
 // resetDeviceChannels gives one test the setting of a fresh process: stereo,

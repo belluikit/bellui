@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // clipSource is a finite 30 fps video-only stream. Each frame carries its own

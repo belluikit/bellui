@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // interruptibleSource is a slowSeekSource that honours an interrupt the way

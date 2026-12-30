@@ -4,14 +4,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // countedControls are controls whose callbacks count what input caused.
@@ -22,12 +22,12 @@ type countedControls struct {
 
 func newCountedControls() *countedControls {
 	c := &countedControls{TransportControls: NewTransportControls()}
-	c.OnPlay = func() { c.plays++ }
-	c.OnPause = func() { c.pauses++ }
-	c.OnStop = func() { c.stops++ }
-	c.OnSeek = func(time.Duration) { c.seeks++ }
-	c.OnVolume = func(float64) { c.volumes++ }
-	c.OnScrub = func(time.Duration) { c.scrubs++ }
+	c.SetOnPlay(func() { c.plays++ })
+	c.SetOnPause(func() { c.pauses++ })
+	c.SetOnStop(func() { c.stops++ })
+	c.SetOnSeek(func(time.Duration) { c.seeks++ })
+	c.SetOnVolume(func(float64) { c.volumes++ })
+	c.SetOnScrub(func(time.Duration) { c.scrubs++ })
 	c.SetTime(10*time.Second, time.Minute)
 	return c
 }
@@ -44,7 +44,7 @@ func useEveryControl(c *countedControls) {
 		s.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: geo.NewPos(40, 0)}})
 		s.DragEnd()
 	}
-	c.seekBar.OnHover(0.5)
+	c.seekBar.OnHover()(0.5)
 }
 
 // requireNothingFrom fails if input reached a callback.
@@ -105,19 +105,19 @@ func TestTransportControlsDisabledStillFollowPlayback(t *testing.T) {
 	c.Disable()
 
 	c.SetTime(30*time.Second, time.Minute)
-	if got := c.seekBar.Value; got != 0.5 {
+	if got := c.seekBar.Value(); got != 0.5 {
 		t.Errorf("seek bar at %v after SetTime to the middle, want 0.5", got)
 	}
-	if got, want := c.timeLabel.Text, "00:30 / 01:00"; got != want {
+	if got, want := c.timeLabel.Text(), "00:30 / 01:00"; got != want {
 		t.Errorf("time label %q, want %q", got, want)
 	}
-	icon := c.playBtn.Icon
+	icon := c.playBtn.Icon()
 	c.SetPlaying(true)
-	if c.playBtn.Icon == icon {
+	if c.playBtn.Icon() == icon {
 		t.Error("the play button's icon didn't follow SetPlaying while disabled")
 	}
 	c.SetVolume(0.25)
-	if got := c.volumeBar.Value; got != 0.25 {
+	if got := c.volumeBar.Value(); got != 0.25 {
 		t.Errorf("volume bar at %v after SetVolume(0.25), want 0.25", got)
 	}
 	requireNothingFrom(t, c, "following playback")
@@ -157,7 +157,7 @@ func TestTransportControlsDisableEndsAScrub(t *testing.T) {
 	test.NewTempApp(t)
 	c := newCountedControls()
 	ends := 0
-	c.OnScrubEnd = func() { ends++ }
+	c.SetOnScrubEnd(func() { ends++ })
 	preview := widget.NewLabel("preview")
 	c.SetScrubPreview(preview, geo.NewSize(80, 40))
 
@@ -167,7 +167,7 @@ func TestTransportControlsDisableEndsAScrub(t *testing.T) {
 		t.Fatalf("disabling with no scrub reported %d scrub end(s)", ends)
 	}
 
-	c.seekBar.OnHover(0.5)
+	c.seekBar.OnHover()(0.5)
 	if !c.previewShown {
 		t.Fatal("precondition: hovering the seek bar shows the preview")
 	}
@@ -212,7 +212,7 @@ func TestAudioPlayerDisable(t *testing.T) {
 	// seconds, too coarse to wait for here.
 	// Playback moves the bar on the main goroutine, so it is read there.
 	seekAt := func() (v float64) {
-		bellui.DoAndWait(func() { v = ap.controls.seekBar.Value })
+		bellui.DoAndWait(func() { v = ap.controls.seekBar.Value() })
 		return v
 	}
 	start := seekAt()
@@ -268,4 +268,23 @@ func TestVideoPlayerTakesNoInputSoIsNotDisableable(t *testing.T) {
 func is[T any](v any) bool {
 	_, ok := v.(T)
 	return ok
+}
+
+// Disable drops a focus held by one of the controls. Neither type takes the
+// focus itself; each part that can is disabled, and a disabled widget gives
+// its focus up (#1221).
+func TestTransportControlsDisableDropsFocus(t *testing.T) {
+	tc := NewTransportControls()
+	w := test.NewTempWindow(t, tc)
+	for _, part := range []event.Focusable{tc.seekBar, tc.playBtn} {
+		tc.Enable()
+		w.Canvas().Focus(part)
+		if w.Canvas().Focused() != part {
+			t.Fatalf("%T did not take the focus: the test measures nothing", part)
+		}
+		tc.Disable()
+		if f := w.Canvas().Focused(); f != nil {
+			t.Errorf("focus on %T after Disable, want none", f)
+		}
+	}
 }

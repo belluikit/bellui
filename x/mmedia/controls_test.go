@@ -4,10 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // dragSeekBarToEnd drives a real drag gesture rather than calling the callbacks
@@ -29,7 +28,7 @@ func dragSeekBarToEnd(tc *TransportControls) {
 func TestSeekBarDragIssuesOneSeekOnRelease(t *testing.T) {
 	tc := NewTransportControls()
 	var seeks []time.Duration
-	tc.OnSeek = func(pos time.Duration) { seeks = append(seeks, pos) }
+	tc.SetOnSeek(func(pos time.Duration) { seeks = append(seeks, pos) })
 	tc.SetTime(0, time.Minute)
 
 	dragSeekBarToEnd(tc)
@@ -40,7 +39,7 @@ func TestSeekBarDragIssuesOneSeekOnRelease(t *testing.T) {
 		t.Fatal("precondition: slider should report itself as dragging")
 	}
 	// The label previews the target while the drag is in flight.
-	if got, want := tc.timeLabel.Text, "01:00 / 01:00"; got != want {
+	if got, want := tc.timeLabel.Text(), "01:00 / 01:00"; got != want {
 		t.Errorf("preview label = %q, want %q", got, want)
 	}
 
@@ -61,13 +60,13 @@ func TestSeekBarHoldsThumbWhileDragging(t *testing.T) {
 	tc.SetTime(0, time.Minute)
 	dragSeekBarToEnd(tc)
 
-	dragged := tc.seekBar.Value
+	dragged := tc.seekBar.Value()
 	tc.SetTime(15*time.Second, time.Minute) // a tick arriving mid-gesture
 
-	if tc.seekBar.Value != dragged {
-		t.Errorf("thumb moved to %v mid-drag, want it held at %v", tc.seekBar.Value, dragged)
+	if tc.seekBar.Value() != dragged {
+		t.Errorf("thumb moved to %v mid-drag, want it held at %v", tc.seekBar.Value(), dragged)
 	}
-	if got, want := tc.timeLabel.Text, "01:00 / 01:00"; got != want {
+	if got, want := tc.timeLabel.Text(), "01:00 / 01:00"; got != want {
 		t.Errorf("label = %q mid-drag, want the preview %q to survive the tick", got, want)
 	}
 }
@@ -82,10 +81,10 @@ func TestSeekBarResumesAfterRelease(t *testing.T) {
 	tc.seekBar.DragEnd()
 
 	tc.SetTime(30*time.Second, time.Minute)
-	if got, want := tc.seekBar.Value, 0.5; got != want {
+	if got, want := tc.seekBar.Value(), 0.5; got != want {
 		t.Errorf("thumb = %v after release, want ticks to move it to %v", got, want)
 	}
-	if got, want := tc.timeLabel.Text, "00:30 / 01:00"; got != want {
+	if got, want := tc.timeLabel.Text(), "00:30 / 01:00"; got != want {
 		t.Errorf("label = %q after release, want %q", got, want)
 	}
 }
@@ -95,7 +94,7 @@ func TestSeekBarResumesAfterRelease(t *testing.T) {
 func TestSeekBarTapSeeksOnce(t *testing.T) {
 	tc := NewTransportControls()
 	var seeks []time.Duration
-	tc.OnSeek = func(pos time.Duration) { seeks = append(seeks, pos) }
+	tc.SetOnSeek(func(pos time.Duration) { seeks = append(seeks, pos) })
 	tc.SetTime(0, time.Minute)
 
 	tc.seekBar.Resize(geo.NewSize(200, tc.seekBar.MinSize().Height))
@@ -115,12 +114,12 @@ func TestSeekBarTapSeeksOnce(t *testing.T) {
 func TestLiveLabelSurvivesTimeUpdates(t *testing.T) {
 	tc := NewTransportControls()
 	tc.SetSeekable(false)
-	if got, want := tc.timeLabel.Text, "live"; got != want {
+	if got, want := tc.timeLabel.Text(), "live"; got != want {
 		t.Fatalf("label = %q after SetSeekable(false), want %q", got, want)
 	}
 
 	tc.SetTime(7*time.Second, 0)
-	if got, want := tc.timeLabel.Text, "live · 00:07"; got != want {
+	if got, want := tc.timeLabel.Text(), "live · 00:07"; got != want {
 		t.Errorf("label = %q after a tick, want %q", got, want)
 	}
 }
@@ -130,20 +129,20 @@ func TestLiveLabelSurvivesTimeUpdates(t *testing.T) {
 func TestMuteButtonTogglesVolume(t *testing.T) {
 	tc := NewTransportControls()
 	var got []float64
-	tc.OnVolume = func(v float64) { got = append(got, v) }
+	tc.SetOnVolume(func(v float64) { got = append(got, v) })
 
 	tc.SetVolume(0.8)
-	tc.muteBtn.OnTapped() // mute
-	if tc.volumeBar.Value != 0 {
-		t.Errorf("volume = %v after mute, want 0", tc.volumeBar.Value)
+	tc.muteBtn.OnTapped()() // mute
+	if tc.volumeBar.Value() != 0 {
+		t.Errorf("volume = %v after mute, want 0", tc.volumeBar.Value())
 	}
 	if !tc.muted {
 		t.Error("muted flag not set")
 	}
 
-	tc.muteBtn.OnTapped() // unmute
-	if tc.volumeBar.Value != 0.8 {
-		t.Errorf("volume = %v after unmute, want the previous 0.8", tc.volumeBar.Value)
+	tc.muteBtn.OnTapped()() // unmute
+	if tc.volumeBar.Value() != 0.8 {
+		t.Errorf("volume = %v after unmute, want the previous 0.8", tc.volumeBar.Value())
 	}
 	if tc.muted {
 		t.Error("muted flag still set after unmute")
@@ -155,15 +154,15 @@ func TestMuteButtonTogglesVolume(t *testing.T) {
 
 func TestMuteIconReflectsState(t *testing.T) {
 	tc := NewTransportControls()
-	if tc.muteBtn.Icon != theme.VolumeUpIcon() {
+	if tc.muteBtn.Icon() != theme.VolumeUpIcon() {
 		t.Error("expected the unmuted icon initially")
 	}
-	tc.muteBtn.OnTapped()
-	if tc.muteBtn.Icon != theme.VolumeMuteIcon() {
+	tc.muteBtn.OnTapped()()
+	if tc.muteBtn.Icon() != theme.VolumeMuteIcon() {
 		t.Error("expected the muted icon after tapping")
 	}
-	tc.muteBtn.OnTapped()
-	if tc.muteBtn.Icon != theme.VolumeUpIcon() {
+	tc.muteBtn.OnTapped()()
+	if tc.muteBtn.Icon() != theme.VolumeUpIcon() {
 		t.Error("expected the unmuted icon after tapping again")
 	}
 }
@@ -171,12 +170,12 @@ func TestMuteIconReflectsState(t *testing.T) {
 // TestDraggingVolumeToZeroMutes keeps the button in step with the slider.
 func TestDraggingVolumeToZeroMutes(t *testing.T) {
 	tc := NewTransportControls()
-	tc.volumeBar.OnChanged(0)
-	if !tc.muted || tc.muteBtn.Icon != theme.VolumeMuteIcon() {
+	tc.volumeBar.OnChanged()(0)
+	if !tc.muted || tc.muteBtn.Icon() != theme.VolumeMuteIcon() {
 		t.Error("dragging the slider to zero should present as muted")
 	}
-	tc.volumeBar.OnChanged(0.5)
-	if tc.muted || tc.muteBtn.Icon != theme.VolumeUpIcon() {
+	tc.volumeBar.OnChanged()(0.5)
+	if tc.muted || tc.muteBtn.Icon() != theme.VolumeUpIcon() {
 		t.Error("dragging back up should clear the muted state")
 	}
 }
@@ -186,8 +185,8 @@ func TestDraggingVolumeToZeroMutes(t *testing.T) {
 func TestUnmuteFromZeroFallsBackToFull(t *testing.T) {
 	tc := NewTransportControls()
 	tc.SetVolume(0)
-	tc.muteBtn.OnTapped() // "unmute" — SetVolume(0) already marked it muted
-	if tc.volumeBar.Value == 0 {
+	tc.muteBtn.OnTapped()() // "unmute" — SetVolume(0) already marked it muted
+	if tc.volumeBar.Value() == 0 {
 		t.Error("unmuting from zero must restore an audible level")
 	}
 }
@@ -197,15 +196,15 @@ func TestUnmuteFromZeroFallsBackToFull(t *testing.T) {
 func TestResetClearsSeekBar(t *testing.T) {
 	tc := NewTransportControls()
 	tc.SetTime(30*time.Second, 60*time.Second)
-	if tc.seekBar.Value == 0 {
+	if tc.seekBar.Value() == 0 {
 		t.Fatal("precondition: seek bar should be mid-track")
 	}
 
 	tc.Reset()
-	if tc.seekBar.Value != 0 {
-		t.Errorf("seek bar = %v after Reset, want 0", tc.seekBar.Value)
+	if tc.seekBar.Value() != 0 {
+		t.Errorf("seek bar = %v after Reset, want 0", tc.seekBar.Value())
 	}
-	if got, want := tc.timeLabel.Text, "00:00 / 01:00"; got != want {
+	if got, want := tc.timeLabel.Text(), "00:00 / 01:00"; got != want {
 		t.Errorf("time label = %q, want %q", got, want)
 	}
 }
@@ -216,7 +215,7 @@ func TestResetKeepsDuration(t *testing.T) {
 	tc := NewTransportControls()
 	tc.SetTime(10*time.Second, 2*time.Minute)
 	tc.Reset()
-	if got, want := tc.timeLabel.Text, "00:00 / 02:00"; got != want {
+	if got, want := tc.timeLabel.Text(), "00:00 / 02:00"; got != want {
 		t.Errorf("time label = %q, want %q", got, want)
 	}
 }
@@ -240,10 +239,8 @@ func TestFormatDurationHours(t *testing.T) {
 func laidOutControls(t *testing.T, width float32) (*TransportControls, geo.Size) {
 	t.Helper()
 	tc := NewTransportControls()
-	tc.Resize(geo.NewSize(width, 0)) // gives the height its rows
-	size := geo.NewSize(width, tc.MinSize().Height)
+	size := geo.NewSize(width, tc.HeightForWidth(width))
 	tc.Resize(size)
-	test.TempWidgetRenderer(t, tc).Layout(size)
 	return tc, size
 }
 

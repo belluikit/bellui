@@ -15,7 +15,7 @@ import (
 	"errors"
 	"unsafe"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // setupSession sets the iOS audio session to Playback before the device

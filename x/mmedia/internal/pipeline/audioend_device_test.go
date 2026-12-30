@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/audio"
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/audio"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
 )
 
 // coverMP3 is 3 s of tone with cover art; see mkcover.sh beside it.

@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/mmedia"
+	"github.com/belluikit/bellui/x/mmedia/v2"
 )
 
 // An app can build a subtitle track itself and hand it to LoadTrack (#339).
@@ -31,8 +31,8 @@ func TestSubtitleOverlay_LoadTrackFromApp(t *testing.T) {
 
 	shown := func() string {
 		for _, o := range test.LaidOutObjects(so) {
-			if txt, ok := o.(*canvas.Text); ok && txt.Text != "" {
-				return txt.Text
+			if txt, ok := o.(*canvas.Text); ok && txt.Text() != "" {
+				return txt.Text()
 			}
 		}
 		return ""

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
 )
 
 const (
@@ -175,8 +175,8 @@ func TestSeekBarDisabledForLiveSource(t *testing.T) {
 	if !tc.seekBar.Disabled() {
 		t.Error("seek bar should be disabled for a live source")
 	}
-	if tc.timeLabel.Text != "live" {
-		t.Errorf("time label = %q, want %q", tc.timeLabel.Text, "live")
+	if tc.timeLabel.Text() != "live" {
+		t.Errorf("time label = %q, want %q", tc.timeLabel.Text(), "live")
 	}
 
 	// A live source still reports elapsed time; it just has no total. The marker
@@ -184,10 +184,10 @@ func TestSeekBarDisabledForLiveSource(t *testing.T) {
 	// time alone meant "live" vanished the instant playback started and was only
 	// ever visible in the pre-roll.
 	tc.SetTime(42*time.Second, 0)
-	if got, want := tc.timeLabel.Text, "live · 00:42"; got != want {
+	if got, want := tc.timeLabel.Text(), "live · 00:42"; got != want {
 		t.Errorf("time label = %q, want %q (marker plus elapsed)", got, want)
 	}
-	if tc.seekBar.Value != 0 {
+	if tc.seekBar.Value() != 0 {
 		t.Error("a live source must not move the seek bar")
 	}
 

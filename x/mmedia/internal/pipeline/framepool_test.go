@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // The decode-ahead queue is sized by memory (#110): 120 frames of 1080p were

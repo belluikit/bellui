@@ -1,0 +1,6 @@
+details {
+  name = "playprobe"
+  id = "io.bellui.playprobe"
+  version = "1.0.0"
+  build = 1
+}

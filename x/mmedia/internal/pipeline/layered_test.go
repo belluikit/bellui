@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // The layers of the layered-source tests (source/testdata/mklayers.sh).

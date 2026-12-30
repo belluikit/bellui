@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/x/mmedia/internal/pipeline"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/pipeline"
 )
 
 // clipPipeline stands in for an audio pipeline with shortClip, which needs no
@@ -107,13 +107,13 @@ func TestAudioPlayerAttachesWithoutInterrupting(t *testing.T) {
 	if first.Playback() != nil {
 		t.Error("Playback is not nil after Detach")
 	}
-	label := first.controls.timeLabel.Text
+	label := first.controls.timeLabel.Text()
 	before := pb.CurrentTime()
 	time.Sleep(300 * time.Millisecond)
 	if !pb.IsPlaying() || pb.CurrentTime() <= before {
 		t.Fatalf("Detach interrupted playback: playing %v, time %v then %v", pb.IsPlaying(), before, pb.CurrentTime())
 	}
-	if first.controls.timeLabel.Text != label {
+	if first.controls.timeLabel.Text() != label {
 		t.Error("a detached widget still shows the playback's time")
 	}
 	first.Play() // detached: does nothing, and must not panic

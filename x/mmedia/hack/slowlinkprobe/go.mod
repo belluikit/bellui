@@ -1,10 +1,10 @@
 // Separate module so it stays out of x/mmedia's coverage, like the other
 // probes here.
-module github.com/belluikit/bellui/x/mmedia/hack/slowlinkprobe
+module github.com/belluikit/bellui/x/mmedia/v2/hack/slowlinkprobe
 
 go 1.26.2
 
-require github.com/belluikit/bellui/x/mmedia v0.0.0
+require github.com/belluikit/bellui/x/mmedia/v2 v2.0.0
 
 require (
 	github.com/belluikit/goffmpeg v0.15.0 // indirect
@@ -22,4 +22,4 @@ require (
 	github.com/ebitengine/purego v0.11.0 // indirect
 )
 
-replace github.com/belluikit/bellui/x/mmedia => ../..
+replace github.com/belluikit/bellui/x/mmedia/v2 => ../..

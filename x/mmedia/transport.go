@@ -3,7 +3,7 @@ package mmedia
 import (
 	"sync"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/pipeline"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/pipeline"
 )
 
 // transport orders a player's Play, Pause, Stop and Close against the restart

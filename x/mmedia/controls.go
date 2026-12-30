@@ -4,11 +4,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const (
@@ -34,26 +35,14 @@ const liveLabel = "live"
 // phone the hardware buttons do not move the slider, and the slider does not
 // move the device volume. That is deliberate (#1095).
 type TransportControls struct {
-	widget.BaseWidget
+	widget.DisableableWidget // see Disable
 
-	disabled bool // see Disable
+	onPlay, onPause, onStop, onScrubEnd callback[func()]
+	onSeek, onScrub                     callback[func(time.Duration)]
+	onVolume                            callback[func(float64)]
 
-	OnPlay   func()
-	OnPause  func()
-	OnStop   func()
-	OnSeek   func(time.Duration)
-	OnVolume func(float64)
-
-	// OnScrub is called with the position under the pointer as it moves across
-	// the seek bar, and OnScrubEnd when it leaves. Neither is a seek: they exist
-	// so a player can show what is at that position before the user commits to
-	// going there.
-	//
-	// They fire on hover rather than on drag, which is what makes a preview
-	// worth having — the point is to look before committing. Dragging reports
-	// through OnChanged/OnChangeEnded as before.
-	OnScrub    func(time.Duration)
-	OnScrubEnd func()
+	bar  core.CanvasObject // the controls themselves
+	root *bellui.Container // the bar, and the preview when there is one
 
 	playBtn   *widget.Button
 	stopBtn   *widget.Button
@@ -90,40 +79,33 @@ func NewTransportControls() *TransportControls {
 
 	tc.playBtn = widget.NewButtonWithIcon("", theme.MediaPlayIcon(), func() {
 		if tc.playing {
-			if tc.OnPause != nil {
-				tc.OnPause()
-			}
+			tc.onPause.fire(func(f func()) { f() })
 		} else {
-			if tc.OnPlay != nil {
-				tc.OnPlay()
-			}
+			tc.onPlay.fire(func(f func()) { f() })
 		}
 	})
 
 	tc.stopBtn = widget.NewButtonWithIcon("", theme.MediaStopIcon(), func() {
-		if tc.OnStop != nil {
-			tc.OnStop()
-		}
+		tc.onStop.fire(func(f func()) { f() })
 	})
 
 	tc.seekBar = widget.NewSlider(0, 1)
-	tc.seekBar.Step = 0.001
+	tc.seekBar.SetStep(0.001)
 	// Dragging only previews. OnChanged fires on every drag increment, and with
 	// Step = 0.001 one gesture across a long video produces hundreds of them —
 	// each a full seek, which decodes and discards frames up to the target while
 	// holding the pipeline's decode lock. The label moves here; the seek waits.
-	tc.seekBar.OnChanged = func(v float64) {
-		tc.previewTime(v)
-	}
+	tc.seekBar.SetOnChanged(tc.previewTime)
 	// OnChangeEnded fires once, on DragEnd or Tapped, so a whole gesture costs
 	// exactly one seek.
-	tc.seekBar.OnChangeEnded = func(v float64) {
-		if tc.OnSeek != nil && tc.duration > 0 {
-			tc.OnSeek(time.Duration(v * float64(tc.duration)))
+	tc.seekBar.SetOnChangeEnded(func(v float64) {
+		if tc.duration > 0 {
+			at := time.Duration(v * float64(tc.duration))
+			tc.onSeek.fire(func(f func(time.Duration)) { f(at) })
 		}
-	}
-	tc.seekBar.OnHover = tc.scrubTo
-	tc.seekBar.OnHoverEnd = tc.endScrub
+	})
+	tc.seekBar.SetOnHover(tc.scrubTo)
+	tc.seekBar.SetOnHoverEnd(tc.endScrub)
 
 	tc.muteBtn = widget.NewButtonWithIcon("", theme.VolumeUpIcon(), func() {
 		if tc.muted {
@@ -134,26 +116,29 @@ func NewTransportControls() *TransportControls {
 			tc.applyVolume(restore)
 			return
 		}
-		tc.preMute = tc.volumeBar.Value
+		tc.preMute = tc.volumeBar.Value()
 		tc.applyVolume(0)
 	})
 
 	tc.preMute = 1.0
 	tc.volumeBar = widget.NewSlider(0, 1)
-	tc.volumeBar.Value = 1.0
-	tc.volumeBar.Step = 0.01
-	tc.volumeBar.OnChanged = func(v float64) {
+	tc.volumeBar.SetValueSilently(1)
+	tc.volumeBar.SetStep(0.01)
+	tc.volumeBar.SetOnChanged(func(v float64) {
 		// Dragging to zero is a mute too, so keep the button in step.
 		tc.setMuted(v <= 0)
 		if v > 0 {
 			tc.preMute = v
 		}
-		if tc.OnVolume != nil {
-			tc.OnVolume(v)
-		}
-	}
+		tc.fireVolume(v)
+	})
 
 	tc.timeLabel = widget.NewLabel("00:00 / 00:00")
+
+	buttons := container.NewHBox(tc.playBtn, tc.stopBtn)
+	tc.bar = container.New(&transportLayout{controls: tc, buttons: buttons},
+		buttons, tc.timeLabel, tc.seekBar, tc.muteBtn, tc.volumeBar)
+	tc.root = container.New(&scrubPreviewLayout{controls: tc}, tc.bar)
 
 	tc.ExtendBaseWidget(tc)
 	return tc
@@ -211,12 +196,9 @@ func (tc *TransportControls) scrubTo(v float64) {
 		tc.previewShown = true
 		tc.preview.Show()
 	}
-	if tc.OnScrub != nil {
-		tc.OnScrub(time.Duration(tc.previewAt * float64(tc.duration)))
-	}
-	if tc.preview != nil {
-		tc.Refresh()
-	}
+	tc.placePreview(tc.root.Size().Width)
+	at := time.Duration(tc.previewAt * float64(tc.duration))
+	tc.onScrub.fire(func(f func(time.Duration)) { f(at) })
 }
 
 // endScrub takes the preview down again. It fires even when the pointer leaves
@@ -225,11 +207,8 @@ func (tc *TransportControls) endScrub() {
 	if tc.preview != nil && tc.previewShown {
 		tc.previewShown = false
 		tc.preview.Hide()
-		tc.Refresh()
 	}
-	if tc.OnScrubEnd != nil {
-		tc.OnScrubEnd()
-	}
+	tc.onScrubEnd.fire(func(f func()) { f() })
 }
 
 // SetScrubPreview installs the object to float above the seek bar while the
@@ -252,7 +231,14 @@ func (tc *TransportControls) SetScrubPreview(obj core.CanvasObject, size geo.Siz
 	// Deliberately not hiding an already-shown preview: this is also how a
 	// resize arrives, when the first decoded frame replaces the placeholder's
 	// guessed aspect ratio, and that happens mid-hover.
-	tc.Refresh()
+	//
+	// The preview is a child of its own, so nothing about the controls moves. It
+	// comes last to be painted over them.
+	if obj == nil {
+		tc.root.SetObjects(tc.bar)
+	} else {
+		tc.root.SetObjects(tc.bar, obj)
+	}
 }
 
 func clampUnit(v float64) float64 {
@@ -285,14 +271,16 @@ func (tc *TransportControls) SetVolume(v float64) {
 }
 
 // applyVolume moves the slider and notifies, used by the mute toggle. The move
-// itself is silent and OnVolume is called directly: the notification belongs to
+// itself is silent and the change is reported directly: the notification belongs to
 // the button press, not to the slider having been repositioned.
 func (tc *TransportControls) applyVolume(v float64) {
 	tc.volumeBar.SetValueSilently(v)
 	tc.setMuted(v <= 0)
-	if tc.OnVolume != nil {
-		tc.OnVolume(v)
-	}
+	tc.fireVolume(v)
+}
+
+func (tc *TransportControls) fireVolume(v float64) {
+	tc.onVolume.fire(func(f func(float64)) { f(v) })
 }
 
 // setMuted updates the toggle state and its icon.
@@ -334,18 +322,7 @@ const scrubPreviewGap = 6
 
 // CreateRenderer returns the Bellui renderer for this widget.
 func (tc *TransportControls) CreateRenderer() core.WidgetRenderer {
-	buttons := container.NewHBox(tc.playBtn, tc.stopBtn)
-	bar := container.New(&transportLayout{controls: tc, buttons: buttons},
-		buttons, tc.timeLabel, tc.seekBar, tc.muteBtn, tc.volumeBar)
-	if tc.preview == nil {
-		return widget.NewSimpleRenderer(bar)
-	}
-
-	// The bar keeps its own Border layout untouched; the preview is placed by a
-	// wrapper around it, so nothing about the existing controls moves.
-	return widget.NewSimpleRenderer(
-		container.New(&scrubPreviewLayout{controls: tc}, bar, tc.preview),
-	)
+	return widget.NewSimpleRenderer(tc.root)
 }
 
 // scrubPreviewLayout gives the bar the whole widget and floats the preview
@@ -363,35 +340,33 @@ type scrubPreviewLayout struct {
 }
 
 func (l *scrubPreviewLayout) Layout(objects []core.CanvasObject, size geo.Size) {
-	if len(objects) < 2 {
+	if len(objects) == 0 {
 		return
 	}
-	bar, preview := objects[0], objects[1]
-	bar.Resize(size)
-	bar.Move(geo.NewPos(0, 0))
+	objects[0].Resize(size)
+	objects[0].Move(geo.NewPos(0, 0))
+	l.controls.placePreview(size.Width)
+}
 
-	tc := l.controls
-	if !tc.previewShown {
+// placePreview puts the preview over the position under the pointer, inside
+// controls of the given width. The layout calls it, and so does each move of the
+// pointer, which changes nothing else.
+func (tc *TransportControls) placePreview(width float32) {
+	if tc.preview == nil || !tc.previewShown {
 		return
 	}
 
 	pw, ph := tc.previewSize.Width, tc.previewSize.Height
-	// The seek bar sits inside the bar's own Border layout, and the bar is at
-	// the origin of this container, so the slider's position is already in these
-	// coordinates.
+	// The bar is at the origin of the container the preview is in, so the
+	// slider's position is already in these coordinates.
 	track := tc.seekBar.Size().Width
 	x := tc.seekBar.Position().X + float32(tc.previewAt)*track - pw/2
 	// Kept inside the widget: a preview half off the window is worse than one
 	// no longer exactly over the thumb.
-	if maxX := size.Width - pw; x > maxX {
-		x = maxX
-	}
-	if x < 0 {
-		x = 0
-	}
+	x = max(min(x, width-pw), 0)
 
-	preview.Resize(geo.NewSize(pw, ph))
-	preview.Move(geo.NewPos(x, -ph-scrubPreviewGap))
+	tc.preview.Resize(tc.previewSize)
+	tc.preview.Move(geo.NewPos(x, -ph-scrubPreviewGap))
 }
 
 // MinSize reports the bar's own minimum. The preview deliberately contributes
@@ -402,6 +377,13 @@ func (l *scrubPreviewLayout) MinSize(objects []core.CanvasObject) geo.Size {
 		return geo.Size{}
 	}
 	return objects[0].MinSize()
+}
+
+func (l *scrubPreviewLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	if len(objects) == 0 {
+		return 0
+	}
+	return objects[0].HeightForWidth(width)
 }
 
 // transportLayout puts the controls in one row when the seek bar has room
@@ -457,8 +439,21 @@ func (l *transportLayout) Layout(_ []core.CanvasObject, size geo.Size) {
 	centred(tc.muteBtn, size.Width-width-pad-mute.Width, mute)
 }
 
-func (l *transportLayout) MinSize([]core.CanvasObject) geo.Size {
-	return l.controls.MinSize()
+// MinSize is the narrowest the controls can be, and the two rows they take then.
+func (l *transportLayout) MinSize(objects []core.CanvasObject) geo.Size {
+	width := l.controls.fixedWidth()
+	return geo.NewSize(width, l.HeightForWidth(objects, width))
+}
+
+// HeightForWidth is the height of one row at a width that fits everything in
+// one, and of two below it.
+func (l *transportLayout) HeightForWidth(_ []core.CanvasObject, width float32) float32 {
+	tc := l.controls
+	row := max(tc.playBtn.MinSize().Height, tc.timeLabel.MinSize().Height, tc.muteBtn.MinSize().Height)
+	if !tc.oneRow(width) {
+		row += tc.seekBar.MinSize().Height
+	}
+	return row
 }
 
 // fixedWidth is what the controls other than the seek bar and volume slider
@@ -470,27 +465,6 @@ func (tc *TransportControls) fixedWidth() float32 {
 // oneRow reports whether every control fits one row at this width.
 func (tc *TransportControls) oneRow(width float32) bool {
 	return width >= tc.fixedWidth()+volumeBarWidth+seekBarMinWidth+theme.Padding()
-}
-
-// MinSize returns the minimum size of the controls. The height follows the
-// width they have, so it is two rows until they have been given one that fits
-// everything in a row.
-func (tc *TransportControls) MinSize() geo.Size {
-	row := max(tc.playBtn.MinSize().Height, tc.timeLabel.MinSize().Height, tc.muteBtn.MinSize().Height)
-	if !tc.oneRow(tc.Size().Width) {
-		row += tc.seekBar.MinSize().Height
-	}
-	return geo.NewSize(tc.fixedWidth(), row)
-}
-
-// Resize also lets the parent know when the width moves the controls between
-// one row and two, since that changes their height.
-func (tc *TransportControls) Resize(size geo.Size) {
-	changed := tc.oneRow(tc.Size().Width) != tc.oneRow(size.Width)
-	tc.BaseWidget.Resize(size)
-	if changed {
-		tc.Refresh()
-	}
 }
 
 func formatDuration(d time.Duration) string {

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/audio"
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
-	"github.com/belluikit/bellui/x/mmedia/internal/pipeline"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/audio"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/pipeline"
 )
 
 // refuseDevice makes every player built during the test fail to open the

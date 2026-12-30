@@ -5,12 +5,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/pipeline"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/pipeline"
 )
 
 // AudioPlayer is a Bellui widget that provides audio playback with transport controls.
@@ -23,9 +23,7 @@ import (
 // playback that outlives a screen, the app opens the AudioPlayback itself and
 // shows it with [NewAudioPlayerFor]; that widget's Close only detaches it.
 type AudioPlayer struct {
-	widget.BaseWidget
-
-	disabled bool // see Disable
+	widget.DisableableWidget // see Disable
 
 	controls *TransportControls
 
@@ -92,15 +90,23 @@ func newAudioPlayerFromPipeline(pipe *pipeline.Pipeline, o *options) (*AudioPlay
 // it was: attaching neither starts, stops nor rewinds it. The widget follows
 // pb until [AudioPlayer.Detach] or Close, and neither closes pb, so a screen
 // can come and go while the song plays on. A nil pb gives a detached widget.
-func NewAudioPlayerFor(pb *AudioPlayback) *AudioPlayer {
+//
+// It can be called on any goroutine, as the constructors of the other players
+// can: the widget is made on the main one.
+func NewAudioPlayerFor(pb *AudioPlayback) (ap *AudioPlayer) {
+	bellui.RunOnMain(func() { ap = newAudioPlayerFor(pb) })
+	return ap
+}
+
+func newAudioPlayerFor(pb *AudioPlayback) *AudioPlayer {
 	ap := &AudioPlayer{pb: pb}
 
 	ap.controls = NewTransportControls()
-	ap.controls.OnPlay = func() { ap.Play() }
-	ap.controls.OnPause = func() { ap.Pause() }
-	ap.controls.OnStop = func() { ap.Stop() }
-	ap.controls.OnSeek = func(pos time.Duration) { ap.Seek(pos) }
-	ap.controls.OnVolume = func(v float64) { ap.SetVolume(v) }
+	ap.controls.SetOnPlay(ap.Play)
+	ap.controls.SetOnPause(ap.Pause)
+	ap.controls.SetOnStop(ap.Stop)
+	ap.controls.SetOnSeek(ap.Seek)
+	ap.controls.SetOnVolume(ap.SetVolume)
 
 	if pb != nil {
 		// A source with no duration is live: nothing to seek within.
@@ -284,7 +290,7 @@ func (ap *AudioPlayer) showVolume(pb *AudioPlayback, v float64) {
 // CreateRenderer returns the Bellui widget renderer.
 func (ap *AudioPlayer) CreateRenderer() core.WidgetRenderer {
 	titleLabel := widget.NewLabel("Audio Player")
-	titleLabel.TextStyle = bellui.TextStyle{Bold: true}
+	titleLabel.SetTextStyle(bellui.TextStyle{Bold: true})
 
 	content := container.NewVBox(
 		titleLabel,

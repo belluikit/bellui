@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // NetworkBuffer is how much of an http or https file is fetched ahead of what

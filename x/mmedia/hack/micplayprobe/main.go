@@ -60,12 +60,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/mmedia"
+	"github.com/belluikit/bellui/x/mmedia/v2"
 )
 
 const (
@@ -90,7 +90,7 @@ func main() {
 	a := app.New()
 	w := a.NewWindow("micplayprobe")
 	status := widget.NewLabel("starting…")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	w.SetContent(container.NewVBox(widget.NewLabel("micplayprobe (#1188)"), status))
 
 	show := func(s string) { bellui.Do(func() { status.SetText(s) }) }

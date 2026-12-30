@@ -4,11 +4,11 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/belluikit/goffmpeg"
 )
@@ -47,26 +47,18 @@ const (
 type CaptureSelect struct {
 	widget.BaseWidget
 
-	// OnChosen is called with the device the user picked. It runs on the main
-	// goroutine, so anything slow — MediaPlayer.SetCaptureDevice among them —
-	// belongs in a goroutine of its own.
-	OnChosen func(CaptureDevice)
-
-	// ProbeDepth is how many indices Scan tries when this platform cannot
-	// enumerate. Zero means defaultProbeDepth.
-	ProbeDepth int
+	onChosen callback[func(CaptureDevice)]
 
 	sel     *widget.Select
 	scanBtn *widget.Button
 
-	mu sync.Mutex
-	// devices is the list behind the dropdown, index-aligned with sel.Options.
+	mu         sync.Mutex // Reload and Scan run on goroutines of the app
+	probeDepth int        // 0 for defaultProbeDepth
+	// devices is the list behind the dropdown, index-aligned with sel.Options().
 	devices []CaptureDevice
 	// current is the device in use, kept in the list even when discovery cannot
 	// see it. See SetCurrent.
 	current *CaptureDevice
-	// quiet suppresses OnChosen while the selection is being set from code.
-	quiet bool
 	// probes reports whether this platform needs the Scan button at all.
 	probes bool
 	// err records why the last discovery attempt found nothing.
@@ -79,10 +71,11 @@ type CaptureSelect struct {
 // On a platform that cannot enumerate — macOS — the list starts empty and the
 // Scan button appears. Nothing is opened until the user presses it.
 func NewCaptureSelect(onChosen func(CaptureDevice)) *CaptureSelect {
-	s := &CaptureSelect{OnChosen: onChosen}
+	s := &CaptureSelect{}
+	s.SetOnChosen(onChosen)
 
 	s.sel = widget.NewSelect(nil, s.chosen)
-	s.sel.PlaceHolder = captureSelectPlaceholder
+	s.sel.SetPlaceHolder(captureSelectPlaceholder)
 
 	s.scanBtn = widget.NewButton(captureSelectScan, func() {
 		// A probe is a series of real device opens. Off the main goroutine, or
@@ -98,8 +91,8 @@ func NewCaptureSelect(onChosen func(CaptureDevice)) *CaptureSelect {
 		}()
 	})
 
-	s.Reload()
 	s.ExtendBaseWidget(s)
+	s.Reload()
 	return s
 }
 
@@ -134,7 +127,7 @@ func (s *CaptureSelect) Reload() {
 // It blocks. The Scan button runs it in a goroutine; a caller driving it
 // directly should do the same.
 func (s *CaptureSelect) Scan() {
-	depth := s.ProbeDepth
+	depth := s.ProbeDepth()
 	if depth <= 0 {
 		depth = defaultProbeDepth
 	}
@@ -197,23 +190,16 @@ func (s *CaptureSelect) publish(devs []CaptureDevice, err error, keepList bool) 
 	s.mu.Unlock()
 
 	bellui.Do(func() {
-		s.mu.Lock()
-		s.quiet = true
-		s.mu.Unlock()
-
-		s.sel.PlaceHolder = captureSelectPlaceholder
 		if empty {
-			s.sel.PlaceHolder = captureSelectEmpty
+			s.sel.SetPlaceHolder(captureSelectEmpty)
+		} else {
+			s.sel.SetPlaceHolder(captureSelectPlaceholder)
 		}
 		s.sel.SetOptions(labels)
 		if selected != "" {
-			s.sel.SetSelected(selected)
+			// Silently: the choice was made before, and only the user's are reported.
+			s.sel.SetSelectedSilently(selected)
 		}
-
-		s.mu.Lock()
-		s.quiet = false
-		s.mu.Unlock()
-		s.Refresh()
 	})
 }
 
@@ -260,7 +246,6 @@ func captureLabel(d CaptureDevice) string {
 // chosen maps the dropdown's text back to a device and reports it.
 func (s *CaptureSelect) chosen(label string) {
 	s.mu.Lock()
-	quiet := s.quiet
 	var picked *CaptureDevice
 	for i := range s.devices {
 		if captureLabel(s.devices[i]) == label {
@@ -268,16 +253,15 @@ func (s *CaptureSelect) chosen(label string) {
 			break
 		}
 	}
-	if !quiet && picked != nil {
-		d := *picked
-		s.current = &d
-	}
-	s.mu.Unlock()
-
-	if quiet || picked == nil || s.OnChosen == nil {
+	if picked == nil {
+		s.mu.Unlock()
 		return
 	}
-	s.OnChosen(*picked)
+	d := *picked
+	s.current = &d
+	s.mu.Unlock()
+
+	s.onChosen.fire(func(f func(CaptureDevice)) { f(d) })
 }
 
 // CreateRenderer returns the Bellui renderer for this widget.
@@ -312,5 +296,10 @@ func (s *CaptureSelect) MinSize() geo.Size {
 	}
 	return min
 }
+
+// HeightForWidth is the height of the picker, which is the same at every width.
+//
+// Since: 2.0
+func (s *CaptureSelect) HeightForWidth(float32) float32 { return s.MinSize().Height }
 
 var _ core.Widget = (*CaptureSelect)(nil)

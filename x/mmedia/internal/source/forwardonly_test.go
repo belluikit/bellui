@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
 )
 
 // longNoise is a minute and a half of noise in MP3 frames, 730 KB, or as a

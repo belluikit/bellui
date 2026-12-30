@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
 )
 
 // SetLoop while the clip keeps ending: the end callback reads the loop flag
@@ -68,6 +68,7 @@ func TestSubtitlesKeepTheAppsTimeCallback(t *testing.T) {
 	}
 	defer mp.Close()
 	mp.Play()
+	bellui.DoAndWait(func() {}) // tells the race detector that the test waits now
 	time.Sleep(250 * time.Millisecond)
 
 	so := NewSubtitleOverlay()
@@ -76,13 +77,14 @@ func TestSubtitlesKeepTheAppsTimeCallback(t *testing.T) {
 	}
 	MediaPlayerWithSubtitles(mp, so)
 	attached := appTicks.Load()
+	bellui.DoAndWait(func() {})
 	time.Sleep(400 * time.Millisecond)
 
 	if got := appTicks.Load(); got <= attached {
 		t.Errorf("WithOnTimeUpdate stopped once subtitles were attached: %d ticks before, %d after", attached, got)
 	}
 	var text string
-	bellui.DoAndWait(func() { text = so.label.Text })
+	bellui.DoAndWait(func() { text = so.label.Text() })
 	if text != "hello" {
 		t.Errorf("subtitle shows %q, want %q", text, "hello")
 	}
@@ -114,7 +116,7 @@ func TestScrubPreviewMeasuresTheLabelOnMain(t *testing.T) {
 		}
 	}()
 	for i := range 200 {
-		p.setTime(time.Duration(i) * time.Second)
+		bellui.DoAndWait(func() { p.setTime(time.Duration(i) * time.Second) })
 	}
 	wg.Wait()
 	if resizes.Load() == 0 {
