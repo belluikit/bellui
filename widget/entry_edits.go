@@ -13,8 +13,8 @@ import (
 // through the same gated, undo-recorded paths interactive edits use.
 
 // LineCount returns the number of logical (newline-delimited) lines in the
-// entry's content; an empty entry has one line. Under [Entry.DeferTextSync]
-// it reflects the live buffer, not the possibly-stale Text field, so a host
+// entry's content; an empty entry has one line. Under [Entry.SetDeferTextSync]
+// it counts the lines as they show, so a host
 // can size its gutter or scroll model against a deferred entry without
 // forcing a materialization. O(1) on the lazy single-segment path (the
 // buffer keeps a line index); O(content) otherwise.

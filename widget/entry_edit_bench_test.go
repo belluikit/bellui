@@ -85,7 +85,7 @@ func (w *benchWindow) Close() {
 // single-segment document, at the document head and at the tail (the tail
 // variant pins position independence — the pre-rope backing paid O(cursor
 // position) per keystroke). The per-keystroke floor is the single mandated
-// document materialization for the exported Entry.Text field (pre-rebrand tracker #382).
+// document materialization for the text of the entry (pre-rebrand tracker #382).
 func BenchmarkEntryTypeBigDoc(b *testing.B) {
 	for _, size := range benchDocSizes {
 		for _, pos := range []string{"head", "tail"} {
@@ -209,7 +209,7 @@ func BenchmarkEntryComposeBigDoc(b *testing.B) {
 
 // TestEntryTypeFlatLatency is the pre-rebrand tracker #382 Tier 2 acceptance gate: per-keystroke
 // cost must scale with the single mandated document materialization (one
-// alloc + memcpy for the exported Entry.Text field) and nothing else. It
+// alloc + memcpy for the text of the entry) and nothing else. It
 // asserts allocated bytes/op at 500k lines stay within ~12× of 50k lines
 // (10× the document size plus slack) and the alloc COUNT stays flat — the
 // stable, hardware-independent formulation of "flat latency". Wall-clock

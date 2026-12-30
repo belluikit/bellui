@@ -495,9 +495,8 @@ func (e *Entry) PerformAccessibleAction(name string) {
 }
 
 // AccessibleText returns the text assistive technology reads and navigates
-// (see [core.AccessibleTexter]). It reflects the live content — ahead of the
-// Text field under [Entry.DeferTextSync] — so offsets agree with the caret
-// and selection. Password entries return the mask characters, never the
+// (see [core.AccessibleTexter]). It is the content as it shows, also under
+// [Entry.SetDeferTextSync], so offsets agree with the caret and selection. Password entries return the mask characters, never the
 // secret; the rune length still matches.
 func (e *Entry) AccessibleText() string {
 	provider := e.textProvider()
@@ -1092,7 +1091,7 @@ func (e *Entry) Hide() {
 
 // Keyboard implements the Keyboardable interface
 func (e *Entry) Keyboard() mobile.KeyboardType {
-	// Showing the password clears Password, but what is typed is still secret:
+	// Showing the password clears e.password, but what is typed is still secret:
 	// the normal keyboard may be a third party's, and learns words. That goes
 	// before a multi-line field's Enter key, which Android's password keyboard
 	// doesn't have.

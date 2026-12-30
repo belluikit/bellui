@@ -126,8 +126,6 @@ And text entry: `Entry`, `NumericEntry`, `DateEntry`, `DateTimeEntry`, `SearchFi
   text is a number or a date. It is checked at once when the entry is showing.
 - **`OnCursorChanged` is called when the cursor moved.** In v1 it was also called when
   the cursor stayed where it was, at each refresh.
-- **`Password()` stays true while the user looks at the text** with the button of the
-  entry. In v1 the button cleared the field.
 - **`SetActionItem(nil)` brings the widget's own button back**, such as the calendar of
   a `DateEntry`.
 - **`BeforeChange`, `LineHighlighter` and `StyleOverlayForRow` are functions that
