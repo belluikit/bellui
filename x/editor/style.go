@@ -3,8 +3,8 @@ package editor
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // StyleRun represents a styled segment of text within a single line.

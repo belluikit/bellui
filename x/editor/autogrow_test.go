@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // MaxAutoGrowRows' zero value means the default cap of 50 rows, not

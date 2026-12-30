@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestUnderlineObjects(t *testing.T) {
@@ -21,10 +21,10 @@ func TestUnderlineObjects(t *testing.T) {
 		if !ok {
 			t.Fatalf("expected *canvas.Line, got %T", objs[0])
 		}
-		if ln.Position1.Y != ln.Position2.Y {
+		if ln.Position1().Y != ln.Position2().Y {
 			t.Error("solid underline should be horizontal")
 		}
-		if ln.StrokeColor != color.Color(red) {
+		if ln.StrokeColor() != color.Color(red) {
 			t.Error("underline color not applied")
 		}
 	})
@@ -38,10 +38,10 @@ func TestUnderlineObjects(t *testing.T) {
 		for i, o := range objs {
 			ln := o.(*canvas.Line)
 			if i == 0 {
-				minY, maxY = ln.Position1.Y, ln.Position1.Y
+				minY, maxY = ln.Position1().Y, ln.Position1().Y
 			}
-			minY = min(minY, min(ln.Position1.Y, ln.Position2.Y))
-			maxY = max(maxY, max(ln.Position1.Y, ln.Position2.Y))
+			minY = min(minY, min(ln.Position1().Y, ln.Position2().Y))
+			maxY = max(maxY, max(ln.Position1().Y, ln.Position2().Y))
 		}
 		if maxY <= minY {
 			t.Error("wavy underline should oscillate vertically")
@@ -78,7 +78,7 @@ func TestSpanObjects(t *testing.T) {
 		if !ok {
 			t.Fatalf("expected *canvas.Rectangle, got %T", objs[0])
 		}
-		if r.FillColor != color.Color(blue) {
+		if r.FillColor() != color.Color(blue) {
 			t.Error("background fill color not applied")
 		}
 	})
@@ -86,7 +86,7 @@ func TestSpanObjects(t *testing.T) {
 	t.Run("opaque background forces full alpha", func(t *testing.T) {
 		objs := spanObjects(DecoratedSpan{Kind: SpanBackground, Color: blue, Opaque: true}, rect)
 		r := objs[0].(*canvas.Rectangle)
-		if _, _, _, a := r.FillColor.RGBA(); a != 0xffff {
+		if _, _, _, a := r.FillColor().RGBA(); a != 0xffff {
 			t.Errorf("opaque background should be fully opaque, got alpha %d", a>>8)
 		}
 	})
@@ -94,7 +94,7 @@ func TestSpanObjects(t *testing.T) {
 	t.Run("box strokes without filling", func(t *testing.T) {
 		objs := spanObjects(DecoratedSpan{Kind: SpanBox, Color: blue}, rect)
 		r := objs[0].(*canvas.Rectangle)
-		if r.StrokeWidth <= 0 || r.StrokeColor == nil {
+		if r.StrokeWidth() <= 0 || r.StrokeColor() == nil {
 			t.Error("box should have a stroke")
 		}
 	})
@@ -109,7 +109,7 @@ func TestSpanObjects(t *testing.T) {
 	t.Run("nil color falls back to default", func(t *testing.T) {
 		objs := spanObjects(DecoratedSpan{Kind: SpanBackground}, rect)
 		r := objs[0].(*canvas.Rectangle)
-		if r.FillColor != color.Color(defaultSpanColor) {
+		if r.FillColor() != color.Color(defaultSpanColor) {
 			t.Error("nil span color should fall back to defaultSpanColor")
 		}
 	})
@@ -183,7 +183,7 @@ func TestApplyHighlighter_RichRunPassthrough(t *testing.T) {
 	})
 	e.applyHighlighter()
 
-	runs, _ := e.entry.LineHighlighter("hello", 0)
+	runs, _ := e.entry.LineHighlighter()("hello", 0)
 	if len(runs) != 1 {
 		t.Fatalf("expected 1 run, got %d", len(runs))
 	}

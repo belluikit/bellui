@@ -25,14 +25,14 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/editor"
-	"github.com/belluikit/bellui/x/editor/highlight/starlark"
+	"github.com/belluikit/bellui/x/editor/v2"
+	"github.com/belluikit/bellui/x/editor/v2/highlight/starlark"
 )
 
 // sample is a small strategy script with a secret to redact, a pre-collapsed
@@ -168,7 +168,7 @@ func main() {
 	w := a.NewWindow("fycoder — wasm F1–F5 acceptance harness")
 
 	status := widget.NewLabel("Ready — cursor 1,1")
-	status.TextStyle = bellui.TextStyle{Monospace: true}
+	status.SetTextStyle(bellui.TextStyle{Monospace: true})
 
 	ed := editor.NewEditor()
 	ed.Highlighter = starlark.New()

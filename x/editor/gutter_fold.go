@@ -3,9 +3,9 @@ package editor
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // FoldGutter draws fold/unfold chevrons in the gutter on foldable lines and
@@ -101,10 +101,12 @@ func chevron(size geo.Size, arm float32, folded bool, col color.Color) []core.Ca
 	}
 
 	a := canvas.NewLine(col)
-	a.StrokeWidth = stroke
-	a.Position1, a.Position2 = p1, apex
+	a.SetStrokeWidth(stroke)
+	a.SetPosition1(p1)
+	a.SetPosition2(apex)
 	b := canvas.NewLine(col)
-	b.StrokeWidth = stroke
-	b.Position1, b.Position2 = apex, p2
+	b.SetStrokeWidth(stroke)
+	b.SetPosition1(apex)
+	b.SetPosition2(p2)
 	return []core.CanvasObject{a, b}
 }

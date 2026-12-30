@@ -6,11 +6,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Code reads left to right in a right-to-left app (#1760): brackets are not
@@ -62,7 +62,7 @@ func TestEditor_PassesRunDirection(t *testing.T) {
 	e.Highlighter = dirHighlighter{bellui.TextDirectionFirstStrong}
 	e.SetText(`"مرحبا"`)
 	test.NewTempWindow(t, e) // the highlighter is wired when the editor first renders
-	runs, _ := e.entry.LineHighlighter(`"مرحبا"`, 0)
+	runs, _ := e.entry.LineHighlighter()(`"مرحبا"`, 0)
 	if assert.Len(t, runs, 1) {
 		assert.Equal(t, bellui.TextDirectionFirstStrong, runs[0].Direction)
 	}

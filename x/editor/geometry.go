@@ -3,8 +3,8 @@ package editor
 import (
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // TextRange is a half-open [Start, End) range over the document, in 0-based
@@ -82,7 +82,7 @@ func (e *Editor) lineCount() int {
 // is exactly one visual row. The editor's entry is always single-segment and
 // defaults to wrap-off, so this holds unless a wrap mode has been forced on.
 func (e *Editor) analyticGeometryOK() bool {
-	return e.entry.Wrapping != bellui.TextWrapWord && e.entry.Wrapping != bellui.TextWrapBreak
+	return e.entry.Wrapping() != bellui.TextWrapWord && e.entry.Wrapping() != bellui.TextWrapBreak
 }
 
 // rowWindow returns the logical rows visible in the viewport band
@@ -209,7 +209,7 @@ func (e *Editor) positionAtPoint(pos geo.Position) (row, col int, ok bool) {
 	// Raw read (pre-rebrand tracker #129): this is the hover/pointer render path, so it tolerates
 	// the deferred mode's bounded staleness (same-row, newline-free edits) —
 	// only the actively edited row's column mapping can be momentarily off.
-	lines := strings.Split(e.entry.Text, "\n")
+	lines := strings.Split(e.entry.Text(), "\n")
 	if row >= len(lines) {
 		return 0, 0, false
 	}
@@ -239,7 +239,7 @@ func (e *Editor) RangeRects(r TextRange) []geo.Rectangle {
 		return nil
 	}
 	// Raw read (pre-rebrand tracker #129): decorator render path — see positionAtPoint.
-	lines := strings.Split(e.entry.Text, "\n")
+	lines := strings.Split(e.entry.Text(), "\n")
 
 	var rects []geo.Rectangle
 	for row := r.StartRow; row <= r.EndRow; row++ {

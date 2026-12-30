@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TestDiagnostics_PointRangeSquiggle verifies a zero-width (point) diagnostic is

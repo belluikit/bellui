@@ -3,10 +3,10 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // ovRuneLen is the fork's measure of a StyleRun: only its rune length is used.
@@ -110,14 +110,14 @@ func TestEditorSemanticTokensAPI(t *testing.T) {
 	e := NewEditor()
 	e.SetText("type Foo = int\n@bar baz")
 
-	if e.entry.StyleOverlayForRow == nil {
+	if e.entry.StyleOverlayForRow() == nil {
 		t.Fatal("StyleOverlayForRow should be wired unconditionally")
 	}
 	if got := e.SemanticTokens(); got != nil {
 		t.Fatalf("no tokens published yet, want nil, got %v", got)
 	}
 	// With no tokens, the overlay contributes nothing.
-	if runs := e.entry.StyleOverlayForRow(0); runs != nil {
+	if runs := e.entry.StyleOverlayForRow()(0); runs != nil {
 		t.Fatalf("empty overlay should return nil, got %v", runs)
 	}
 
@@ -136,21 +136,21 @@ func TestEditorSemanticTokensAPI(t *testing.T) {
 		t.Error("SemanticTokens must return a defensive copy")
 	}
 
-	row0 := e.entry.StyleOverlayForRow(0)
+	row0 := e.entry.StyleOverlayForRow()(0)
 	if len(row0) != 2 || ovRuneLen(row0[0]) != 5 || ovRuneLen(row0[1]) != 3 {
 		t.Fatalf("row 0 overlay tiling wrong: %v", row0)
 	}
 	if row0[1].ForegroundColor != themeColor(ColorNameSyntaxType) {
 		t.Error("row 0 token should be type color")
 	}
-	row1 := e.entry.StyleOverlayForRow(1)
+	row1 := e.entry.StyleOverlayForRow()(1)
 	if len(row1) != 1 || row1[0].ForegroundColor != themeColor(ColorNameSyntaxAnnotation) {
 		t.Fatalf("row 1 overlay wrong: %v", row1)
 	}
 
 	// Clearing removes the overlay.
 	e.SetSemanticTokens(nil)
-	if e.SemanticTokens() != nil || e.entry.StyleOverlayForRow(0) != nil {
+	if e.SemanticTokens() != nil || e.entry.StyleOverlayForRow()(0) != nil {
 		t.Error("SetSemanticTokens(nil) should clear the overlay")
 	}
 }
@@ -162,19 +162,19 @@ func TestEditorSetSemanticStyles(t *testing.T) {
 	e.SetSemanticTokens([]SemanticToken{{Row: 0, Col: 0, Length: 7, Style: "keyword"}})
 
 	// Default maps "keyword" -> keyword color.
-	if got := e.entry.StyleOverlayForRow(0); len(got) != 1 || got[0].ForegroundColor != themeColor(ColorNameSyntaxKeyword) {
+	if got := e.entry.StyleOverlayForRow()(0); len(got) != 1 || got[0].ForegroundColor != themeColor(ColorNameSyntaxKeyword) {
 		t.Fatalf("default keyword mapping not applied: %v", got)
 	}
 
 	// Remap "keyword" to the string color; the change takes effect immediately.
 	e.SetSemanticStyles(map[string]bellui.ThemeColorName{"keyword": ColorNameSyntaxString})
-	if got := e.entry.StyleOverlayForRow(0); len(got) != 1 || got[0].ForegroundColor != themeColor(ColorNameSyntaxString) {
+	if got := e.entry.StyleOverlayForRow()(0); len(got) != 1 || got[0].ForegroundColor != themeColor(ColorNameSyntaxString) {
 		t.Fatalf("custom style map not applied: %v", got)
 	}
 
 	// nil restores defaults.
 	e.SetSemanticStyles(nil)
-	if got := e.entry.StyleOverlayForRow(0); got[0].ForegroundColor != themeColor(ColorNameSyntaxKeyword) {
+	if got := e.entry.StyleOverlayForRow()(0); got[0].ForegroundColor != themeColor(ColorNameSyntaxKeyword) {
 		t.Fatalf("nil should restore default styles: %v", got)
 	}
 }
@@ -192,7 +192,7 @@ func TestDefaultSemanticStylesProperty(t *testing.T) {
 	})
 
 	// Runs: colored "field", an uncolored spacer for the space, colored "VALUE".
-	got := e.entry.StyleOverlayForRow(0)
+	got := e.entry.StyleOverlayForRow()(0)
 	if len(got) != 3 {
 		t.Fatalf("want 3 runs, got %d: %v", len(got), got)
 	}
@@ -284,19 +284,19 @@ func TestEditorSetSemanticModifierStyles(t *testing.T) {
 	e.SetSemanticTokens([]SemanticToken{{Row: 0, Col: 0, Length: 8, Style: "type", Modifiers: []string{"readonly"}}})
 
 	// "readonly" is not in the default modifier map -> no extra styling.
-	if got := e.entry.StyleOverlayForRow(0); got[0].Italic || got[0].Bold {
+	if got := e.entry.StyleOverlayForRow()(0); got[0].Italic || got[0].Bold {
 		t.Fatalf("readonly should be unstyled by default, got %v", got[0])
 	}
 
 	// Map readonly -> italic; it applies immediately.
 	e.SetSemanticModifierStyles(map[string]SemanticModifierStyle{"readonly": {Italic: true}})
-	if got := e.entry.StyleOverlayForRow(0); !got[0].Italic {
+	if got := e.entry.StyleOverlayForRow()(0); !got[0].Italic {
 		t.Fatalf("custom readonly->italic not applied: %v", got[0])
 	}
 
 	// nil restores defaults (readonly unmapped again).
 	e.SetSemanticModifierStyles(nil)
-	if got := e.entry.StyleOverlayForRow(0); got[0].Italic {
+	if got := e.entry.StyleOverlayForRow()(0); got[0].Italic {
 		t.Fatalf("nil should restore defaults (readonly unmapped): %v", got[0])
 	}
 }
@@ -373,21 +373,21 @@ func TestSemanticTokensFollowLiveEdit(t *testing.T) {
 	e.SetSemanticTokens([]SemanticToken{{Row: 1, Col: 0, Length: 6, Style: "type"}})
 
 	// Before the edit, row 1 carries the overlay.
-	if got := e.entry.StyleOverlayForRow(1); len(got) != 1 {
+	if got := e.entry.StyleOverlayForRow()(1); len(got) != 1 {
 		t.Fatalf("precondition: row 1 should have the overlay, got %v", got)
 	}
 
 	// A genuine edit that inserts a line at the top must carry the token to row 2.
-	e.entry.CursorRow, e.entry.CursorColumn = 0, 0
+	e.entry.SetCursorRowColumn(0, 0)
 	e.entry.InsertText("new\n")
 
 	if got := e.SemanticTokens(); len(got) != 1 || got[0].Row != 2 {
 		t.Fatalf("token should have followed the inserted line to row 2, got %v", got)
 	}
-	if got := e.entry.StyleOverlayForRow(2); len(got) != 1 || got[0].ForegroundColor != themeColor(ColorNameSyntaxType) {
+	if got := e.entry.StyleOverlayForRow()(2); len(got) != 1 || got[0].ForegroundColor != themeColor(ColorNameSyntaxType) {
 		t.Fatalf("overlay should now paint row 2, got %v", got)
 	}
-	if got := e.entry.StyleOverlayForRow(1); got != nil {
+	if got := e.entry.StyleOverlayForRow()(1); got != nil {
 		t.Fatalf("row 1 should no longer carry the overlay, got %v", got)
 	}
 }
@@ -482,10 +482,10 @@ func TestEditorApplySemanticTokenEdits(t *testing.T) {
 	}
 	// Row 0 now carries two tokens: keyword @0 (no leading spacer), then a spacer
 	// and the type @5 — three runs.
-	if runs := e.entry.StyleOverlayForRow(0); len(runs) != 3 {
+	if runs := e.entry.StyleOverlayForRow()(0); len(runs) != 3 {
 		t.Fatalf("row 0 should tile 2 tokens (kw,spacer,type), got %d runs: %v", len(runs), runs)
 	}
-	if runs := e.entry.StyleOverlayForRow(1); runs != nil {
+	if runs := e.entry.StyleOverlayForRow()(1); runs != nil {
 		t.Fatalf("row 1 token should be gone, got %v", runs)
 	}
 

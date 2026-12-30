@@ -21,7 +21,7 @@ REPO    := ../../../..
 # Disable Go workspace mode so an ambient go.work up the tree (e.g. a
 # multi-module dev workspace that includes x/editor but not this directory)
 # can't hijack module resolution — otherwise `go build .` reports
-# "main module (github.com/belluikit/bellui/x/editor) does not contain package
+# "main module (github.com/belluikit/bellui/x/editor/v2) does not contain package
 # .../examples/wasm". Exported so every recipe's `go` invocation inherits it.
 export GOWORK := off
 
@@ -47,7 +47,7 @@ build: $(if $(LOCAL),go.local.mod)
 go.local.mod: go.mod go.sum
 	cp go.mod go.local.mod
 	cp go.sum go.local.sum
-	go mod edit -modfile=go.local.mod -replace github.com/belluikit/bellui=$(REPO)
+	go mod edit -modfile=go.local.mod -replace github.com/belluikit/bellui/v2=$(REPO)
 
 # Build, then serve the directory. Open http://localhost:$(PORT) in a browser.
 serve: build

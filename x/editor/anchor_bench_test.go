@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // benchDoc is #1823's measured document: 50,000 lines, about 2.1 MB.
@@ -85,7 +85,7 @@ func BenchmarkWordBeforeCursor(b *testing.B) {
 	test.NewTempApp(b)
 	e := NewEditor()
 	e.SetText(benchDoc())
-	e.entry.CursorRow, e.entry.CursorColumn = 25_000, 10
+	e.entry.SetCursorRowColumn(25_000, 10)
 	for b.Loop() {
 		if p, _, _, _, _ := e.wordBeforeCursor(); p != "examp" {
 			b.Fatalf("prefix %q", p)

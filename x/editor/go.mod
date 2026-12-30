@@ -1,9 +1,9 @@
-module github.com/belluikit/bellui/x/editor
+module github.com/belluikit/bellui/x/editor/v2
 
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.20.0
+	github.com/belluikit/bellui/v2 v2.0.0-20261230100959-344bdc367aea
 	github.com/stretchr/testify v1.12.1
 )
 
