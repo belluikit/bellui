@@ -103,8 +103,10 @@ var (
 		},
 		"Scroll.SetReserveBarSpace": func() containerSetter {
 			// Narrow enough for the bar to take room beside it.
-			return setterCase(container.NewVScroll(colourBlock(red, 20, 400)),
+			c := setterCase(container.NewVScroll(colourBlock(red, 20, 400)),
 				(*container.Scroll).SetReserveBarSpace, (*container.Scroll).ReserveBarSpace, false)
+			c.looksSame = bellui.CurrentDevice().IsMobile() // the bar lies over the content there
+			return c
 		},
 		"Scroll.SetHideShadows": func() containerSetter {
 			return setterCase(someScroll(), (*container.Scroll).SetHideShadows, (*container.Scroll).HideShadows, true)
