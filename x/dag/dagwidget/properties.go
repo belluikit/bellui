@@ -143,7 +143,7 @@ func (p *PropertiesPanel) SetNode(n *dag.Node) {
 func (p *PropertiesPanel) nameEntry(n *dag.Node) *widget.Entry {
 	entry := widget.NewEntry()
 	entry.SetText(n.Label)
-	entry.OnChanged = func(s string) {
+	entry.SetOnChanged(func(s string) {
 		if p.rebuilding || p.node == nil {
 			return
 		}
@@ -157,7 +157,7 @@ func (p *PropertiesPanel) nameEntry(n *dag.Node) *widget.Entry {
 			New:    s,
 			OnDone: p.syncForm,
 		})
-	}
+	})
 	p.syncers = append(p.syncers, func(map[string]any) {
 		cur := liveOr(p.CanvasRef.Graph.Nodes, n.ID, n)
 		p.header.SetText(cur.Label)
@@ -195,7 +195,7 @@ func (p *PropertiesPanel) SetGroup(g *dag.Group) {
 
 	labelEntry := widget.NewEntry()
 	labelEntry.SetText(g.Label)
-	labelEntry.OnChanged = func(s string) {
+	labelEntry.SetOnChanged(func(s string) {
 		if p.rebuilding || p.group == nil {
 			return
 		}
@@ -209,7 +209,7 @@ func (p *PropertiesPanel) SetGroup(g *dag.Group) {
 			New:     s,
 			OnDone:  p.syncForm,
 		})
-	}
+	})
 	p.syncers = append(p.syncers, func(map[string]any) {
 		cur := live()
 		p.header.SetText(cur.Label)
@@ -219,7 +219,7 @@ func (p *PropertiesPanel) SetGroup(g *dag.Group) {
 	colorEntry := widget.NewEntry()
 	colorEntry.SetText(g.Color)
 	colorEntry.SetPlaceHolder("#rrggbb")
-	colorEntry.OnChanged = func(s string) {
+	colorEntry.SetOnChanged(func(s string) {
 		if p.rebuilding || p.group == nil {
 			return
 		}
@@ -236,7 +236,7 @@ func (p *PropertiesPanel) SetGroup(g *dag.Group) {
 			New:     s,
 			OnDone:  p.syncForm,
 		})
-	}
+	})
 	lastColor := g.Color
 	p.syncers = append(p.syncers, func(map[string]any) {
 		// A half-typed color is not stored yet; leave it to be finished
@@ -286,7 +286,7 @@ func (p *PropertiesPanel) SetAnnotation(a *dag.Annotation) {
 	textEntry := widget.NewMultiLineEntry()
 	textEntry.SetText(a.Text)
 	textEntry.SetMinRowsVisible(4)
-	textEntry.OnChanged = func(s string) {
+	textEntry.SetOnChanged(func(s string) {
 		if p.rebuilding || p.annotation == nil {
 			return
 		}
@@ -300,7 +300,7 @@ func (p *PropertiesPanel) SetAnnotation(a *dag.Annotation) {
 			NewText:      s,
 			OnDone:       p.syncForm,
 		})
-	}
+	})
 
 	kindNames := []string{"None", "Node", "Edge", "Group", "Link"}
 	kindByName := map[string]dag.AnchorKind{
@@ -439,7 +439,7 @@ func (p *PropertiesPanel) SetLinkEdge(le *dag.LinkEdge) {
 
 	labelEntry := widget.NewEntry()
 	labelEntry.SetText(le.Label)
-	labelEntry.OnChanged = func(s string) {
+	labelEntry.SetOnChanged(func(s string) {
 		if p.rebuilding || p.linkEdge == nil {
 			return
 		}
@@ -453,7 +453,7 @@ func (p *PropertiesPanel) SetLinkEdge(le *dag.LinkEdge) {
 			New:    s,
 			OnDone: p.syncForm,
 		})
-	}
+	})
 	p.syncers = append(p.syncers, func(map[string]any) {
 		cur := le
 		if p.CanvasRef != nil {
@@ -665,7 +665,7 @@ func liveOr[T any](byID map[string]*T, id string, shown *T) *T {
 // syncText sets an entry's text only when it differs, so the caret of an
 // entry being typed in stays where it is.
 func syncText(e *widget.Entry, s string) {
-	if e.Text != s {
+	if e.Text() != s {
 		e.SetText(s)
 	}
 }
@@ -707,7 +707,7 @@ func (p *PropertiesPanel) syncNumber(entry *widget.Entry, pd dag.PropertyDef, in
 		v := propValue(pd, props)
 		changed := formatNumber(v) != last
 		last = formatNumber(v)
-		if (changed || p.reverting) && !sameNumber(entry.Text, v) {
+		if (changed || p.reverting) && !sameNumber(entry.Text(), v) {
 			entry.SetText(formatNumber(v))
 		}
 	})
@@ -760,7 +760,7 @@ func (p *PropertiesPanel) createFormItem(pd dag.PropertyDef, props map[string]an
 		if currentVal != nil {
 			entry.SetText(formatNumber(currentVal))
 		}
-		entry.OnChanged = func(s string) {
+		entry.SetOnChanged(func(s string) {
 			// Refuse before parsing: text that is not a number yet must snap
 			// back on a read-only canvas too.
 			if p.rebuilding || !p.canvasAllows(p.propsEditable()) {
@@ -769,7 +769,7 @@ func (p *PropertiesPanel) createFormItem(pd dag.PropertyDef, props map[string]an
 			if v, err := strconv.Atoi(s); err == nil {
 				p.setProp(pd.Key, v)
 			}
-		}
+		})
 		p.syncNumber(entry, pd, currentVal)
 		enableIf(p.propsEditable(), entry)
 		return widget.NewFormItem(pd.Label, entry)
@@ -779,14 +779,14 @@ func (p *PropertiesPanel) createFormItem(pd dag.PropertyDef, props map[string]an
 		if currentVal != nil {
 			entry.SetText(formatNumber(currentVal))
 		}
-		entry.OnChanged = func(s string) {
+		entry.SetOnChanged(func(s string) {
 			if p.rebuilding || !p.canvasAllows(p.propsEditable()) {
 				return
 			}
 			if v, err := strconv.ParseFloat(s, 64); err == nil {
 				p.setProp(pd.Key, v)
 			}
-		}
+		})
 		p.syncNumber(entry, pd, currentVal)
 		enableIf(p.propsEditable(), entry)
 		return widget.NewFormItem(pd.Label, entry)
@@ -796,9 +796,9 @@ func (p *PropertiesPanel) createFormItem(pd dag.PropertyDef, props map[string]an
 		if s, ok := currentVal.(string); ok {
 			entry.SetText(s)
 		}
-		entry.OnChanged = func(s string) {
+		entry.SetOnChanged(func(s string) {
 			p.setProp(pd.Key, s)
-		}
+		})
 		hint := ""
 		if pd.Required {
 			hint = "required"
