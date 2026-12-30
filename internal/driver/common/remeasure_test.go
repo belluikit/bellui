@@ -34,6 +34,8 @@ func (m *minSet) CreateRenderer() core.WidgetRenderer {
 
 func (m *minSet) MinSize() geo.Size { return geo.NewSize(10, m.height) }
 
+func (m *minSet) HeightForWidth(float32) float32 { return m.height }
+
 type frameCounter struct {
 	markingCanvas
 	asked int
