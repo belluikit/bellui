@@ -368,6 +368,22 @@ func Shown(obj core.CanvasObject) (core.Canvas, bool) {
 	return n.canvas(), true
 }
 
+// Covered reports whether something that holds obj is hidden. Unlike [Shown] it
+// leaves obj itself out: one that was just hidden has to go from the screen.
+func Covered(obj core.CanvasObject) bool {
+	n := Of(obj)
+	Flush()
+	if n == nil {
+		return false
+	}
+	for p := n.above(); p != nil; p = p.above() {
+		if !p.obj.Visible() {
+			return true
+		}
+	}
+	return false
+}
+
 // ThemeOf returns the theme for the part of a screen obj is in, or nil where
 // the app's applies.
 func ThemeOf(obj core.CanvasObject) *Theme {
