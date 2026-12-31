@@ -85,6 +85,33 @@ And `container.Scroll`, `layout.Spacer` and `dialog.ColorPickerDialog`. See
   label.SetTextStyle(style)
   ```
 
+## What compiles and does nothing
+
+The compiler finds most of what has to change. It doesn't find these:
+
+- **A write to a list or map that a getter returned.** The getter returns a copy, on
+  every widget, and a `Refresh()` after the write doesn't help. Read the list, change
+  it, and set it:
+
+  | v1 | v2 |
+  |---|---|
+  | `copy(paned.Weights, w)` then `paned.Refresh()` | `paned.SetWeights(w...)` |
+  | `group.Options[0] = "x"` then `group.Refresh()` | `options := group.Options()`, change it, `group.SetOptions(options)` |
+  | `bar.Actions[0].OnTapped = f` | `actions := bar.Actions()`, `actions[0].OnTapped = f`, `bar.SetActions(actions)` |
+
+- **A slice the app keeps**, changes later and follows with `Refresh()`. The setter
+  copied it, so the widget still has the old one. Call the setter again.
+- **`button.OnTapped()` as a call.** It returns the handler now, and doesn't run it.
+  That is `button.OnTapped()()`.
+- **An accessor without its `()`** where any type goes, such as
+  `t.Errorf("got %q", label.Text)` or `label.Text != nil`. `go vet` finds these two. It
+  doesn't find `assert.Equal(t, "x", label.Text)`.
+- **`override.Theme()`** on a `ThemeOverride` is another theme than the field was. See
+  [Tabs, splits and the other containers](#tabs-splits-and-the-other-containers).
+- **Items added one at a time to a widget with a selection.** A value is kept in its
+  range at once, so `wheel.SetItems(append(wheel.Items(), item))` in a loop moves a
+  selection set before it to the first item. Collect the items and set them once.
+
 ## A widget that holds a value
 
 - **A write to the field reported nothing. `SetValue` reports.** So
@@ -199,12 +226,35 @@ The handler runs first, then the listeners in the order they were added.
 method or field of the same name on your widget hides them. Rename yours if both
 are needed.
 
+## Height at a width
+
+Text that wraps is as tall as its width makes it, so every object and every layout
+answers `HeightForWidth` beside `MinSize`. An app's own ones need it in three places:
+
+- **A `Layout`** has the method `HeightForWidth(objects []core.CanvasObject, width
+  float32) float32`. It doesn't compile without. Ask each object for its
+  `HeightForWidth` at the width that `Layout` gives it, and add what `MinSize` adds,
+  such as padding. A layout whose height never depends on the width returns
+  `MinSize(objects).Height`.
+- **An object that isn't built on `widget.BaseWidget`** has `HeightForWidth(width
+  float32) float32`, or it is no `core.CanvasObject`.
+- **A renderer** compiles without it, and then **text inside it that wraps gets the
+  height of its `MinSize`**. A renderer that lays out other objects implements
+  `core.WidthRenderer`, which is that one method. `widget.NewSimpleRenderer` does it
+  already.
+
+The answer changes nothing about the objects, and can't depend on the last size.
+
 ## A widget with a renderer of its own
 
 - **Change a renderer's children in its `Refresh` or `Layout`, and nowhere else.** The
   canvas hears of new children only there. A handler that rebuilt them itself stores
   what changed and calls the widget's `Refresh()`, which redraws it before the next
   frame. A build with `-race` or `-tags debug` panics on children nobody announced.
+- **`Objects()` only reads.** One that restyles a child there, makes a wrapper for it or
+  follows a field of the widget panics in such a build too. Do that in `Refresh`, and in
+  `CreateRenderer` for the first time. A field that `Objects()` used to follow becomes a
+  setter that calls `Refresh()`.
 - **A widget whose `MinSize` changed calls `Refresh()`**, so that what holds it is laid
   out again. If it looks the same as before, `Remeasure()` does that without redrawing
   it.
@@ -338,7 +388,8 @@ a struct.
 - **`Items()`, `Actions()`, `Buttons()`, `MenuItems()` and `Directions()` return
   copies.** The items in the list are the app's own: after changing one in place,
   call `Refresh()` on the widget. Setting the list the widget has already does
-  nothing.
+  nothing. **A `TopAppBar`'s actions are the exception**: they are values, so an action
+  changed in place is a copy as well. Set the list again.
 - **A `Form` shows its submit and cancel buttons for a handler**, and no `Refresh`
   is needed after `SetOnSubmit`. A listener alone shows no button. `SubmitText()`
   is empty until the app sets it. In v1 the default label was written into the
@@ -599,6 +650,13 @@ and `AudioPlayback` work as before.
 
 ## Tests
 
+- **Setters, `Show` and `Refresh` lay nothing out until the next frame**, and a test
+  has none of its own. One that looks at something a layout does, such as a widget
+  that gets the focus when it is first laid out, or a `NativeViewHost` whose container
+  is shown again, calls `test.Frame(window.Canvas())` first.
+- **A test that hides what holds a `NativeViewHost`** refreshes the host itself. In a
+  window it hears of that in the next frame. The test driver doesn't tell it, not even
+  with `test.Frame`.
 - **A `bellui.Do` from another goroutine waits for the test.** The test driver used
   to run it at once, beside whatever the test did. Now it runs, in the order the calls
   were made:
