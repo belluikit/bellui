@@ -53,6 +53,7 @@ void setKeyboardState(JNIEnv* env, char* text, int selStart, int selEnd);
 void keyboardEditorChanged(JNIEnv* env);
 void showEditMenu(JNIEnv* env, int menu, char* labels, int x, int y, int w, int h);
 void hideEditMenu(JNIEnv* env);
+void showMessage(JNIEnv* env, char* text);
 extern int belluiSdkVersion;
 void showFileOpen(JNIEnv* env, char* mimes);
 void showFileOpenMulti(JNIEnv* env, char* mimes);
@@ -513,6 +514,21 @@ func ShowEditMenu(menu int, labels []string, x, y, w, h int) {
 		if err != nil {
 			log.Fatalf("app: %v", err)
 		}
+	}
+}
+
+// ShowMessage shows text in a dialog of Android's own, for when Bellui can't
+// draw one (#2144).
+func ShowMessage(text string) {
+	err := mobileinit.RunOnJVM(func(vm, jniEnv, ctx uintptr) error {
+		env := (*C.JNIEnv)(unsafe.Pointer(jniEnv)) // not a Go heap pointer
+		ctext := C.CString(text)
+		C.showMessage(env, ctext)
+		C.free(unsafe.Pointer(ctext))
+		return nil
+	})
+	if err != nil {
+		log.Printf("app: showing a message: %v", err)
 	}
 }
 

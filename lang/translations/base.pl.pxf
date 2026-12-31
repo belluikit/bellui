@@ -49,6 +49,7 @@ messages = {
   "Shrink selection by character": "Zmniejsz zaznaczenie o znak"
   "Shrink selection by word": "Zmniejsz zaznaczenie o słowo"
   "Supported Files": "Obsługiwane pliki"
+  "This app can't show its window, because it found no graphics driver it can use. A system or driver update may help.": "Aplikacja nie może wyświetlić swojego okna, ponieważ nie znalazła sterownika graficznego, którego może użyć. Pomóc może aktualizacja systemu lub sterownika."
   Time: "Czas"
   Undo: "Cofnij"
   Yes: "Tak"

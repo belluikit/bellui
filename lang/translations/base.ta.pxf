@@ -49,6 +49,7 @@ messages = {
   "Shrink selection by character": "தேர்வை ஓர் எழுத்து சுருக்கு"
   "Shrink selection by word": "தேர்வை ஒரு சொல் சுருக்கு"
   "Supported Files": "ஆதரிக்கப்படும் கோப்புகள்"
+  "This app can't show its window, because it found no graphics driver it can use. A system or driver update may help.": "பயன்படுத்தக்கூடிய கிராபிக்ஸ் இயக்கி எதுவும் கிடைக்காததால், இந்தச் செயலியால் அதன் சாளரத்தைக் காட்ட முடியவில்லை. கணினி அல்லது இயக்கியைப் புதுப்பிப்பது உதவக்கூடும்."
   Time: "நேரம்"
   Undo: "செயல்தவிர்"
   Yes: "ஆம்"

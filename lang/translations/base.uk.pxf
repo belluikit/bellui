@@ -49,6 +49,7 @@ messages = {
   "Shrink selection by character": "Звузити виділення на символ"
   "Shrink selection by word": "Звузити виділення на слово"
   "Supported Files": "Підтримувані файли"
+  "This app can't show its window, because it found no graphics driver it can use. A system or driver update may help.": "Програма не може показати своє вікно, бо не знайшла придатного графічного драйвера. Може допомогти оновлення системи або драйвера."
   Time: "Час"
   Undo: "Відмінити"
   Yes: "Так"

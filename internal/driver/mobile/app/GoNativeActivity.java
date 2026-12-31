@@ -1,6 +1,7 @@
 package org.golang.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.NativeActivity;
 import android.content.Context;
 import android.content.Intent;
@@ -372,6 +373,25 @@ public class GoNativeActivity extends NativeActivity {
     // toolbar is a window that takes no focus: mTextEdit keeps the keyboard,
     // and typing goes on. Its items are bellui's, picked by index.
     private ActionMode editMenuMode;
+
+    // showMessage shows text in a dialog of Android's own, for when bellui can't
+    // draw one (#2144).
+    static void showMessage(final String text) {
+        goNativeActivity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (goNativeActivity.isFinishing() || goNativeActivity.isDestroyed()) {
+                    return; // a dialog needs its activity's window
+                }
+                // The activity's own theme is from before Android 3.
+                int theme = Build.VERSION.SDK_INT >= 22 ? android.R.style.Theme_DeviceDefault_Dialog_Alert : 0;
+                new AlertDialog.Builder(goNativeActivity, theme)
+                        .setMessage(text)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show();
+            }
+        });
+    }
 
     static void showEditMenu(final int menu, final String labels, final int x, final int y, final int w, final int h) {
         goNativeActivity.doShowEditMenu(menu, labels.split("\n", -1), new Rect(x, y, x + w, y + h));

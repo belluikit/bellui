@@ -49,6 +49,7 @@ messages = {
   "Shrink selection by character": "Zúžit výběr o znak"
   "Shrink selection by word": "Zúžit výběr o slovo"
   "Supported Files": "Podporované soubory"
+  "This app can't show its window, because it found no graphics driver it can use. A system or driver update may help.": "Aplikace nemůže zobrazit své okno, protože nenašla žádný použitelný grafický ovladač. Může pomoci aktualizace systému nebo ovladače."
   Time: "Čas"
   Undo: "Zpět"
   Yes: "Ano"

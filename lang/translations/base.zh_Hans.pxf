@@ -49,6 +49,7 @@ messages = {
   "Shrink selection by character": "按字符缩小选择"
   "Shrink selection by word": "按单词缩小选择"
   "Supported Files": "支持的文件"
+  "This app can't show its window, because it found no graphics driver it can use. A system or driver update may help.": "此应用找不到可用的图形驱动程序，因此无法显示窗口。更新系统或驱动程序可能会有帮助。"
   Time: "时间"
   Undo: "撤消"
   Yes: "是"

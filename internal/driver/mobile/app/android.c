@@ -51,6 +51,7 @@ static jmethodID find_static_method(JNIEnv *env, jclass clazz, const char *name,
 
 static jmethodID key_rune_method;
 static jmethodID show_keyboard_method;
+static jmethodID show_message_method;
 static jmethodID hide_keyboard_method;
 static jmethodID set_keyboard_state_method;
 static jmethodID keyboard_editor_changed_method;
@@ -221,6 +222,7 @@ void ANativeActivity_onCreate(ANativeActivity *activity, void* savedState, size_
 		set_keyboard_state_method = find_static_method(env, current_class, "setKeyboardState", "(Ljava/lang/String;II)V");
 		keyboard_editor_changed_method = find_static_method(env, current_class, "keyboardEditorChanged", "()V");
 		show_edit_menu_method = find_static_method(env, current_class, "showEditMenu", "(ILjava/lang/String;IIII)V");
+		show_message_method = find_static_method(env, current_class, "showMessage", "(Ljava/lang/String;)V");
 		hide_edit_menu_method = find_static_method(env, current_class, "hideEditMenu", "()V");
 		belluiSdkVersion = activity->sdkVersion;
 		show_file_open_method = find_static_method(env, current_class, "showFileOpen", "(Ljava/lang/String;)V");
@@ -424,6 +426,13 @@ void showEditMenu(JNIEnv* env, int menu, char* labels, int x, int y, int w, int 
 
 void hideEditMenu(JNIEnv* env) {
 	(*env)->CallStaticVoidMethod(env, current_class, hide_edit_menu_method);
+}
+
+// showMessage shows text in a dialog of Android's own (#2144).
+void showMessage(JNIEnv* env, char* text) {
+	jstring jtext = (*env)->NewStringUTF(env, text);
+	(*env)->CallStaticVoidMethod(env, current_class, show_message_method, jtext);
+	(*env)->DeleteLocalRef(env, jtext);
 }
 
 void Java_org_golang_app_GoNativeActivity_editMenuAction(JNIEnv *env, jclass clazz, jint menu, jint index) {

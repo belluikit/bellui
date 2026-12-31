@@ -49,6 +49,7 @@ messages = {
   "Shrink selection by character": "Reduzir a seleção em um caractere"
   "Shrink selection by word": "Reduzir a seleção em uma palavra"
   "Supported Files": "Arquivos compatíveis"
+  "This app can't show its window, because it found no graphics driver it can use. A system or driver update may help.": "Este aplicativo não pode mostrar sua janela porque não encontrou um driver gráfico que possa usar. Atualizar o sistema ou o driver pode ajudar."
   Time: "Hora"
   Undo: "Desfazer"
   Yes: "Sim"

@@ -49,6 +49,7 @@ messages = {
   "Shrink selection by character": "選択範囲を1文字狭める"
   "Shrink selection by word": "選択範囲を1単語狭める"
   "Supported Files": "サポートされているファイル"
+  "This app can't show its window, because it found no graphics driver it can use. A system or driver update may help.": "使用できるグラフィックスドライバーが見つからないため、このアプリはウィンドウを表示できません。システムまたはドライバーを更新すると解決する場合があります。"
   Time: "時刻"
   Undo: "元に戻す"
   Yes: "はい"
