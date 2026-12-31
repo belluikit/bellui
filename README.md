@@ -11,9 +11,10 @@ D3D12, browser WebGPU) with a deprecated OpenGL fallback behind the `gl` build t
 (per-area design detail) and `ROADMAP.md` for details.
 Module path: `github.com/belluikit/bellui/v2`
 
-> **This is the `v2` branch, in development and not released.** The released
-> toolkit is v1, `github.com/belluikit/bellui`, on the `main` branch. The `bellui` command
-> and the `x/` modules here are on v2 too, each under its own path that ends in `/v2`.
+> **This is the `v2` branch. v2 has a release candidate, `v2.0.0-rc.1`,** and its API can
+> still change before v2.0.0. The stable toolkit is v1, `github.com/belluikit/bellui`, on
+> the `main` branch. The `bellui` command and the `x/` modules here are on v2 too, each
+> under its own path that ends in `/v2`. [Moving an app from v1](docs/MIGRATING-V2.md).
 
 Widgets belong to the main goroutine. From any other goroutine, change or read
 them inside `bellui.Do` or `bellui.DoAndWait`. A few methods hop there by
@@ -47,9 +48,7 @@ If you're not sure if that's all installed or you don't know how then check out 
 
 Using the standard go tools you can install Bellui's core library using:
 
-    go get github.com/belluikit/bellui/v2@<commit>
-
-v2 has no release yet, so name a commit of the `v2` branch.
+    go get github.com/belluikit/bellui/v2@v2.0.0-rc.1
 
 After importing a new module, run the following command before compiling the code for the first time. Avoid running it before writing code that uses the module to prevent accidental removal of dependencies:
 
