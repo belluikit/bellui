@@ -88,6 +88,7 @@ func TestShaperKeepsWeightsOfAVariableFontApart(t *testing.T) {
 // An idle Shaper holds the faces it has shaped with. The sweep must drop it,
 // or a font nothing uses any more would never be freed (#446, #1066).
 func TestSweepDropsIdleShapers(t *testing.T) {
+	skipWithoutBundledEmoji(t)
 	ClearFontCache()
 	t.Cleanup(ClearFontCache)
 

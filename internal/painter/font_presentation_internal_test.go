@@ -50,6 +50,7 @@ func defaultFontMap(t *testing.T) *dynamicFontMap {
 // which comes before the symbol faces, covers it; an emoji-default one still
 // draws as emoji (#1260).
 func TestResolveFace_DefaultPresentation(t *testing.T) {
+	skipWithoutBundledEmoji(t)
 	d := defaultFontMap(t)
 
 	// The symbols #1260 lists: each has a glyph in a bundled symbol face.
@@ -68,6 +69,7 @@ func TestResolveFace_DefaultPresentation(t *testing.T) {
 // A variation selector overrides the default, per occurrence: U+FE0F asks for
 // emoji, U+FE0E for text (#1260).
 func TestResolveFace_VariationSelectors(t *testing.T) {
+	skipWithoutBundledEmoji(t)
 	d := defaultFontMap(t)
 
 	resolve := func(s string) []bool { // emoji face or not, per rune asked for
@@ -96,6 +98,7 @@ func TestResolveFace_VariationSelectors(t *testing.T) {
 // Rendered on the software painter in black, a text-presentation symbol has
 // no colour, and an emoji-presentation one has (#1260).
 func TestDrawString_EmojiPresentation(t *testing.T) {
+	skipWithoutBundledEmoji(t)
 	d := defaultFontMap(t)
 
 	chroma := func(s string) int {
