@@ -584,6 +584,25 @@ var checks = []check{
 			"The directions card: left throws it off and a new one comes; right lets it follow, then springs it back with \"swiped right\" counted; up and down do not move it and count nothing (#1103).",
 		},
 	},
+	{
+		ID: "TK-14", Area: "touch", Title: "A web page on iOS and the widgets beside it hand the focus over", Platforms: []string{"ios"}, Refs: []string{"#2252", "#2281", "#2302"}, Special: true,
+		Where: "An iPhone or iPad: hack/ioswebviewprobe, a probe app that runs its steps by itself and shows each result on the screen",
+		Setup: "In hack/ioswebviewprobe run: bellui package -os ios, then install the app. The simulator does not count here, because steps 6 and 7 need a finger.",
+		Steps: []string{
+			"Start the probe and keep watching: it goes on by itself, and waits up to 25 seconds for each tap.",
+			"At \"5 clip\", look at the edge of the scroll area.",
+			"At \"6 focus\", tap the page's white \"page input\" field.",
+			"At \"7 focus\", tap the Entry below the page.",
+			"At \"8 keyboard\", watch for a keyboard.",
+			"Start the probe again. At step 7, tap the Entry and type a few letters.",
+		},
+		Expect: []string{
+			"Steps 1 to 4, 6, 7 and 9 say PASS, and the spinner at the top right never stops.",
+			"At step 5 the page is cut off at the scroll area's edge.",
+			"At step 8 no keyboard is up.",
+			"In the second run the Entry keeps the focus, and the letters appear in it (#2302 suspects it can lose the focus right away).",
+		},
+	},
 
 	// ---- i18n ----
 	{
