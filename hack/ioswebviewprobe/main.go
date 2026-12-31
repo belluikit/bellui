@@ -198,7 +198,7 @@ func run(a bellui.App, w bellui.Window, host *webview.Host, view *webview.WebVie
 		host.FocusNativeView()
 	})
 	step(1 * time.Second)
-	bellui.DoAndWait(func() { w.Canvas().Unfocus() }) // leave web view, focus nothing
+	bellui.DoAndWait(func() { view.ResignFocus() }) // leave web view, focus nothing
 	logf("8 keyboard: LOOK — did a keyboard just pop up with nothing focused? It must NOT (7s)")
 	step(7 * time.Second)
 
