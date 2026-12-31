@@ -7,7 +7,7 @@ module github.com/belluikit/bellui/x/mmedia/v2/hack/captureprobe
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui/v2 v2.0.0-20261230113754-680c62a38548
+	github.com/belluikit/bellui/v2 v2.0.0-rc.1
 	github.com/belluikit/bellui/x/mmedia/v2 v2.0.0
 	github.com/belluikit/goffmpeg v0.15.0
 )

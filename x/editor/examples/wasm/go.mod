@@ -7,7 +7,7 @@ module github.com/belluikit/bellui/x/editor/v2/examples/wasm
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui/v2 v2.0.0-20261230100959-344bdc367aea
+	github.com/belluikit/bellui/v2 v2.0.0-rc.1
 	github.com/belluikit/bellui/x/editor/v2 v2.0.0
 )
 

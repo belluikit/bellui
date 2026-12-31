@@ -3,7 +3,7 @@ module github.com/belluikit/bellui/x/mmedia/v2
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui/v2 v2.0.0-20261230113754-680c62a38548
+	github.com/belluikit/bellui/v2 v2.0.0-rc.1
 	github.com/belluikit/goffmpeg v0.15.0
 	github.com/belluikit/oto/v3 v3.6.0-bellui.1
 	github.com/stretchr/testify v1.12.1
