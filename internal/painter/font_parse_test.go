@@ -15,6 +15,7 @@ import (
 // TestFontChainsShareParsedFonts pins #446: the chain of every text style
 // includes the bundled emoji font, which was parsed again for each of them.
 func TestFontChainsShareParsedFonts(t *testing.T) {
+	skipWithoutBundledEmoji(t)
 	ClearFontCache()
 	t.Cleanup(ClearFontCache)
 
@@ -36,6 +37,7 @@ func TestFontChainsShareParsedFonts(t *testing.T) {
 // TestSweepReleasesUnusedParsedFonts checks parsed fonts live as long as
 // something uses them, so an idle app still releases them.
 func TestSweepReleasesUnusedParsedFonts(t *testing.T) {
+	skipWithoutBundledEmoji(t)
 	// The first chain also loads fonts the package keeps for good. Load them
 	// before the clear, or they count below when this test runs first.
 	CachedFontFace(bellui.TextStyle{}, nil, nil)
@@ -63,3 +65,14 @@ func TestSweepReleasesUnusedParsedFonts(t *testing.T) {
 	assert.Equal(t, 1, parsedFonts.Len(), "the sweep forgot a font still held")
 	runtime.KeepAlive(held)
 }
+
+// skipWithoutBundledEmoji skips a test that needs the bundled emoji font. It
+// is built in only with the bundled_emoji, ci or wasm tag (#1806), so a plain
+// go test has no emoji font and theme.DefaultEmojiFont returns nil (#1960).
+func skipWithoutBundledEmoji(t *testing.T) {
+	t.Helper()
+	if theme.DefaultEmojiFont() == nil {
+		t.Skip("needs the bundled emoji font: run with -tags ci, bundled_emoji or wasm (#1960)")
+	}
+}
+
