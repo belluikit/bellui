@@ -59,10 +59,10 @@ removal isn't planned
 | iOS Simulator | Metal | Verified live |
 | iOS device | Metal | Verified live (iPad) |
 
-**Without Vulkan**, on Android and Linux, wgpu-native picks its OpenGL ES backend
+**Without Vulkan**, on Android, wgpu-native picks its OpenGL ES backend
 by itself, in the default build. Checked on two Android devices with Vulkan left
-out ([#2144](https://github.com/belluikit/bellui/issues/2144)), not on Linux or on
-a phone that has none. Its surfaces can't be copied from, so each frame is drawn
+out ([#2144](https://github.com/belluikit/bellui/issues/2144)), not on a phone that
+has none, and not on Linux. Its surfaces can't be copied from, so each frame is drawn
 on a texture first (`Device.rootTex`), which `Capture` and backdrop blur read.
 
 The GL fallback (`-tags gl`) supports the same desktop/mobile/web platforms as
