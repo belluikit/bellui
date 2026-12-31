@@ -76,6 +76,11 @@ And `container.Scroll`, `layout.Spacer` and `dialog.ColorPickerDialog`. See
   `bellui.Do`. `Button.SetText`, `Button.SetIcon` and `Label.SetText` used to
   switch by themselves and don't any more. A build with `-race` or
   `-tags debug` panics on a call from the wrong goroutine and names it.
+- **`bellui.Do` and `bellui.DoAndWait` still run while the app quits.** Work that
+  was waiting when the event loop ended used to be dropped, also a `DoAndWait`,
+  which returned as if it had run. `OnStopped` runs on the main goroutine now on
+  the desktop, as on phones. A function set there that waits for a goroutine of
+  the app hangs if that goroutine calls `DoAndWait`.
 - **A part of a value is not changed in place.** `TextStyle()` returns a copy.
   To change one part and keep the rest, change the copy and set it:
 

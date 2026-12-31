@@ -96,7 +96,7 @@ const inputWait = 16 * time.Millisecond
 func (d *gLDriver) afterQueuedInput(f func()) {
 	afterBrowserTurn(5, func() {
 		runOnMainAsync(func() {
-			if !funcQueue.drained.Load() {
+			if !funcQueue.ended.Load() {
 				f()
 			}
 		})

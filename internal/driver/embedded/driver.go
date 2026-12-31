@@ -17,6 +17,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/cache"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
@@ -28,7 +29,14 @@ type noosDriver struct {
 	// queue holds the functions posted for the loop. It is unbounded, as the
 	// glfw and mobile drivers' are, so a post never waits for the loop: one
 	// made before Run runs once the loop starts (#2128).
-	queue  *async.UnboundedChan[funcData]
+	queue *async.UnboundedChan[funcData]
+	// ended is set once the loop has ended and closed queue: work posted from
+	// then on goes to late, which runs it where it is posted, one call at a time.
+	// Left in the queue it never ran, and a wait for it never returned (#2265).
+	// endMu makes a post's check of ended and its send one step against that.
+	ended  bool
+	endMu  sync.RWMutex
+	late   own.Late
 	render func(image.Image)
 	run    func(func())
 	size   func() geo.Size
@@ -202,6 +210,40 @@ func (n *noosDriver) doRun() {
 		}
 		n.busy += time.Since(start)
 	}
+	n.finish()
+}
+
+// finish runs what is left in the queue, once the loop has ended, and closes it.
+func (n *noosDriver) finish() {
+	n.coast.Stop() // or it goes on, with no window to show it
+	n.late.Hold()
+	defer n.late.Release()
+	n.endMu.Lock()
+	n.ended = true
+	n.endMu.Unlock()
+	n.queue.Close()
+	for fn := range n.queue.Out() {
+		fn.f()
+		if fn.done != nil {
+			fn.done <- struct{}{}
+		}
+	}
+}
+
+// post hands f to the loop, or runs it here once the loop has ended. It does not
+// wait for the loop, which sends on f.done, if there is one.
+func (n *noosDriver) post(f funcData) {
+	n.endMu.RLock()
+	if !n.ended {
+		n.queue.In() <- f
+		n.endMu.RUnlock()
+		return
+	}
+	n.endMu.RUnlock()
+	n.late.Do(f.f, f.done != nil)
+	if f.done != nil {
+		close(f.done)
+	}
 }
 
 // running reports whether the loop goes on.
@@ -374,7 +416,7 @@ func (n *noosDriver) handleTouchUp(ev *embedded.TouchUpEvent) {
 
 func (n *noosDriver) Quit() {
 	n.done = true
-	n.queue.In() <- funcData{f: func() {}} // wakes the loop to see done
+	n.post(funcData{f: func() {}}) // wakes the loop to see done
 }
 
 func (n *noosDriver) StartAnimation(*bellui.Animation) {
@@ -396,14 +438,14 @@ func (n *noosDriver) DoFromGoroutine(fn func(), wait bool) {
 		return
 	}
 	if !wait {
-		n.queue.In() <- funcData{f: fn}
+		n.post(funcData{f: fn})
 		return
 	}
 	// Before the loop starts only the setup goroutine is main, and its calls
 	// ran above, so a wait from any other is drained once the loop starts.
 	async.EnsureNotMain(func() {
 		done := make(chan struct{})
-		n.queue.In() <- funcData{f: fn, done: done}
+		n.post(funcData{f: fn, done: done})
 		<-done
 	})
 }

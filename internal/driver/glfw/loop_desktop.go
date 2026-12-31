@@ -109,8 +109,8 @@ func (d *gLDriver) pollEvents() {
 // dropped.
 func (d *gLDriver) afterQueuedInput(f func()) {
 	runOnMainWithWait(func() {
-		if funcQueue.drained.Load() {
-			return // run where it was posted: not on main, and GLFW has ended
+		if funcQueue.ended.Load() {
+			return // no window is left to take input, and GLFW ends or has ended
 		}
 		d.pollEvents()
 		if build.IsWayland {
