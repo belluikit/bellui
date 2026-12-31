@@ -31,7 +31,7 @@ func TestSurfaceConfigRejectsDegenerateCaps(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			cfg, err := surfaceConfig(c.caps, 640, 480, 0, false, "test")
+			cfg, err := surfaceConfig(c.caps, 640, 480, 0, true, false, "test")
 			if err == nil {
 				t.Fatalf("surfaceConfig accepted degenerate capabilities, returning %+v", cfg)
 			}
@@ -56,7 +56,7 @@ func TestSurfaceConfigFromCaps(t *testing.T) {
 		AlphaModes:   []wgpu.CompositeAlphaMode{wgpu.CompositeAlphaModeOpaque, wgpu.CompositeAlphaModePremultiplied},
 		PresentModes: []wgpu.PresentMode{wgpu.PresentModeFifo},
 	}
-	cfg, err := surfaceConfig(caps, 800, 600, 0, false, "test")
+	cfg, err := surfaceConfig(caps, 800, 600, 0, true, false, "test")
 	if err != nil {
 		t.Fatalf("surfaceConfig: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestCapSurfaceSize(t *testing.T) {
 		Formats:    []wgpu.TextureFormat{wgpu.TextureFormatBGRA8Unorm},
 		AlphaModes: []wgpu.CompositeAlphaMode{wgpu.CompositeAlphaModeOpaque},
 	}
-	cfg, err := surfaceConfig(caps, 1920, 52006, 8192, false, "test")
+	cfg, err := surfaceConfig(caps, 1920, 52006, 8192, true, false, "test")
 	if err != nil {
 		t.Fatalf("surfaceConfig: %v", err)
 	}
@@ -123,5 +123,34 @@ func TestResizeCapsToDeviceLimit(t *testing.T) {
 	d.Resize(1920, 52006)
 	if d.config.Width != 1920 || d.config.Height != 8192 {
 		t.Fatalf("config size = %dx%d, want 1920x8192", d.config.Width, d.config.Height)
+	}
+}
+
+// TestSurfaceConfigNotReadable: OpenGL's surfaces can't be copied from, and
+// configuring one for it aborts the program, so an app crashed at its start on
+// a phone without Vulkan (#2144).
+func TestSurfaceConfigNotReadable(t *testing.T) {
+	for backend, readable := range map[wgpu.BackendType]bool{
+		wgpu.BackendTypeOpenGL:    false,
+		wgpu.BackendTypeOpenGLES:  false,
+		wgpu.BackendTypeVulkan:    true,
+		wgpu.BackendTypeMetal:     true,
+		wgpu.BackendTypeD3D12:     true,
+		wgpu.BackendTypeUndefined: true, // what the web's bindings report
+	} {
+		if got := surfaceReadable(backend); got != readable {
+			t.Errorf("surfaceReadable(%v) = %v", backend, got)
+		}
+	}
+	caps := wgpu.SurfaceCapabilities{
+		Formats:    []wgpu.TextureFormat{wgpu.TextureFormatRGBA8Unorm},
+		AlphaModes: []wgpu.CompositeAlphaMode{wgpu.CompositeAlphaModeOpaque},
+	}
+	cfg, err := surfaceConfig(caps, 640, 480, 0, false, false, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Usage != wgpu.TextureUsageRenderAttachment {
+		t.Errorf("usage = %v, want only RenderAttachment", cfg.Usage)
 	}
 }

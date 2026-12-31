@@ -30,7 +30,7 @@ func NewSideSurface(sd *wgpu.SurfaceDescriptor) *SideSurface {
 func (s *SideSurface) Release() {
 	if s.surface != nil {
 		s.surface.Release()
-		s.dev.releaseDepthStencils() // one was as large as the surface
+		s.dev.releaseSurfaceTargets() // one was as large as the surface
 	}
 	s.surface, s.config, s.dev = nil, nil, nil
 }
@@ -43,7 +43,7 @@ func (s *SideSurface) open(d *Device, width, height int) error {
 	s.Release()
 	surface := d.instance.CreateSurface(s.sd)
 	see := d.config.AlphaMode == wgpu.CompositeAlphaModePremultiplied
-	config, err := surfaceConfig(surface.GetCapabilities(d.adapter), width, height, d.maxSurfaceDim, see, "side surface configure")
+	config, err := surfaceConfig(surface.GetCapabilities(d.adapter), width, height, d.maxSurfaceDim, d.surfaceReadable(), see, "side surface configure")
 	if err != nil {
 		surface.Release()
 		return err
