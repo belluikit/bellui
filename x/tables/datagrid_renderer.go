@@ -217,6 +217,9 @@ func (r *dataGridRenderer) doLayout(size geo.Size) {
 	g.groupRowOverlay.Resize(geo.NewSize(size.Width, contentH))
 	g.groupRowOverlay.SetScrollBarInsets(g.scrollBarInsets(scrollSize))
 
+	g.stuckLayer.Move(geo.NewPos(0, yOffset))
+	g.stuckLayer.Resize(geo.NewSize(size.Width, contentH))
+
 	// The swiped row, over every band (#1483), and a row being moved with the
 	// line where it will land (#1512).
 	g.rowSwipeLayer.Move(geo.NewPos(0, yOffset))
@@ -251,6 +254,7 @@ func (r *dataGridRenderer) doLayout(size geo.Size) {
 	g.pinnedLeftCells.Refresh()
 	g.pinnedRightCells.Refresh()
 	g.groupRowOverlay.Refresh()
+	g.stuckLayer.Refresh()
 	if g.rowSwipeLayer.Visible() {
 		g.rowSwipeLayer.Refresh()
 	}
@@ -351,13 +355,15 @@ func (r *dataGridRenderer) rebuildObjects() {
 		r.pinnedLeftCells,
 		g.scrollContent.Scroll(),
 		r.pinnedRightCells,
-		// A row's hover and pressed states, across every band, under the
-		// group headers they never show on (#1763).
-		g.hoverTint,
-		g.tapRipple,
 		// Above every cell band: group-header rows render once here, spanning
 		// pinned-left through pinned-right.
 		g.groupRowOverlay,
+		// The rows kept in view at an edge, over all that scrolls (#1737, #2288).
+		g.stuckLayer,
+		// A row's hover and pressed states, across every band. A group header
+		// shows neither (#1763).
+		g.hoverTint,
+		g.tapRipple,
 		// The swiped row and its actions, drawn whole across the bands.
 		g.rowSwipeLayer,
 		// The line where a moved row will land, and the row itself above it.

@@ -358,7 +358,7 @@ func TestDataGrid_ReorderOffReason(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			hg := newHandleGrid(t, true)
 			tc.set(hg.g)
-			assert.Equal(t, tc.want, hg.g.reorderOffReason())
+			assert.Equal(t, tc.want, hg.g.reorderOffReason(1))
 		})
 	}
 }
@@ -520,7 +520,7 @@ func TestDataGrid_GreyGripHintOncePerShowing(t *testing.T) {
 	second := g.reorderHint
 	g.API().ClearSort()
 	g.API().SetRowGroupColumn("n")
-	g.showReorderHint()
+	g.showReorderHint(1)
 	assert.NotSame(t, second, g.reorderHint, "a different reason replaced the hint")
 	assert.Equal(t, "Remove the grouping to reorder rows", g.reorderHint.Text())
 }

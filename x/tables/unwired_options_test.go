@@ -20,11 +20,9 @@ var optionTypes = []string{
 // unwiredAllowed lists the option fields that are documented as not
 // implemented yet (#1732, #1737). Making one work removes it from here.
 var unwiredAllowed = map[string]bool{
-	"ColumnDef.HeaderComponent":    true,
-	"ColumnDef.RowSpan":            true,
-	"ColumnDef.OpenByDefault":      true,
-	"GridOptions.PinnedTopRows":    true,
-	"GridOptions.PinnedBottomRows": true,
+	"ColumnDef.HeaderComponent": true,
+	"ColumnDef.RowSpan":         true,
+	"ColumnDef.OpenByDefault":   true,
 }
 
 // An option field that no code in the package reads does nothing, however

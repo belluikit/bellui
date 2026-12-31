@@ -223,13 +223,12 @@ func (g *DataGrid) swipeRowAt(pos geo.Position) int {
 	if pos.Y < top || pos.Y >= top+g.bodyHeight(g.Size().Height) {
 		return -1
 	}
-	y := pos.Y - top + g.offset.Y
-	row := g.viewport.RowAtY(y)
+	row, into := g.rowDrawnAt(pos.Y)
 	if row < 0 || row >= g.RowCount() {
 		return -1
 	}
-	ry, rh := g.viewport.RowY(row)
-	if band := g.DetailBandHeight(row); band > 0 && y >= ry+rh-band {
+	_, rh := g.viewport.RowY(row)
+	if band := g.DetailBandHeight(row); band > 0 && into >= rh-band {
 		return -1
 	}
 	return g.sourceRow(row)

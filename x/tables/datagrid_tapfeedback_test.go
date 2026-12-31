@@ -274,7 +274,9 @@ func TestDataGrid_TapFeedback_NotOnGroupHeader(t *testing.T) {
 	assert.Equal(t, 1, g.PressedRow())
 }
 
-// The two layers lie above every cell band and below the group headers.
+// The two layers lie above every cell band, and above the rows kept in view at an
+// edge, which cover the group headers. They stay off the headers by their place
+// (TestDataGrid_TapFeedback_NotOnGroupHeader).
 func TestDataGrid_TapFeedback_Layers(t *testing.T) {
 	g, _ := tapGrid(t, true)
 	objs := drawnBy(g).Objects()
@@ -293,5 +295,6 @@ func TestDataGrid_TapFeedback_Layers(t *testing.T) {
 		assert.Less(t, index(band), hover)
 		assert.Less(t, index(band), ripple)
 	}
-	assert.Less(t, ripple, index(g.groupRowOverlay))
+	assert.Less(t, index(g.groupRowOverlay), index(g.stuckLayer))
+	assert.Less(t, index(g.stuckLayer), hover)
 }

@@ -150,6 +150,8 @@ func (g *DataGrid) SetOptions(options GridOptions) {
 	if old.Pagination != options.Pagination || old.PageSize != options.PageSize {
 		g.paginate()
 		g.rebuildPipeline()
+	} else if old.PinnedTopRows != options.PinnedTopRows || old.PinnedBottomRows != options.PinnedBottomRows {
+		g.rebuildPipeline()
 	} else {
 		g.updateViewportGeometry()
 	}

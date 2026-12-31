@@ -91,8 +91,9 @@ type DataGrid struct {
 	pinnedLeftCells   *render.PinnedCellsWidget
 	pinnedRightCells  *render.PinnedCellsWidget
 	groupRowOverlay   *render.GroupRowOverlay
-	rowSwipeLayer     *rowSwipeLayer // draws the swiped row (#1483)
-	rowLiftLayer      *rowSwipeLayer // draws a row being moved (#1512)
+	rowSwipeLayer     *rowSwipeLayer  // draws the swiped row (#1483)
+	rowLiftLayer      *rowSwipeLayer  // draws a row being moved (#1512)
+	stuckLayer        *stuckRowsLayer // draws the rows kept in view at an edge (#1737, #2288)
 	lift              rowLift
 	liftGen           int                       // counts lifts, so a late callback knows its own
 	hold              rowHold                   // a row a hold took (#1590)
@@ -274,6 +275,7 @@ func (g *DataGrid) init() {
 	g.groupRowOverlay = render.NewGroupRowOverlay(g, g.viewport)
 	g.rowSwipeLayer = newRowSwipeLayer(g)
 	g.rowLiftLayer = newRowLiftLayer(g)
+	g.stuckLayer = newStuckRowsLayer(g)
 	g.rowTint = newRowTint()
 	g.hoverTint = newHoverTint()
 	g.pressRow = -1
@@ -589,6 +591,7 @@ func (g *DataGrid) onScrolled(pos geo.Position) {
 	// aggregates sit in their columns, so the refresh SetOffsetY triggers also
 	// moves them with the horizontal scroll.
 	g.groupRowOverlay.SetOffsetY(pos.Y)
+	g.stuckLayer.Refresh()
 
 	// The inline editor overlay is anchored to its cell, so it must translate
 	// with the new offset (and hide when the cell leaves the body).
@@ -683,6 +686,7 @@ func (g *DataGrid) refreshRowBands() {
 	g.pinnedLeftCells.Refresh()
 	g.pinnedRightCells.Refresh()
 	g.groupRowOverlay.Refresh()
+	g.stuckLayer.Refresh()
 	if g.statusBar != nil {
 		g.statusBar.Refresh() // it counts the rows
 	}
@@ -907,11 +911,21 @@ func (g *DataGrid) pageRowOffset() int {
 	return g.paginateTransform.CurrentPage * g.paginateTransform.PageSize
 }
 
+// transformRow is display row row's place in the metadata slices pageRowOffset
+// speaks of, or -1 for a pinned row, which no transform saw.
+func (g *DataGrid) transformRow(row int) int {
+	if g.rowPinned(row) {
+		return -1
+	}
+	top, _ := g.pinnedRows()
+	return row - top + g.pageRowOffset()
+}
+
 func (g *DataGrid) IsGroupRow(row int) bool {
 	if g.groupTransform == nil {
 		return false
 	}
-	row += g.pageRowOffset()
+	row = g.transformRow(row)
 	if row < 0 || row >= len(g.groupTransform.GroupRows) {
 		return false
 	}
@@ -922,7 +936,7 @@ func (g *DataGrid) GroupRowInfo(row int) (key string, childCount int, expanded b
 	if g.groupTransform == nil {
 		return "", 0, false, 0
 	}
-	row += g.pageRowOffset()
+	row = g.transformRow(row)
 	if row < 0 || row >= len(g.groupTransform.GroupRows) {
 		return "", 0, false, 0
 	}
@@ -1456,6 +1470,13 @@ func (g *DataGrid) setQuickFilter(text string) {
 func (g *DataGrid) buildTransforms(includePaginate bool) []pipeline.Transform {
 	var transforms []pipeline.Transform
 
+	// 0. The pinned rows take no part in what follows (#1737)
+	top, bottom := g.options.PinnedTopRows, g.options.PinnedBottomRows
+	pins := (top > 0 || bottom > 0) && g.pivotTransform == nil
+	if pins {
+		transforms = append(transforms, unpinned{top, bottom})
+	}
+
 	// 1. Column filters
 	var colFilters []pipeline.ColumnFilter
 	for colID, fs := range g.filterModel {
@@ -1522,6 +1543,11 @@ func (g *DataGrid) buildTransforms(includePaginate bool) []pipeline.Transform {
 	// 6. Paginate transform
 	if includePaginate && g.options.Pagination && g.paginateTransform != nil {
 		transforms = append(transforms, g.paginateTransform)
+	}
+
+	// 7. The pinned rows, around each page
+	if includePaginate && pins {
+		transforms = append(transforms, pinned{top, bottom})
 	}
 
 	return transforms
@@ -1818,8 +1844,8 @@ func (g *DataGrid) layoutColForDisplay(displayCol int) int {
 // immaterial for an off-screen cell, whose exact bring-into-view is
 // AccessibleScrollCellIntoView.
 func (g *DataGrid) cellRealizeRect(row, layoutCol int) (geo.Position, geo.Size) {
-	y, h := g.viewport.RowY(row)
-	pos := geo.NewPos(0, g.bodyTop()+y-g.offset.Y)
+	y, h := g.drawnRowY(row)
+	pos := geo.NewPos(0, g.bodyTop()+y)
 	size := geo.NewSize(0, h)
 	if mainCol := layoutCol - g.PinnedLeftCount(); mainCol >= 0 && mainCol < g.ColumnCount() {
 		x, w := g.viewport.ColX(mainCol)
@@ -1840,8 +1866,8 @@ func (g *DataGrid) cellRealizeRect(row, layoutCol int) (geo.Position, geo.Size) 
 // coordinates (Col an absolute index into visibleLayout().all, like
 // currentFocus); callers pass an in-range id.
 func (g *DataGrid) cellWidgetRect(id CellID) (geo.Position, geo.Size) {
-	y, h := g.viewport.RowY(id.Row)
-	pos := geo.NewPos(0, g.bodyTop()+y-g.offset.Y)
+	y, h := g.drawnRowY(id.Row)
+	pos := geo.NewPos(0, g.bodyTop()+y)
 	size := geo.NewSize(0, h)
 
 	layout := g.visibleLayout()
@@ -1881,8 +1907,8 @@ func (g *DataGrid) Tapped(e *event.PointEvent) {
 	// A touch screen sends a tap and no press.
 	g.endEditOnPress()
 	// A tap on a grey grip says why it is grey (#1512).
-	if !g.rowsReorderable() && g.onRowDragHandle(e.Position) {
-		g.showReorderHint()
+	if row := g.greyGripAt(e.Position); row >= 0 {
+		g.showReorderHint(row)
 		return
 	}
 	// A tap while a row is open only closes it (#1483).
@@ -2466,8 +2492,8 @@ func (g *DataGrid) MouseDown(e *desktop.MouseEvent) {
 	// A press on a grey grip says why it is grey at once: a click that moves
 	// a little becomes a drag, which sends no tap, so the hint waited on the
 	// tap rarely showed (seen on a Mac).
-	if !g.rowsReorderable() && g.onRowDragHandle(e.Position) {
-		g.showReorderHint()
+	if row := g.greyGripAt(e.Position); row >= 0 {
+		g.showReorderHint(row)
 	}
 	g.pressDragged = false
 
@@ -2526,7 +2552,7 @@ func (g *DataGrid) MouseDown(e *desktop.MouseEvent) {
 		g.selectCellWithModifiers(id, e.Modifier)
 		// Start row drag if enabled
 		// With a handle column only its grips move rows (owner decision 2).
-		if g.rowsReorderable() && !g.hasRowDragHandle() {
+		if g.rowMovable(id.Row) && !g.hasRowDragHandle() {
 			g.dragRow = id.Row
 			g.dragPressY = e.Position.Y
 		}
@@ -3018,17 +3044,10 @@ func (g *DataGrid) cellAtPosition(pos geo.Position) CellID {
 // body, has no rows, and a tap inside an expanded detail band is in no cell:
 // the band hosts its own content, which handles its own events.
 func (g *DataGrid) bodyRowAt(pos geo.Position) int {
-	top := g.bodyTop()
-	if pos.Y < top {
-		return -1
-	}
-	// Adjust for the rows above the body and the vertical scroll offset.
-	adjustedY := pos.Y - top + g.offset.Y
-	// Uniform O(1) or variable O(log n) via the viewport prefix sum.
-	row := g.viewport.RowAtY(adjustedY)
+	row, into := g.rowDrawnAt(pos.Y)
 	if row >= 0 {
-		ry, rh := g.viewport.RowY(row)
-		if band := g.DetailBandHeight(row); band > 0 && adjustedY >= ry+(rh-band) {
+		_, rh := g.viewport.RowY(row)
+		if band := g.DetailBandHeight(row); band > 0 && into >= rh-band {
 			return -1
 		}
 	}
@@ -3087,20 +3106,14 @@ func (g *DataGrid) detailToggleAt(pos geo.Position) int {
 	if toggleW <= 0 {
 		return -1
 	}
-	top := g.bodyTop()
-	if pos.Y < top {
-		return -1
-	}
-	adjustedY := pos.Y - top + g.offset.Y
-
-	row := g.viewport.RowAtY(adjustedY)
+	row, into := g.rowDrawnAt(pos.Y)
 	if row < 0 || row >= g.RowCount() || !g.IsMasterRow(row) {
 		return -1
 	}
 
 	// Must be in the cell band (above any detail band).
-	ry, rh := g.viewport.RowY(row)
-	if band := g.DetailBandHeight(row); band > 0 && adjustedY >= ry+(rh-band) {
+	_, rh := g.viewport.RowY(row)
+	if band := g.DetailBandHeight(row); band > 0 && into >= rh-band {
 		return -1
 	}
 
@@ -3123,11 +3136,7 @@ func (g *DataGrid) groupRowAt(pos geo.Position) int {
 	if g.groupTransform == nil {
 		return -1
 	}
-	top := g.bodyTop()
-	if pos.Y < top {
-		return -1
-	}
-	row := g.viewport.RowAtY(pos.Y - top + g.offset.Y)
+	row, _ := g.rowDrawnAt(pos.Y)
 	if row < 0 || row >= g.RowCount() || !g.IsGroupRow(row) {
 		return -1
 	}
@@ -3138,13 +3147,7 @@ func (g *DataGrid) treeToggleAt(pos geo.Position) int {
 	if !g.treeActive() {
 		return -1
 	}
-	top := g.bodyTop()
-	if pos.Y < top {
-		return -1
-	}
-	adjustedY := pos.Y - top + g.offset.Y
-
-	row := g.viewport.RowAtY(adjustedY)
+	row, _ := g.rowDrawnAt(pos.Y)
 	if row < 0 || row >= g.RowCount() {
 		return -1
 	}
@@ -3171,11 +3174,15 @@ func (g *DataGrid) scrollToCell(id CellID) {
 
 	newOffset := g.offset
 
-	// Vertical scroll (rows are shared across all column bands).
-	if y < g.offset.Y {
-		newOffset.Y = y
-	} else if y+h > g.offset.Y+scrollSize.Height {
-		newOffset.Y = y + h - scrollSize.Height
+	// Vertical scroll (rows are shared across all column bands). The pinned rows
+	// cover both ends of the body, and are in view themselves.
+	nTop, nBottom, above, below := g.pinnedInView(g.bodyRoom())
+	if id.Row < nTop || id.Row >= g.RowCount()-nBottom {
+		newOffset.Y = g.offset.Y
+	} else if y < g.offset.Y+above {
+		newOffset.Y = y - above
+	} else if y+h > g.offset.Y+scrollSize.Height-below {
+		newOffset.Y = y + h - scrollSize.Height + below
 	}
 
 	// Horizontal scroll only for main columns — the pinned bands are always

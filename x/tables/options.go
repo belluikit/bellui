@@ -65,11 +65,15 @@ type GridOptions struct {
 	// technologies via core.Accessible. Empty leaves the grid unnamed.
 	AccessibleLabel string
 
-	// PinnedTopRows is not implemented yet: the grid ignores it and pins no
-	// rows (#1737). It is meant to keep rows at the top of the grid, always
-	// visible.
+	// PinnedTopRows keeps the first records of the data in view above the others,
+	// as many as it says. Sorting, filtering, grouping and paging leave them where
+	// they are, and every page shows them, besides the PageSize others. The user
+	// can't move them. A pivot table pins none.
+	//
+	// When the pinned rows, here and in PinnedBottomRows, would leave no room for
+	// another row, those that don't fit scroll with the others.
 	PinnedTopRows int
-	// PinnedBottomRows is not implemented yet: the grid ignores it and pins
-	// no rows (#1737). It is meant to keep rows at the bottom of the grid.
+	// PinnedBottomRows does the same with the last records of the data, below the
+	// others: a row of totals, for one.
 	PinnedBottomRows int
 }

@@ -29,7 +29,7 @@ func (g *DataGrid) IsTreeRow(row int) bool {
 	}
 	// TreeNodes is built over the full pre-paginate output; a visible display row
 	// is offset into it by the current page (see pageRowOffset).
-	row += g.pageRowOffset()
+	row = g.transformRow(row)
 	return row >= 0 && row < len(g.treeTransform.TreeNodes)
 }
 
@@ -39,7 +39,7 @@ func (g *DataGrid) TreeRowInfo(row int) (depth int, hasChildren, expanded bool) 
 	if !g.IsTreeRow(row) {
 		return 0, false, false
 	}
-	n := g.treeTransform.TreeNodes[row+g.pageRowOffset()]
+	n := g.treeTransform.TreeNodes[g.transformRow(row)]
 	return n.Depth, n.HasChildren, n.Expanded
 }
 
