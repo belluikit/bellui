@@ -8,7 +8,7 @@
 // The probe appends every result to the on-screen log AND to stdout — launch
 // with `adb logcat -s Bellui` and the results stream back to the host machine.
 // Taps are injected from the host with `adb shell input tap` aimed by the
-// tapinfo lines (canvas coordinates, scale and inset for computing device
+// tapinfo lines (canvas coordinates and the scale for computing device
 // pixels); hack/androidwebviewprobe/drive.sh automates the whole loop.
 //
 // Modes, selected by a system property so no rebuild or reinstall is needed
@@ -18,7 +18,8 @@
 //     injectable); a fresh tapinfo line is emitted after step 6 because the
 //     keyboard-driven relayout moves the Entry (#143 item 3), and step 7b
 //     drives the same handback programmatically through the
-//     FocusNativeView/Canvas.Focus seam, no finger needed.
+//     FocusNativeView/Canvas.Focus seam, no finger needed. Step 7c repeats
+//     that, as the handback used to fail only now and then (#2280).
 //   - "coldtap": hosts a full-viewport page input (any tap inside the host
 //     area lands on the editor — no CSS coordinate math) and then idles;
 //     the launch → tap → keyboard-visible? loop is driven entirely from the
@@ -40,6 +41,7 @@ import (
 	"os/exec"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/belluikit/bellui/v2"
@@ -119,15 +121,27 @@ func main() {
 
 	logLbl := widget.NewLabel("")
 	logLbl.SetWrapping(bellui.TextWrapWord)
+	// The log has a height of its own. It sits under the Entry, and a label
+	// growing line by line moved the Entry away from where tapinfo had just
+	// said it was, so step 7's tap landed beside it (#2280).
+	logScroll := container.NewVScroll(logLbl)
+	logScroll.SetMinSize(geo.NewSize(0, 200))
+	var linesMu sync.Mutex
 	var lines []string
 	logf := func(format string, args ...any) {
+		linesMu.Lock()
+		defer linesMu.Unlock()
 		msg := fmt.Sprintf(format, args...)
 		fmt.Println("[probe] " + msg) // adb logcat -s Bellui streams this back
 		lines = append(lines, msg)
 		if len(lines) > 12 {
 			lines = lines[len(lines)-12:]
 		}
-		bellui.Do(func() { logLbl.SetText(strings.Join(lines, "\n")) })
+		text := strings.Join(lines, "\n")
+		bellui.Do(func() {
+			logLbl.SetText(text)
+			logScroll.ScrollToBottom()
+		})
 	}
 
 	pageURL := page
@@ -152,6 +166,8 @@ func main() {
 
 	entry := widget.NewEntry()
 	entry.SetPlaceHolder("bellui Entry — tap when asked")
+	// Says whether typing reaches the Entry once it has the focus back.
+	entry.SetOnChanged(func(s string) { logf("   entry text: %q", s) })
 
 	// The spinner is the stall detector (frozen == the pre-rebrand tracker #1124 stall) — and a
 	// full-canvas GL redraw per frame, which is exactly the probe cost the
@@ -163,7 +179,7 @@ func main() {
 
 	w.SetContent(container.NewBorder(
 		top,
-		container.NewVBox(entry, logLbl),
+		container.NewVBox(entry, logScroll),
 		nil, nil, scroll,
 	))
 
@@ -179,8 +195,7 @@ func main() {
 }
 
 // tapinfo emits everything the host machine needs to aim `adb shell input
-// tap`: canvas-point positions, the canvas scale, and the interactive-area
-// inset. Emitted fresh whenever asked because keyboard-driven relayout moves
+// tap`: canvas-point positions and the canvas scale. Emitted fresh whenever asked because keyboard-driven relayout moves
 // the Entry (#143 item 3) — the host must always aim with the LATEST line.
 func tapinfo(w bellui.Window, host *webview.Host, entry *widget.Entry, logf func(string, ...any)) {
 	bellui.DoAndWait(func() {
@@ -189,10 +204,9 @@ func tapinfo(w bellui.Window, host *webview.Host, entry *widget.Entry, logf func
 		hs := host.Size()
 		ep := d.AbsolutePositionForObject(entry)
 		es := entry.Size()
-		ip, _ := w.Canvas().InteractiveArea()
-		logf("tapinfo host=(%.0f,%.0f size %.0fx%.0f) entry=(%.0f,%.0f size %.0fx%.0f) scale=%.2f inset=(%.0f,%.0f)",
+		logf("tapinfo host=(%.0f,%.0f size %.0fx%.0f) entry=(%.0f,%.0f size %.0fx%.0f) scale=%.2f",
 			hp.X, hp.Y, hs.Width, hs.Height, ep.X, ep.Y, es.Width, es.Height,
-			w.Canvas().Scale(), ip.X, ip.Y)
+			w.Canvas().Scale())
 	})
 }
 
@@ -453,13 +467,30 @@ func run(a bellui.App, w bellui.Window, host *webview.Host, view *webview.WebVie
 	stopTrace()
 	logf("7b focus handback (programmatic): %s — take=%v handback=%v", pf(taken && handedBack), taken, handedBack)
 
+	// Once proves little: with the race of #2280 one handback in seven went
+	// wrong, and the Entry lost the focus on the next frame.
+	const rounds = 40
+	lost := 0
+	for i := 0; i < rounds; i++ {
+		bellui.DoAndWait(func() { host.FocusNativeView() })
+		step(250 * time.Millisecond)
+		bellui.DoAndWait(func() { w.Canvas().Focus(entry) })
+		step(250 * time.Millisecond)
+		bellui.DoAndWait(func() {
+			if host.NativeViewFocused() || view.HasFocus() || w.Canvas().Focused() != entry {
+				lost++
+			}
+		})
+	}
+	logf("7c focus handback, repeated: %s — the Entry lost the focus in %d of %d", pf(lost == 0), lost, rounds)
+
 	// --- ResignFocus must not raise the keyboard -----------------------------
 	bellui.DoAndWait(func() {
 		w.Canvas().Unfocus()
 		host.FocusNativeView()
 	})
 	step(1 * time.Second)
-	bellui.DoAndWait(func() { w.Canvas().Unfocus() }) // leave web view, focus nothing
+	bellui.DoAndWait(func() { view.ResignFocus() }) // leave web view, focus nothing
 	logf("8 keyboard: LOOK — did a keyboard just pop up with nothing focused? It must NOT (7s)")
 	step(7 * time.Second)
 
