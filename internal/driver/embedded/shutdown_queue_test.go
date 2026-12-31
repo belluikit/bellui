@@ -2,6 +2,7 @@ package embedded_test
 
 import (
 	"image"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -40,6 +41,7 @@ func TestNoOSDriver_QuitWhilePosting(t *testing.T) {
 					}
 					posted.Add(1)
 					d.DoFromGoroutine(func() { ran++ }, i%2 == 0)
+					runtime.Gosched() // on wasm nothing else lets the loop go on
 				}
 			})
 		}
