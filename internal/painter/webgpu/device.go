@@ -2496,7 +2496,7 @@ func (d *Device) openGPU(sd *wgpu.SurfaceDescriptor) (err error) {
 
 	d.adapter, err = d.instance.RequestAdapter(&wgpu.RequestAdapterOptions{CompatibleSurface: d.surface})
 	if err != nil {
-		return fmt.Errorf("request adapter: %w", err)
+		return fmt.Errorf("request adapter: %w: %w", errNoGPU, err)
 	}
 	if os.Getenv("BELLUI_WEBGPU_DEBUG") != "" {
 		info := d.adapter.GetInfo()
@@ -2505,7 +2505,7 @@ func (d *Device) openGPU(sd *wgpu.SurfaceDescriptor) (err error) {
 
 	d.device, err = d.adapter.RequestDevice(deviceDescriptor(runtime.GOOS))
 	if err != nil {
-		return fmt.Errorf("request device: %w", err)
+		return fmt.Errorf("request device: %w: %w", errNoGPU, err)
 	}
 	d.queue = d.device.GetQueue()
 	return nil

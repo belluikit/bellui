@@ -170,11 +170,10 @@ func (p *painter) Init() {
 		return
 	}
 	dev, err := newDevice(p.sd, p.outW, p.outH, p.options)
+	watch.result(err)
 	if err != nil {
-		// Surfacing this to the driver's backend-select is a wiring follow-up;
-		// for now a failed Init leaves dev nil and paint calls are skipped — but
-		// log it, since otherwise a device-bring-up failure renders a silent
-		// blank window.
+		// dev stays nil and paint calls are skipped, so the window is blank. The
+		// driver tells the user where there is no GPU at all (OnNoGPU).
 		bellui.LogError("WebGPU device init failed", err)
 		return
 	}

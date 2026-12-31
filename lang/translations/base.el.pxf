@@ -49,6 +49,7 @@ messages = {
   "Shrink selection by character": "Σμίκρυνση επιλογής κατά χαρακτήρα"
   "Shrink selection by word": "Σμίκρυνση επιλογής κατά λέξη"
   "Supported Files": "Υποστηριζόμενα αρχεία"
+  "This app can't show its window, because it found no graphics driver it can use. A system or driver update may help.": "Η εφαρμογή δεν μπορεί να εμφανίσει το παράθυρό της, επειδή δεν βρήκε πρόγραμμα οδήγησης γραφικών που να μπορεί να χρησιμοποιήσει. Μια ενημέρωση του συστήματος ή του προγράμματος οδήγησης ίσως βοηθήσει."
   Time: "Ώρα"
   Undo: "Αναίρεση"
   Yes: "Ναι"

@@ -49,6 +49,7 @@ messages = {
   "Shrink selection by character": "Сузить выделение на символ"
   "Shrink selection by word": "Сузить выделение на слово"
   "Supported Files": "Поддерживаемые файлы"
+  "This app can't show its window, because it found no graphics driver it can use. A system or driver update may help.": "Приложение не может показать своё окно, так как не нашло подходящего графического драйвера. Может помочь обновление системы или драйвера."
   Time: "Время"
   Undo: "Отменить"
   Yes: "Да"

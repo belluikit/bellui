@@ -49,6 +49,7 @@ messages = {
   "Shrink selection by character": "Minska markeringen med ett tecken"
   "Shrink selection by word": "Minska markeringen med ett ord"
   "Supported Files": "Filer som stöds"
+  "This app can't show its window, because it found no graphics driver it can use. A system or driver update may help.": "Appen kan inte visa sitt fönster eftersom den inte hittade någon grafikdrivrutin som den kan använda. En uppdatering av systemet eller drivrutinen kan hjälpa."
   Time: "Tid"
   Undo: "Ångra"
   Yes: "Ja"

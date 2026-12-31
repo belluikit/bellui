@@ -49,6 +49,7 @@ messages = {
   "Shrink selection by character": "Shrink selection by character"
   "Shrink selection by word": "Shrink selection by word"
   "Supported Files": "Supported Files"
+  "This app can't show its window, because it found no graphics driver it can use. A system or driver update may help.": "This app can't show its window, because it found no graphics driver it can use. A system or driver update may help."
   Time: "Time"
   Undo: "Undo"
   Yes: "Yes"

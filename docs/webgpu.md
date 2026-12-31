@@ -65,6 +65,11 @@ out ([#2144](https://github.com/belluikit/bellui/issues/2144)), not on a phone t
 has none, and not on Linux. Its surfaces can't be copied from, so each frame is drawn
 on a texture first (`Device.rootTex`), which `Capture` and backdrop blur read.
 
+**With no usable GPU at all** the window stays blank, and two seconds later the
+system tells the user why (`webgpu.OnNoGPU`): a dialog on Android, Windows and
+macOS, and on Linux zenity, kdialog, xmessage or a desktop notification. iOS has
+no such message, as each of its devices has Metal.
+
 The GL fallback (`-tags gl`) supports the same desktop/mobile/web platforms as
 before the migration.
 
