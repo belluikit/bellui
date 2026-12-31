@@ -67,6 +67,13 @@ func RunOnMain(fn func()) {
 // calls from one goroutine then run at about 145 a second, so batch work into
 // one call rather than making many in a row. See #1033.
 //
+// fn also runs while the app quits and after [App.Run] has returned, so what it
+// reads or saves is not lost. What was asked for before the event loop ended runs
+// on it. Later there is no loop, so fn runs on the goroutine that called, one such
+// call at a time, and that goroutine owns the widgets meanwhile. No window is left
+// by then. Code that follows App.Run and uses widgets does so beside such calls,
+// so an app that has some ends its goroutines first.
+//
 // Since: 1.0
 func DoAndWait(fn func()) {
 	CurrentApp().Driver().DoFromGoroutine(fn, true)
@@ -79,6 +86,7 @@ func DoAndWait(fn func()) {
 //
 // See [DoAndWait] for which calls need it and how a missing one is reported. On
 // macOS 26 and later the function can run several milliseconds after the call.
+// DoAndWait also says what happens to a call made while the app quits or later.
 //
 // Since: 1.0
 func Do(fn func()) {

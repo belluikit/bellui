@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/driver/common"
 	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	"github.com/belluikit/bellui/v2/internal/tree"
@@ -28,9 +29,14 @@ type funcData struct {
 type mainQueue struct {
 	*async.UnboundedChan[funcData]
 
-	// drained is set once close has run: work posted from then on runs where
-	// it is posted.
+	// ended is set once the loop has ended, before what is left in the queue
+	// runs.
+	ended atomic.Bool
+
+	// drained is set once close has run: work posted from then on goes to late,
+	// which runs it where it is posted, one call at a time.
 	drained atomic.Bool
+	late    own.Late
 
 	// pending counts work posted to the queue and not yet run. It goes up
 	// before the work is queued and the loop is woken, and down once the work
@@ -75,11 +81,16 @@ func runOnMainWithWait(f func(), wait bool) {
 // set.
 func (q *mainQueue) post(f func(), wait bool) {
 	// If we are on main before app run just execute - otherwise add it to the main queue and wait.
-	// We also need to run it as-is if the app is in the process of shutting down as the queue will be stopped.
+	// Once the queue is closed nothing takes work from it, so late runs it.
 	// The check and the send are one step against close, which closes the
 	// queue: a send after that panics (#1021).
 	q.postMu.RLock()
-	if (!running.Load() && async.IsMainGoroutine()) || q.drained.Load() {
+	if q.drained.Load() {
+		q.postMu.RUnlock()
+		q.late.Do(f, wait)
+		return
+	}
+	if !running.Load() && async.IsMainGoroutine() {
 		q.postMu.RUnlock()
 		f()
 		return
@@ -181,35 +192,48 @@ func (d *gLDriver) runGL() {
 	d.runEventLoop()
 }
 
-// shutdownLoop tears the driver down when d.done closes: terminate GLFW,
-// fire the stopped callback and drain the pending funcQueue.
+// shutdownLoop tears the driver down when d.done closes: run the stopped
+// callback and what is left in funcQueue, while GLFW still answers, and
+// terminate it. Work posted meanwhile waits until that is over.
 func (d *gLDriver) shutdownLoop() {
 	profiler.Flush()
 	verifier.Flush()
-	d.Terminate()
 	l := bellui.CurrentApp().Lifecycle().(*app.Lifecycle)
 	if f := l.OnStopped(); f != nil {
 		l.QueueEvent(f)
 	}
 
-	funcQueue.close()
+	release := funcQueue.finish(l.WaitForEvents)
+	d.Terminate()
+	release()
 }
 
-// close stops posting to q, closes it and releases everything still in it.
-// Work posted from then on runs where it is posted. Reading only what had
-// reached Out() missed work still on its way, whose waiters then never
+// finish runs what is left in q on the main goroutine, which calls it once the
+// loop has ended, and closes q as soon as settled returns. Dropping what was left
+// lost it, though a DoAndWait returned as if it had run (#2265). Reading only what
+// had reached Out() missed work still on its way, whose waiters then never
 // returned, and a post after the close panicked (#1021).
-func (q *mainQueue) close() {
-	q.postMu.Lock()
-	q.drained.Store(true)
-	q.postMu.Unlock()
-	q.Close()
+//
+// Work posted once q is closed waits for release, and then runs where it is
+// posted, one call at a time.
+func (q *mainQueue) finish(settled func()) (release func()) {
+	q.ended.Store(true)
+	q.late.Hold()
+	go func() {
+		settled()
+		q.postMu.Lock()
+		q.drained.Store(true)
+		q.postMu.Unlock()
+		q.Close()
+	}()
 	for f := range q.Out() {
+		f.f()
 		q.pending.Add(-1)
 		if f.done != nil {
 			f.done <- struct{}{}
 		}
 	}
+	return q.late.Release
 }
 
 // processEventTick runs one frame's worth of work: window lifecycle,

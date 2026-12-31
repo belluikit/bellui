@@ -52,9 +52,9 @@ func owner() bool {
 		return true
 	}
 	if r := rule.Load(); r != nil {
-		return (*r)()
+		return (*r)() || ownsLate()
 	}
-	return !registered
+	return !registered || ownsLate()
 }
 
 // message names the call to blame. It is called by Check only.

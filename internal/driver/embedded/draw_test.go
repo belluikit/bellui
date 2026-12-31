@@ -266,8 +266,8 @@ func TestNoOSDriver_ASteadyStreamIsDrawn(t *testing.T) {
 }
 
 // Closing the last window ends the loop there: a function that waits behind the
-// one that closed it doesn't run, and nothing is drawn.
-func TestNoOSDriver_NothingRunsAfterTheLastWindow(t *testing.T) {
+// one that closed it still runs (#2265), and nothing is drawn.
+func TestNoOSDriver_NothingIsDrawnAfterTheLastWindow(t *testing.T) {
 	events := make(chan embedded.Event)
 	frames, ran := 0, false
 	d := intNoos.NewNoOSDriver(func(image.Image) { frames++ }, func(f func()) { f() }, events, squareSize)
@@ -287,6 +287,6 @@ func TestNoOSDriver_NothingRunsAfterTheLastWindow(t *testing.T) {
 		w.Close()
 	}, false)
 	assert.Nil(t, <-stopped, "the loop panicked")
-	assert.False(t, ran)
+	assert.True(t, ran)
 	assert.Zero(t, frames)
 }

@@ -41,6 +41,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/undoredo"
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/gl"
 	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	"github.com/belluikit/bellui/v2/internal/textinput"
@@ -127,11 +128,13 @@ type driver struct {
 	// channel is closed, and nothing may be sent on it.
 	loopEnded atomic.Bool
 	// drained is set once shutdown closes queuedFuncs: work posted from then
-	// on runs where it is posted. postMu makes a post's check of drained and
+	// on goes to late, which runs it where it is posted, one call at a time
+	// (#2265). postMu makes a post's check of drained and
 	// its send to the queue one step against closeQueue, as glfw's mainQueue
 	// does: a send after the close panicked (#1814, #1021).
 	drained atomic.Bool
 	postMu  sync.RWMutex
+	late    own.Late
 
 	// keyboardType is the mobile.KeyboardType of the field the soft keyboard was
 	// last shown for, tracked so the one-writer IME reroute (pre-rebrand tracker #1061) can tell a
@@ -206,9 +209,15 @@ func (d *driver) DoFromGoroutine(fn func(), wait bool) {
 		// Before the run loop starts nothing drains the queue, and main is
 		// still building the UI, so a call on main runs now. Any other goroutine
 		// waits for the loop: run here, it would race that build (#890).
-		// After shutdown has closed the queue, work runs where it is posted.
+		// After shutdown has closed the queue nothing takes work from it, so
+		// late runs it.
 		d.postMu.RLock()
-		if d.queuedFuncs == nil || d.drained.Load() || (!d.loopStarted.Load() && async.IsMainGoroutine()) {
+		if d.drained.Load() {
+			d.postMu.RUnlock()
+			d.late.Do(fn, wait)
+			return
+		}
+		if d.queuedFuncs == nil || (!d.loopStarted.Load() && async.IsMainGoroutine()) {
 			d.postMu.RUnlock()
 			fn()
 			return
@@ -261,7 +270,7 @@ func (d *driver) afterQueuedInput(f func()) {
 }
 
 // closeQueue stops posting to queuedFuncs and closes it. Work posted from then
-// on runs where it is posted; the run loop still runs what was queued before.
+// on goes to late; the run loop still runs what was queued before.
 func (d *driver) closeQueue() {
 	d.postMu.Lock()
 	d.drained.Store(true)
@@ -464,7 +473,10 @@ func (d *driver) Run() {
 		defer func() {
 			l := bellui.CurrentApp().Lifecycle().(*intapp.Lifecycle)
 
-			// exhaust the event queue
+			// exhaust the event queue, before any work posted later runs
+			d.late.Hold()
+			defer d.late.Release()
+			d.coast.Stop() // or it goes on, with no window to show it
 			go func() {
 				l.WaitForEvents()
 				d.closeQueue()

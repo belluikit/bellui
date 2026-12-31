@@ -360,6 +360,10 @@ type Lifecycle interface {
 	SetOnStarted(func())
 	// SetOnStopped hooks into an event that says the app is no longer running.
 	// See SetOnStarted for when the next run starts.
+	//
+	// The function runs on the main goroutine, so it can still read widgets, to
+	// save what they hold. It must not wait there for a goroutine that calls
+	// DoAndWait: each would wait for the other.
 	SetOnStopped(func())
 }
 
