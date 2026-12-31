@@ -1,5 +1,7 @@
 {
   "source": "issues",
+  "base": "v2",
+  "_base_note": "Fixes go to v2; main takes critical fixes only. The engine reads base from the checkout and everything else from origin/v2, so main and v2 both carry this key. Remove it on both when v2 becomes main.",
   "scope": {
     "require": "label",
     "label": "autofix-ok"
