@@ -1,3 +1,5 @@
 # Built probe binary — this is a live-verification harness, not a shipped artifact.
 playprobe
 playprobe.exe
+# session.go embeds it; x/mmedia ignores every other mp4.
+!clip.mp4
