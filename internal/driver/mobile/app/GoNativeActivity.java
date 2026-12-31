@@ -131,6 +131,11 @@ public class GoNativeActivity extends NativeActivity {
 
 	private EditText mTextEdit;
 	private boolean keyboardUp = false;
+
+	// A keyboard asked for while a web view's window had the focus. The
+	// system raises one only for the focused window, so it waits until this
+	// activity's window has the focus back (#2280). UI thread.
+	private boolean keyboardAwaitsFocus = false;
 	// Whether the IME was on screen at the last layout (API 30+), to see the
 	// user close it: Back or its own hide key (#822, #806).
 	private boolean imeWasVisible = false;
@@ -358,7 +363,11 @@ public class GoNativeActivity extends NativeActivity {
         // the user closed it. Tell Go, so the next overlay change does not
         // raise it again; a tap on the field or a focus change does.
         if (android.os.Build.VERSION.SDK_INT >= 30) {
-            boolean ime = insets.isVisible(WindowInsets.Type.ime());
+            // A page's keyboard is not the app's: its leaving is no user
+            // closing the one an Entry asked for.
+            boolean ime = insets.isVisible(WindowInsets.Type.ime()) && !webviewAnyPanelFocused();
+            webviewTrace("activity insets: ime=" + ime + " was=" + imeWasVisible
+                    + " keyboardUp=" + keyboardUp + " awaits=" + keyboardAwaitsFocus);
             if (imeWasVisible && !ime && keyboardUp) {
                 keyboardUp = false;
                 keyboardDismissed();
@@ -514,6 +523,7 @@ public class GoNativeActivity extends NativeActivity {
                 }
                 imeOptions |= EditorInfo.IME_FLAG_NO_FULLSCREEN;
                 final boolean wantKeyboard = keyboardType != READONLY_KEYBOARD_CODE;
+                keyboardAwaitsFocus = wantKeyboard && webviewAnyPanelFocused();
 
                 // Idempotence gate (pre-rebrand tracker #1016, pre-rebrand tracker #1006 Phase 5). doShowKeyboard is
                 // called on EVERY focus or overlay change — canvas.go's
@@ -646,6 +656,44 @@ public class GoNativeActivity extends NativeActivity {
         goNativeActivity.keyboardUp = false;
     }
 
+    // raiseAwaitedKeyboard shows the keyboard that waited for this window's
+    // focus. UI thread only.
+    private void raiseAwaitedKeyboard() {
+        if (!keyboardAwaitsFocus) {
+            return;
+        }
+        // Posted: the input method takes a request from this window only after
+        // the focus change now being handled has reached it.
+        mTextEdit.post(new Runnable() {
+            @Override
+            public void run() {
+                if (!keyboardAwaitsFocus || webviewAnyPanelFocused()) {
+                    return; // given up, or the page has the focus again
+                }
+                keyboardAwaitsFocus = false;
+                keyboardUp = true;
+                mTextEdit.requestFocus();
+                InputMethodManager imm = (InputMethodManager)
+                        getSystemService(Context.INPUT_METHOD_SERVICE);
+                boolean accepted = imm.showSoftInput(mTextEdit, 0);
+                webviewTrace("awaited keyboard: showSoftInput accepted=" + accepted);
+            }
+        });
+        // The page's keyboard may have stayed on screen and become the app's,
+        // and then no insets come to say it is up. Without that, updateLayout
+        // doesn't see the user close it, and the next overlay change raises it
+        // again. Read once the change is over, as the page's own keyboard may
+        // still be leaving now.
+        mTextEdit.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (keyboardUp && Build.VERSION.SDK_INT >= 30 && !webviewAnyPanelFocused()) {
+                    imeWasVisible = imeShown();
+                }
+            }
+        }, 500);
+    }
+
     void doHideKeyboard() {
         // InputMethodManager is driven from the UI thread only: calling
         // hideSoftInputFromWindow from the JNI-attached caller thread entered
@@ -654,6 +702,7 @@ public class GoNativeActivity extends NativeActivity {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                keyboardAwaitsFocus = false;
                 // While a webview panel holds the keyboard, this hide is not
                 // ours to make: the driver decides for bellui's own entries
                 // only, and stomping the web view's IME made the keyboard
@@ -2639,6 +2688,7 @@ public class GoNativeActivity extends NativeActivity {
         if (am != null) {
             setTouchExploration(am.isTouchExplorationEnabled());
         }
+        raiseAwaitedKeyboard();
     }
 
     // Called from Go (via JNI) before rebuilding the accessibility tree.
@@ -4602,6 +4652,16 @@ public class GoNativeActivity extends NativeActivity {
         volatile boolean canGoForward;
         volatile boolean hasFocus;
 
+        // Focus requests posted to the UI thread that have not run yet; see
+        // askFocus.
+        private int focusAsks;
+
+        // The watch over a load that has started and not finished, and whether
+        // it reported the load in the engine's place (webviewWatchLoad). UI
+        // thread.
+        Runnable loadWatch;
+        boolean loadWatched;
+
         // Keeps the user's input from the page (webviewSetInput). UI thread.
         boolean inputOff;
 
@@ -4613,6 +4673,34 @@ public class GoNativeActivity extends NativeActivity {
 
         BelluiWebViewHost(long token) {
             this.token = token;
+        }
+
+        // askFocus records a focus request that is about to be posted. hasFocus
+        // answers with what was asked for until the request has run. The focus
+        // bridge asks again on the next frame, which can come first, and the
+        // old answer reads there as the page having just taken the focus: the
+        // bridge then unfocused the Entry the focus was being given to
+        // (#2280).
+        synchronized void askFocus(boolean take) {
+            focusAsks++;
+            hasFocus = take;
+        }
+
+        // focusAskDone is called when a request has run, with the focus the
+        // view then has.
+        synchronized void focusAskDone(boolean focused) {
+            focusAsks--;
+            if (focusAsks == 0) {
+                hasFocus = focused;
+            }
+        }
+
+        // focusChanged is the view's own report. A request still waiting has
+        // the last word.
+        synchronized void focusChanged(boolean focused) {
+            if (focusAsks == 0) {
+                hasFocus = focused;
+            }
         }
 
         void syncHistory() {
@@ -4695,27 +4783,19 @@ public class GoNativeActivity extends NativeActivity {
                     view.evaluateJavascript(shim, null);
                 }
                 webviewLoad(token, WEBVIEW_LOAD_LOADING, url, "");
+                webviewWatchLoad(host, view, url, shim);
             }
 
             @Override
             public void onPageFinished(final WebView view, final String url) {
-                if (shim != null && shim.length() > 0) {
-                    // Idempotent; covers a missed start. The port is handed
-                    // over once the script has run, so the page's listener for
-                    // it is in place: a message posted before that is dropped.
-                    webviewTrace("pageFinished " + url + " getUrl=" + view.getUrl());
-                    view.evaluateJavascript(shim, new android.webkit.ValueCallback<String>() {
-                        @Override
-                        public void onReceiveValue(String ignored) {
-                            BelluiWebViewChannel.handOver(host, view, url);
-                        }
-                    });
+                if (host.loadWatched) {
+                    // The watch reported this load already.
+                    host.loadWatched = false;
+                    webviewTrace("pageFinished after the watch, dropped: " + url);
+                    return;
                 }
-                BelluiWebViewHost h = webviewHost(mWebViewIdOf(token));
-                if (h != null) {
-                    h.syncHistory();
-                }
-                webviewLoad(token, WEBVIEW_LOAD_COMPLETE, url, "");
+                host.loadWatch = null;
+                webviewPageFinished(host, view, url, shim);
             }
 
             @Override
@@ -4732,7 +4812,7 @@ public class GoNativeActivity extends NativeActivity {
         web.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override
             public void onFocusChange(View v, boolean focused) {
-                host.hasFocus = focused;
+                host.focusChanged(focused);
             }
         });
 
@@ -4775,6 +4855,68 @@ public class GoNativeActivity extends NativeActivity {
         synchronized (mWebViews) {
             mWebViews.put(Integer.valueOf(id), host);
         }
+    }
+
+    // webviewPageFinished reports a finished load and hands the page its end of
+    // the bridge. UI thread only.
+    static void webviewPageFinished(final BelluiWebViewHost host, final WebView view,
+            final String url, String shim) {
+        if (shim != null && shim.length() > 0) {
+            // Idempotent; covers a missed start. The port is handed over once
+            // the script has run, so the page's listener for it is in place: a
+            // message posted before that is dropped.
+            webviewTrace("pageFinished " + url + " getUrl=" + view.getUrl());
+            view.evaluateJavascript(shim, new android.webkit.ValueCallback<String>() {
+                @Override
+                public void onReceiveValue(String ignored) {
+                    BelluiWebViewChannel.handOver(host, view, url);
+                }
+            });
+        }
+        host.syncHistory();
+        webviewLoad(host.token, WEBVIEW_LOAD_COMPLETE, url, "");
+    }
+
+    // How often a started load is looked at, and how many looks in a row must
+    // find it done before the watch reports it.
+    private static final int WEBVIEW_WATCH_MS = 100;
+    private static final int WEBVIEW_WATCH_LOOKS = 2;
+
+    // Not the panel's own postDelayed: a panel not hosted yet holds those back.
+    private static final android.os.Handler webviewMain =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+
+    // webviewWatchLoad reports a load as finished when the engine never does.
+    // The engine loses onPageFinished when loadDataWithBaseURL follows an
+    // about:blank or another literal page within some 60 ms, although the new
+    // page loads and runs (#2279, measured on WebView 159). Without the
+    // report the page also never gets its end of the bridge. So while a load
+    // has started and not finished, its progress is looked at: at 100 the
+    // engine is done, and if it has said nothing by the next look, it won't.
+    // UI thread only.
+    static void webviewWatchLoad(final BelluiWebViewHost host, final WebView view,
+            final String url, final String shim) {
+        host.loadWatched = false;
+        host.loadWatch = new Runnable() {
+            private int done;
+
+            @Override
+            public void run() {
+                if (host.web != view || host.loadWatch != this) {
+                    return; // destroyed, finished or replaced
+                }
+                done = view.getProgress() == 100 ? done + 1 : 0;
+                if (done < WEBVIEW_WATCH_LOOKS) {
+                    webviewMain.postDelayed(this, WEBVIEW_WATCH_MS);
+                    return;
+                }
+                webviewTrace("watch: the engine never reported " + url);
+                host.loadWatch = null;
+                host.loadWatched = true;
+                webviewPageFinished(host, view, url, shim);
+            }
+        };
+        webviewMain.postDelayed(host.loadWatch, WEBVIEW_WATCH_MS);
     }
 
     // webviewEnsureHosted adds the panel window once the activity's window
@@ -4950,17 +5092,6 @@ public class GoNativeActivity extends NativeActivity {
         }
     }
 
-    private static int mWebViewIdOf(long token) {
-        synchronized (mWebViews) {
-            for (java.util.Map.Entry<Integer, BelluiWebViewHost> e : mWebViews.entrySet()) {
-                if (e.getValue().token == token) {
-                    return e.getKey().intValue();
-                }
-            }
-        }
-        return 0;
-    }
-
     // webviewChannelBridge reports whether the bridge can run here: it needs
     // WebView message channels, which arrived in API 23. The Go side asks
     // before it hands over a bridge script, and an embedded dex that predates
@@ -4996,9 +5127,12 @@ public class GoNativeActivity extends NativeActivity {
             // not, so the view must still be on the page that finished. (Not
             // checked for the others: after loadDataWithBaseURL, getUrl()
             // says about:blank while the page has the base URL's origin.)
+            // After a load the engine never reported (webviewWatchLoad),
+            // getUrl() gives LoadHTML's page its internal data: URL. Between
+            // two pages that both report as OriginOpaque the port tells no lie.
             if (target.toString().equals("*")) {
                 String now = view.getUrl();
-                if (now == null || !now.equals(url)) {
+                if (now == null || !(now.equals(url) || (isOpaque(now) && isOpaque(url)))) {
                     webviewTrace("bridge port: not handed, finished " + url + " but now at " + now);
                     return; // it has moved on; the next page gets its own
                 }
@@ -5030,6 +5164,12 @@ public class GoNativeActivity extends NativeActivity {
                 ((android.webkit.WebMessagePort) host.port).close();
                 host.port = null;
             }
+        }
+
+        // isOpaque reports a URL only the app can load at the top, whose page
+        // the Go side calls OriginOpaque.
+        private static boolean isOpaque(String url) {
+            return url.equals("about:blank") || url.startsWith("data:");
         }
 
         // targetOrigin is the origin postWebMessage may deliver to: the page's
@@ -5351,26 +5491,28 @@ public class GoNativeActivity extends NativeActivity {
         if (!take && !host.hasFocus) {
             return true; // nothing of ours to give back
         }
+        host.askFocus(take);
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                BelluiWebViewHost h = webviewHost(id);
-                if (h == null || h.web == null) {
-                    return;
+                if (host.web == null) {
+                    host.focusAskDone(false);
+                    return; // destroyed meanwhile
                 }
                 // The panel window's focusability decides where keys and the
                 // IME go; the view focus follows inside it.
                 webviewTrace("setFocus take=" + take + " (focus bridge)");
-                webviewPanelFocusable(h, take);
+                webviewPanelFocusable(host, take);
                 if (take) {
-                    h.web.setFocusableInTouchMode(true);
-                    h.web.requestFocus();
+                    host.web.setFocusableInTouchMode(true);
+                    host.web.requestFocus();
                 } else {
-                    h.web.clearFocus();
+                    host.web.clearFocus();
                     // Nothing is focused in its place: bellui's own keyboard
                     // input goes through the shadow EditText, which claims
                     // focus only while an entry is focused.
                 }
+                host.focusAskDone(host.web.hasFocus());
             }
         });
         return true;
