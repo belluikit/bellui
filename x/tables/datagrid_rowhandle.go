@@ -63,21 +63,31 @@ func (r *rowHandleRenderer) UpdateCell(obj core.CanvasObject, p cell.Params) {
 	}
 	h.row = p.RowIndex
 	res := theme.MenuIcon()
-	if !r.grid.rowsReorderable() {
+	if !r.grid.rowMovable(p.RowIndex) {
 		res = theme.NewDisabledResource(res)
 	}
 	h.icon.SetResource(res)
 }
 
-// reorderOffReason is the hint a grey grip gives when it is touched or
+// greyGripAt is the display row whose grip is at pos and moves nothing now, or -1.
+func (g *DataGrid) greyGripAt(pos geo.Position) int {
+	if row := g.cellAtPosition(pos).Row; g.onRowDragHandle(pos) && !g.rowMovable(row) {
+		return row
+	}
+	return -1
+}
+
+// reorderOffReason is the hint row's grey grip gives when it is touched or
 // clicked (owner, 2026-11-28): why the grid has turned row moving off, and
 // how to turn it back on. It is "" while rows can move, and when the app
 // turned it off itself (RowDragEnabled unset, or the grid disabled), which
 // the app explains if it wants to.
-func (g *DataGrid) reorderOffReason() string {
+func (g *DataGrid) reorderOffReason(row int) string {
 	switch {
 	case !g.options.RowDragEnabled || g.disabled:
 		return ""
+	case g.rowPinned(row):
+		return "Pinned rows can't be reordered"
 	case len(g.sortModel) > 0:
 		return "Clear the sort to reorder rows"
 	case g.groupTransform != nil:
@@ -93,8 +103,8 @@ func (g *DataGrid) reorderOffReason() string {
 // showReorderHint shows reorderOffReason as a toast, one at a time: a second
 // touch replaces the first rather than stacking another. A toast is a status
 // message, so screen readers announce it.
-func (g *DataGrid) showReorderHint() {
-	msg := g.reorderOffReason()
+func (g *DataGrid) showReorderHint(row int) {
+	msg := g.reorderOffReason(row)
 	if msg == "" {
 		return
 	}
@@ -164,12 +174,12 @@ func (h *rowHandle) CreateRenderer() core.WidgetRenderer {
 
 // ClaimsDrag takes every drag while rows can be moved, and none otherwise, so
 // a swipe on a disabled grip scrolls the grid.
-func (h *rowHandle) ClaimsDrag(geo.Delta) bool { return h.grid.rowsReorderable() }
+func (h *rowHandle) ClaimsDrag(geo.Delta) bool { return h.grid.rowMovable(h.row) }
 
 // Dragged lifts the row on the drag's first move and moves it after.
 func (h *rowHandle) Dragged(e *event.DragEvent) {
 	g := h.grid
-	if !g.rowsReorderable() || h.row < 0 || g.liftCancelled {
+	if !g.rowMovable(h.row) || h.row < 0 || g.liftCancelled {
 		return
 	}
 	if !g.lift.active {
@@ -217,8 +227,8 @@ func (g *DataGrid) LongPressed(e *event.PointEvent) {
 	if g.disabled {
 		return
 	}
-	if !g.rowsReorderable() && g.onRowDragHandle(e.Position) {
-		g.showReorderHint() // a held grey grip says why, as a tapped one does
+	if row := g.greyGripAt(e.Position); row >= 0 {
+		g.showReorderHint(row) // a held grey grip says why, as a tapped one does
 	}
 	if g.mousePressed {
 		g.Tapped(e)
@@ -254,7 +264,7 @@ func (g *DataGrid) holdHasResult(pos geo.Position) bool {
 	if id.Row < 0 || id.Col < 0 {
 		return false
 	}
-	if g.rowsReorderable() || g.cellSecondaryTapped.Heard() {
+	if g.rowMovable(id.Row) || g.cellSecondaryTapped.Heard() {
 		return true
 	}
 	return len(g.RowSwipeMenuItems(g.sourceRow(id.Row))) > 0

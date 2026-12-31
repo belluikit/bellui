@@ -36,6 +36,10 @@ type rowSwipeLayer struct {
 	// datagrid_rowlift.go) rather than swiped: the copy follows the pointer
 	// up and down, with no actions behind it and no cover over it.
 	lifting bool
+	// sticking makes this the copy of a row kept in view at an edge of the
+	// body, stuck (pinned_rows.go), with neither.
+	sticking bool
+	stuck    stuckRow
 	// holdCover takes the drag after a hold that took a row (lift mode,
 	// #1590). Until the drag lifts the row, the layer draws the cover alone.
 	holdCover *liftCover
@@ -126,6 +130,8 @@ func (r *rowSwipeLayerRenderer) refresh(size geo.Size) {
 	row, dx := -1, s.offset
 	held := false // a hold took the row and no drag lifted it yet: only the cover
 	switch {
+	case l.sticking:
+		row, dx = l.stuck.row, 0
 	case l.lifting:
 		if g.lift.active {
 			row, dx = g.dragRow, 0
@@ -150,7 +156,10 @@ func (r *rowSwipeLayerRenderer) refresh(size geo.Size) {
 		rowY, rowH = g.liftVP.RowY(row)
 	}
 	cellH := rowH - g.liftBand(row)
-	y := rowY - g.offset.Y
+	y, _ := g.drawnRowY(row)
+	if l.sticking {
+		y = l.stuck.y
+	}
 	if l.lifting && !held {
 		y = g.lift.pointerY - g.lift.grab // the copy follows the pointer
 	}
@@ -160,12 +169,21 @@ func (r *rowSwipeLayerRenderer) refresh(size geo.Size) {
 		return
 	}
 	width := size.Width
-	r.clip.Move(geo.NewPos(0, top))
-	r.clip.Resize(geo.NewSize(width, bottom-top))
-	r.band.Move(geo.NewPos(0, y-top))
+	var clipX, bar float32
+	if l.sticking {
+		// The row stays there while the body scrolls, so it leaves the
+		// vertical bar in view.
+		bar, _ = g.scrollBarInsets(g.scrollContent.Scroll().Size())
+		if g.rtl {
+			clipX = bar
+		}
+	}
+	r.clip.Move(geo.NewPos(clipX, top))
+	r.clip.Resize(geo.NewSize(width-bar, bottom-top))
+	r.band.Move(geo.NewPos(-clipX, y-top))
 	r.band.Resize(geo.NewSize(width, cellH))
 
-	if !l.lifting {
+	if !l.lifting && !l.sticking {
 		r.layoutButtons(width, cellH)
 	}
 

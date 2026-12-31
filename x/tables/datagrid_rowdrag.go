@@ -126,7 +126,7 @@ func (g *DataGrid) moveFocusedRow(delta int) bool {
 	}
 	from := g.currentFocus.Row
 	to := from + delta
-	if from < 0 || to < 0 || to >= g.RowCount() {
+	if from < 0 || to < 0 || to >= g.RowCount() || g.rowPinned(from) || g.rowPinned(to) {
 		return from >= 0 // at the end: taken, and nothing moves
 	}
 	g.MoveRow(from, to)
@@ -172,14 +172,14 @@ const (
 // while rows can be moved, leaving out the one that would move it past the
 // first or last row.
 func (g *DataGrid) accessibleMoveActions(row int) []core.AccessibleAction {
-	if !g.rowsReorderable() || row < 0 || row >= g.RowCount() {
+	if !g.rowMovable(row) || row < 0 || row >= g.RowCount() {
 		return nil
 	}
 	var out []core.AccessibleAction
-	if row > 0 {
+	if row > 0 && !g.rowPinned(row-1) {
 		out = append(out, core.AccessibleAction{Name: moveRowUpName, Description: "Move up"})
 	}
-	if row < g.RowCount()-1 {
+	if row < g.RowCount()-1 && !g.rowPinned(row+1) {
 		out = append(out, core.AccessibleAction{Name: moveRowDownName, Description: "Move down"})
 	}
 	return out

@@ -10,7 +10,7 @@ x/tables provides a high-performance, feature-rich data grid with virtual scroll
 - **Virtual scrolling** - O(1) viewport calculation; handles 100K+ rows at 14 ns/op
 - **Column sorting** - Single click to sort, shift+click for multi-column sort
 - **Column filtering** - Per-column text/number/date/set filters, quick filter across all columns
-- **Cell editing** - Double-click or F2 to edit; text, number, select, checkbox, date editors
+- **Cell editing** - Double-click or F2 to edit; text, number, select, checkbox, date editors. The row being edited stays in view when it is sorted or scrolled away
 - **Selection** - Single/multi row, shift+click range, ctrl+click toggle, select all
 - **Keyboard navigation** - Arrow keys, Tab, Enter, Escape, F2
 - **Clipboard** - Ctrl+C copy, Ctrl+V paste
@@ -27,6 +27,7 @@ x/tables provides a high-performance, feature-rich data grid with virtual scroll
 - **State persistence** - Save/restore column widths, order, pinning, visibility
 
 ### Data
+- **Pinned rows** - Keep the first and last records of the data in view (`PinnedTopRows`, `PinnedBottomRows`), whatever the sort, filter and page
 - **Row grouping** - Group rows by column values with expand/collapse, and per-column aggregates (sum, average, min, max, count, first, last) on each group header
 - **Aggregation** - Sum, Avg, Min, Max, Count, First, Last + custom functions
 - **Pagination** - Configurable page size with navigation API

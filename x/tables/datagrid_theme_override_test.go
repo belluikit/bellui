@@ -69,6 +69,9 @@ func TestDataGrid_ThemeOverrideReachesEverythingItRenders(t *testing.T) {
 			})
 			g.SetSelectionMode(SelectionMultiRow)
 		}},
+		{"pinned rows", func(g *DataGrid) {
+			setOptions(g, func(o *GridOptions) { o.PinnedTopRows, o.PinnedBottomRows = 1, 1 })
+		}},
 		{"grouped rows", func(g *DataGrid) { g.API().SetRowGroupColumn("dept") }},
 		// Collapsed, the group headers are adjacent, so growing the grid
 		// realizes new header rows after the first layout.
@@ -99,6 +102,7 @@ func TestDataGrid_ThemeOverrideReachesEverythingItRenders(t *testing.T) {
 				{"shrunk", func() { w.Resize(geo.NewSize(300, 150)) }},
 				{"grown again from the pools", func() { w.Resize(geo.NewSize(300, 900)) }},
 				{"refreshed", func() { g.Refresh() }},
+				{"scrolled", func() { g.scrollContent.ScrollTo(geo.NewPos(0, 100)) }},
 			} {
 				step.do()
 				missing, total := unthemed(g)

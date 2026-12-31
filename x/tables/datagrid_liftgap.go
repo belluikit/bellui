@@ -59,10 +59,23 @@ func (g *DataGrid) shownRow(visual int) int {
 }
 
 // RowIsGap reports whether display row row is the empty slot a lifted row
-// will land in: the bands draw its background alone (render.RowGapper).
+// will land in, or the place of a row drawn at an edge: the bands draw its
+// background alone (render.RowGapper).
 func (g *DataGrid) RowIsGap(row int) bool {
-	_, gap := g.liftShown(row)
-	return gap
+	if _, gap := g.liftShown(row); gap {
+		return true
+	}
+	// A row drawn at an edge isn't drawn at its own place too, where assistive
+	// technology would find it twice. Its detail stays there, though.
+	if g.DetailBandHeight(row) > 0 {
+		return false
+	}
+	for _, s := range g.stuckRows() {
+		if s.row == row {
+			return true
+		}
+	}
+	return false
 }
 
 // rawRowAccess is the grid as the lifted copy reads it: each row as itself,
@@ -182,13 +195,14 @@ func (g *DataGrid) liftInsertion() int {
 	cellH := fromH - g.liftBand(from)
 	top := l.pointerY - l.grab + g.offset.Y // the copy, in the body's content
 	bottom := top + cellH
+	pinTop, pinBottom := g.pinnedRows() // their places are not for others
 	mid := func(r int) float32 {
 		y, h := g.liftVP.RowY(r)
 		return y + (h-g.liftBand(r))/2
 	}
 	if top >= fromY {
 		to := from
-		for to+1 < n && bottom > mid(to+1) {
+		for to+1 < n-pinBottom && bottom > mid(to+1) {
 			to++
 		}
 		if to == from {
@@ -197,7 +211,7 @@ func (g *DataGrid) liftInsertion() int {
 		return to + 1 // before the row after the slot it takes
 	}
 	to := from
-	for to-1 >= 0 && top < mid(to-1) {
+	for to-1 >= pinTop && top < mid(to-1) {
 		to--
 	}
 	return to

@@ -18,8 +18,8 @@ import (
 // for a grid where only some cells act, where a whole-row highlight would say
 // the whole row does something.
 //
-// Both layers lie above the cell bands and below the group-header overlay, so
-// they cover a row's cells in every band without reaching a group header. The
+// Both layers lie above the cell bands and the rows kept in view at an edge, so
+// they cover a row's cells in every band. A group header shows neither. The
 // press is the toolkit's own (widget.PressTarget, as Hyperlink and Chip), on
 // one ripple the grid places over the pressed row; the grid is not a
 // PressTarget itself, as it has press handlers of its own, which call it.
@@ -41,7 +41,7 @@ func (g *DataGrid) tapRowAt(p geo.Position) int {
 	if p.Y < top || p.Y >= top+g.bodyHeight(g.Size().Height) {
 		return -1
 	}
-	if !g.rowsReorderable() && g.onRowDragHandle(p) {
+	if g.greyGripAt(p) >= 0 {
 		return -1
 	}
 	if g.detailToggleAt(p) >= 0 || g.treeToggleAt(p) >= 0 || g.groupRowAt(p) >= 0 || g.selectionBoxRowAt(p) >= 0 {
@@ -63,11 +63,17 @@ func (g *DataGrid) rowBand(row int) (geo.Position, geo.Size, bool) {
 	}
 	size := g.Size()
 	top := g.bodyTop()
-	bottom := top + g.bodyHeight(size.Height)
-	y, h := g.viewport.RowY(row)
-	y += top - g.offset.Y
+	y, h := g.drawnRowY(row)
 	h -= g.DetailBandHeight(row)
-	y0, y1 := geo.Max(y, top), geo.Min(y+h, bottom)
+	// A row under those at an edge is cut by them; they are whole themselves.
+	stuck := g.stuckRows()
+	for _, s := range stuck {
+		if s.row == row {
+			return geo.NewPos(0, top+s.y), geo.NewSize(size.Width, s.h), size.Width > 0
+		}
+	}
+	from, to := stuckEdges(stuck, g.bodyHeight(size.Height))
+	y0, y1 := top+max(y, from), top+min(y+h, to)
 	if y1 <= y0 || size.Width <= 0 {
 		return geo.Position{}, geo.Size{}, false
 	}

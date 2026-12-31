@@ -422,11 +422,11 @@ func (g *DataGrid) editingCellRect(id CellID, size geo.Size) (pos geo.Position, 
 	if g.options.ShowStatusBar {
 		bottom -= statusBarHeight
 	}
-	ry, rh := g.viewport.RowY(id.Row)
+	ry, rh := g.drawnRowY(id.Row)
 	if band := g.DetailBandHeight(id.Row); band > 0 {
 		rh -= band
 	}
-	y := top + ry - g.offset.Y
+	y := top + ry
 	if y+rh <= top || y >= bottom {
 		return geo.Position{}, geo.Size{}, false
 	}

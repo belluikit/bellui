@@ -87,7 +87,7 @@ func (g *DataGrid) decideHold(c *liftCover, e *event.DragEvent) {
 	h.cancelPending = false
 	d := e.Dragged
 	switch {
-	case !sideways(d) && g.rowsReorderable():
+	case !sideways(d) && g.rowMovable(h.row):
 		h.mode = holdLift
 		g.dragRow = h.row
 		g.liftRow(h.pressY)
@@ -151,9 +151,9 @@ func (g *DataGrid) layoutRowTint(width float32) {
 		r.Hide()
 		return
 	}
-	y, h := g.viewport.RowY(row)
+	y, h := g.drawnRowY(row)
 	r.SetFillColor(theme.Color(theme.ColorNamePressed))
-	r.Move(geo.NewPos(0, g.bodyTop()+y-g.offset.Y))
+	r.Move(geo.NewPos(0, g.bodyTop()+y))
 	r.Resize(geo.NewSize(width, h-g.DetailBandHeight(row)))
 	r.Show()
 	r.Refresh()

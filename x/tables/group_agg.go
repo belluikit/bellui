@@ -95,7 +95,7 @@ func (g *DataGrid) GroupRowAggregates(row int) []render.GroupAggregate {
 	if g.groupTransform == nil {
 		return nil
 	}
-	row += g.pageRowOffset()
+	row = g.transformRow(row)
 	if row < 0 || row >= len(g.groupTransform.GroupRows) {
 		return nil
 	}
