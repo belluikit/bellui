@@ -823,23 +823,26 @@ func file_belluiapp_proto_rawDescGZIP() []byte {
 	return file_belluiapp_proto_rawDescData
 }
 
-var file_belluiapp_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
-var file_belluiapp_proto_goTypes = []any{
-	(*BelluiApp)(nil),                  // 0: bellui.metadata.v1.BelluiApp
-	(*AppDetails)(nil),                 // 1: bellui.metadata.v1.AppDetails
-	(*LocalizedUsageDescriptions)(nil), // 2: bellui.metadata.v1.LocalizedUsageDescriptions
-	(*FileAssociation)(nil),            // 3: bellui.metadata.v1.FileAssociation
-	(*AdaptiveIcon)(nil),               // 4: bellui.metadata.v1.AdaptiveIcon
-	(*AppSource)(nil),                  // 5: bellui.metadata.v1.AppSource
-	(*LinuxAndBSD)(nil),                // 6: bellui.metadata.v1.LinuxAndBSD
-	(*CanOpen)(nil),                    // 7: bellui.metadata.v1.CanOpen
-	nil,                                // 8: bellui.metadata.v1.BelluiApp.DevelopmentEntry
-	nil,                                // 9: bellui.metadata.v1.BelluiApp.ReleaseEntry
-	nil,                                // 10: bellui.metadata.v1.BelluiApp.MigrationsEntry
-	nil,                                // 11: bellui.metadata.v1.AppDetails.IosUsageDescriptionsEntry
-	nil,                                // 12: bellui.metadata.v1.AppDetails.IosLocalizedUsageDescriptionsEntry
-	nil,                                // 13: bellui.metadata.v1.LocalizedUsageDescriptions.TextsEntry
-}
+var (
+	file_belluiapp_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+	file_belluiapp_proto_goTypes  = []any{
+		(*BelluiApp)(nil),                  // 0: bellui.metadata.v1.BelluiApp
+		(*AppDetails)(nil),                 // 1: bellui.metadata.v1.AppDetails
+		(*LocalizedUsageDescriptions)(nil), // 2: bellui.metadata.v1.LocalizedUsageDescriptions
+		(*FileAssociation)(nil),            // 3: bellui.metadata.v1.FileAssociation
+		(*AdaptiveIcon)(nil),               // 4: bellui.metadata.v1.AdaptiveIcon
+		(*AppSource)(nil),                  // 5: bellui.metadata.v1.AppSource
+		(*LinuxAndBSD)(nil),                // 6: bellui.metadata.v1.LinuxAndBSD
+		(*CanOpen)(nil),                    // 7: bellui.metadata.v1.CanOpen
+		nil,                                // 8: bellui.metadata.v1.BelluiApp.DevelopmentEntry
+		nil,                                // 9: bellui.metadata.v1.BelluiApp.ReleaseEntry
+		nil,                                // 10: bellui.metadata.v1.BelluiApp.MigrationsEntry
+		nil,                                // 11: bellui.metadata.v1.AppDetails.IosUsageDescriptionsEntry
+		nil,                                // 12: bellui.metadata.v1.AppDetails.IosLocalizedUsageDescriptionsEntry
+		nil,                                // 13: bellui.metadata.v1.LocalizedUsageDescriptions.TextsEntry
+	}
+)
+
 var file_belluiapp_proto_depIdxs = []int32{
 	1,  // 0: bellui.metadata.v1.BelluiApp.details:type_name -> bellui.metadata.v1.AppDetails
 	4,  // 1: bellui.metadata.v1.BelluiApp.adaptive_icon:type_name -> bellui.metadata.v1.AdaptiveIcon
