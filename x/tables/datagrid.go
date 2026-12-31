@@ -219,6 +219,7 @@ type DataGrid struct {
 
 	// Editing state
 	editingCell  *CellID
+	editKey      cellKey // the cell editingCell is
 	editWidget   core.CanvasObject
 	editClip     *bellui.Container // clips editWidget to the visible body (#1522)
 	editFactory  cell.EditorFactory
@@ -277,7 +278,7 @@ type filterState struct {
 
 // undoEntry records a cell edit for undo/redo.
 type undoEntry struct {
-	Cell     CellID
+	Cell     cellKey
 	OldValue any
 	NewValue any
 }
@@ -726,11 +727,28 @@ func (g *DataGrid) RefreshData() {
 	// closes rather than follow a row that may now be another.
 	g.closeSwipe(false)
 	g.detailContent = nil // data changed; drop cached detail objects
+	g.reindexRows()
+}
+
+// reindexRows has the rows filtered, sorted and grouped by the data as it is
+// now, and draws them. The cursor and an open editor stay on their rows.
+func (g *DataGrid) reindexRows() {
 	g.pipe.MarkDirty()
+	if g.cursorRowMoved() {
+		g.remapCursorAfterReindex()
+	}
 	g.updateViewportGeometry()
 	g.viewport.Update(g.offset, g.scrollContent.Scroll.Size())
 	g.noteVisibleRows()
 	g.refreshRowBands()
+	g.followEditedCell()
+}
+
+// cursorRowMoved reports whether the selected cell or the keyboard cursor is no
+// longer at the display row it is noted at.
+func (g *DataGrid) cursorRowMoved() bool {
+	return g.selectedCell != nil && g.selCellRow >= 0 && g.displayRowForSource(g.selCellRow) != g.selectedCell.Row ||
+		g.focusSrcRow >= 0 && g.displayRowForSource(g.focusSrcRow) != g.currentFocus.Row
 }
 
 // refreshRowBands redraws every band that draws rows: the cells, the column
@@ -1387,6 +1405,7 @@ func (g *DataGrid) OnResizeDrag(posX float32) {
 func (g *DataGrid) refreshAfterColumnChange() {
 	g.updateViewportGeometry()
 	g.Refresh()
+	g.followEditedCell()
 }
 
 func (g *DataGrid) OnResizeDragEnd() {
@@ -1594,6 +1613,7 @@ func (g *DataGrid) rebuildPipeline() {
 		g.floatingFilterRow.Refresh() // a filter set elsewhere shows in its field
 	}
 	g.followSwipedRow()
+	g.followEditedCell()
 }
 
 // buildQuickFilter creates a cross-column filter that passes a row if any column
