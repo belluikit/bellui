@@ -21,8 +21,9 @@ package, `image/xpm` (1,269 LOC), was entirely unused. Vendoring the one package
 we need drops the dead weight, removes a fork repo from the release train, and
 adds no dependencies. Windows `.ico` is a frozen format, so upkeep is ~nil.
 
-Consumers: `internal/driver/glfw` (window icons) and the `bellui` CLI's Windows
-packaging.
+Consumers: `internal/driver/glfw` (window icons). The `bellui` CLI's Windows
+packaging uses the copy in `cmd/bellui/internal/ico`, as the CLI is a module of its
+own (#2127); `TestIsTheToolkitsCopy` there fails when the two differ.
 
 ## Updating
 

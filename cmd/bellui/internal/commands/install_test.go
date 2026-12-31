@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/mobile"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/mobile"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

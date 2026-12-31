@@ -11,11 +11,11 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
-	"github.com/belluikit/bellui/cmd/bellui/internal/toolkit"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/metadata"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/toolkit"
 )
 
 // Partly based on https://gitlab.com/freedesktop-sdk/freedesktop-sdk/-/blob/master/include/flags.yml?ref_type=heads.

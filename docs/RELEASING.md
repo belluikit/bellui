@@ -18,7 +18,8 @@ The repository is one main module plus **five** nested `x/*` modules
 which is its own module too. The `x/*` modules and `cmd/bellui` pin the
 toolkit by version and carry the same version as the toolkit, even when their
 own code is unchanged. So `go install
-github.com/belluikit/bellui/cmd/bellui@<version>` works for every v1 release, and
+github.com/belluikit/bellui/cmd/bellui/v2@<version>` works for every v2 release, the
+same line without `/v2` for every v1 release, and
 the install lines in the docs can name the toolkit's version
 ([#1464](https://github.com/belluikit/bellui/issues/1464)). Until v1.5.0 the
 command was tagged only when it changed, and v1.4.0 has no `cmd/bellui` tag.
@@ -39,9 +40,7 @@ BRANCH=v2                                                        # main for a v1
 The `Makefile` does the same. Its release targets refuse a `VERSION` of another
 major, and `make release-modules` names each `x/*` module and `cmd/bellui` that
 is not on the toolkit's major version yet. Such a module can be neither pinned
-to the release nor tagged with it, so this has to pass before step 3. How
-`cmd/bellui` follows to v2 is open in
-[#2127](https://github.com/belluikit/bellui/issues/2127).
+to the release nor tagged with it, so this has to pass before step 3.
 
 A tag is named after the module's directory, without the major version from its
 path: `x/charts/v2.0.0` is the tag of `github.com/belluikit/bellui/x/charts/v2`.

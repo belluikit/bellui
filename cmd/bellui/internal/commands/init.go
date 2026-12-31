@@ -10,8 +10,8 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/metadata"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
 )
 
 // initCatalog is the translation catalog bellui init creates; the main.go it

@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/util"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
 )
 
 // removingAppManifest is an app that takes the advertising ID permission out

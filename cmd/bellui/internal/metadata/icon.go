@@ -7,7 +7,7 @@ import (
 
 	"github.com/nfnt/resize"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 func ScaleIcon(data bellui.Resource, size int) bellui.Resource {

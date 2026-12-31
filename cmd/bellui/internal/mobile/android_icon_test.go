@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/util"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

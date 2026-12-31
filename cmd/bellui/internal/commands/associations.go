@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/mobile"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/mobile"
 )
 
 // warnDroppedAssociations says which file associations the package will not

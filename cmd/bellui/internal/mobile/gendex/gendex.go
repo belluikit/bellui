@@ -31,7 +31,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/util"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
 )
 
 var outfile = flag.String("o", "dex.go", "result will be written file")

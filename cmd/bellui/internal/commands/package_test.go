@@ -12,7 +12,7 @@ import (
 	"github.com/josephspurrier/goversioninfo"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/metadata"
 )
 
 func Test_calculateExeName(t *testing.T) {

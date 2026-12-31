@@ -27,9 +27,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/mobile/binres"
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
-	"github.com/belluikit/bellui/cmd/bellui/internal/util"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/mobile/binres"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
 	"golang.org/x/tools/go/packages"
 )
 

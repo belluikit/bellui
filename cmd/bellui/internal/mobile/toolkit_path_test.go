@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/toolkit"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/toolkit"
 )
 
 // A phone package is refused unless nm finds the mobile driver in the app's

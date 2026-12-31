@@ -2,21 +2,24 @@
 
 The `bellui` CLI packages, bundles, installs and manages Bellui applications.
 
-This is a **nested Go module** (`github.com/belluikit/bellui/cmd/bellui`) inside
+This is a **nested Go module** (`github.com/belluikit/bellui/cmd/bellui/v2`) inside
 the toolkit repo. It keeps its packaging-only dependencies (icns, goversioninfo,
-rsrc, image codecs, …) out of the `github.com/belluikit/bellui` library module,
+rsrc, image codecs, …) out of the `github.com/belluikit/bellui/v2` library module,
 while living in the same repo as the toolkit so the embedded Android dex is
 regenerated from the toolkit's own Java sources — no cross-repo drift.
 
 ## Install
 
 ```sh
-go install github.com/belluikit/bellui/cmd/bellui@latest
+go install github.com/belluikit/bellui/cmd/bellui/v2@latest
 ```
+
+Without the `/v2` this installs the newest v1 command.
 
 One command builds apps of both major versions of bellui: the app's `go.mod`
 says which (`github.com/belluikit/bellui` or `github.com/belluikit/bellui/v2`),
-and the source the command writes into the app imports that one.
+and the source the command writes into the app imports that one. With no
+`go.mod`, `bellui init` starts a v2 app.
 
 Releases are tagged `cmd/bellui/vX.Y.Z` on this repo (nested-module tag prefix).
 

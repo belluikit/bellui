@@ -5,7 +5,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/metadata"
 )
 
 // XMLFuncs gives the XML templates an escape for user text: names, usage

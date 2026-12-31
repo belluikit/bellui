@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/util"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
 )
 
 // An iOS app can carry native requirements the manifest has no field for, as

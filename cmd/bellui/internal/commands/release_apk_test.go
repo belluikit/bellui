@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v2"
 
-	realUtil "github.com/belluikit/bellui/cmd/bellui/internal/util"
+	realUtil "github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
 )
 
 // `bellui release -os android/arm64 --android-format apk` builds a real .apk

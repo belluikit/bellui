@@ -10,8 +10,9 @@
 # majors, which at roughly one major every four weeks is the quarter expressed
 # in the units the version-history API gives us.
 #
-# GitHub runs a schedule on the default branch only. That covers v2 as well
-# while cmd/bellui, which holds the pin, is the same there (#2127).
+# GitHub runs a schedule on the default branch only, so this reads the pin in
+# main's cmd/bellui/go.mod. The v2 branch has a pin of its own: a bump on main
+# has to be made there too (#2127).
 #
 # Reading the pin resolves the belluikit/gocef-libs module through the Go
 # module proxy, so the job needs Go but no credentials.

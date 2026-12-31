@@ -5,7 +5,7 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/mobile"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/mobile"
 )
 
 // An Android package needs Android 6 unless --android-min-sdk says

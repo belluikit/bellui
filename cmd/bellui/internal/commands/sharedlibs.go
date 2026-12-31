@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	realUtil "github.com/belluikit/bellui/cmd/bellui/internal/util"
+	realUtil "github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
 )
 
 // bundleSharedLibs copies into dest every shared library exe loads from

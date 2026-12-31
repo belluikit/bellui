@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/util"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
 )
 
 // r8Rules are the keep rules every release build gives R8: the Android Gradle

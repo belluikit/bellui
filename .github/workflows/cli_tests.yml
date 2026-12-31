@@ -1,17 +1,13 @@
 name: CLI Tests
 
-# The bellui CLI is a nested module (cmd/bellui, github.com/belluikit/bellui/cmd/bellui)
+# The bellui CLI is a nested module (cmd/bellui, github.com/belluikit/bellui/cmd/bellui/v2)
 # so it is NOT covered by the library module's `./...` in the other workflows.
 # This workflow builds/tests it. The nested module `require`s the (private)
 # toolkit module at a released version. Each job adds an ephemeral `replace` to
-# the local checkout (go mod edit -replace .../bellui=../..) so the CLI builds
+# the local checkout (go mod edit -replace .../bellui/v2=../..) so the CLI builds
 # against the toolkit code in THIS PR — always current, no version-pin
 # coupling. The committed go.mod keeps its version pin, so
-# `go install .../bellui/cmd/bellui@…` still works for consumers.
-#
-# On the v2 branch the CLI itself is still written against v1 (#2127), so there
-# it builds with the release it pins. The apps its tests generate and package
-# do build against the checkout, which is v2.
+# `go install .../bellui/cmd/bellui/v2@…` still works for consumers.
 
 on:
   push:

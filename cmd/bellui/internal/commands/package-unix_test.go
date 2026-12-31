@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/metadata"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
 	"github.com/stretchr/testify/assert"
 	"github.com/urfave/cli/v2"
 )

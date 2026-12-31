@@ -9,8 +9,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/cmd/bellui/internal/util"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
+	"github.com/belluikit/bellui/v2"
 )
 
 // General mobile build environment. Initialized by envInit.

@@ -11,9 +11,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
-	"github.com/belluikit/bellui/cmd/bellui/internal/mobile"
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/metadata"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/mobile"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
 	"github.com/fogleman/gg"
 	"github.com/nfnt/resize"
 

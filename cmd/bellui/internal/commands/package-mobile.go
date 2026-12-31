@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/mobile"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/mobile"
 )
 
 func (p *Packager) packageAndroid(arch string, tags []string) error {

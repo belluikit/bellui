@@ -66,7 +66,8 @@ Three places, in dependency order — a bump moves them in this order:
 3. **`bellui`** consumes both: `go.mod` here for `gocef`, and
    `cmd/bellui/go.mod` for `gocef-libs` (the CLI is what downloads and verifies
    the payload at package time — see `cmd/bellui/internal/commands/cefbundle.go`,
-   which refuses an asset with no checksum).
+   which refuses an asset with no checksum). `main` (v1) and `v2` each have
+   both files, so a bump is made on both branches.
 
 A consumer picks a bump up with `go get`. That really is the whole story for an
 app: no separate download step, no system package.
