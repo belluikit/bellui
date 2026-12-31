@@ -1106,6 +1106,11 @@ public class GoNativeActivity extends NativeActivity {
 		load();
 		super.onCreate(savedInstanceState);
 		setupEntry();
+		if (mA11yContainer != null) {
+			// Go sets this up once per bellui window, which outlives the
+			// activity when Back destroys it and the process lives on (#2293).
+			doSetupAccessibility();
+		}
 		updateTheme(getResources().getConfiguration());
 
 		View view = findViewById(android.R.id.content).getRootView();
@@ -2511,14 +2516,22 @@ public class GoNativeActivity extends NativeActivity {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                if (mA11yContainer != null) {
+                boolean first = mA11yContainer == null;
+                if (!first && mA11yContainer.getContext() == GoNativeActivity.this) {
                     return; // already set up
                 }
+                if (mA11yFocusedId != A11Y_NO_NODE) {
+                    // The screen reader's focus went with the old window.
+                    int gone = mA11yFocusedId;
+                    mA11yFocusedId = A11Y_NO_NODE;
+                    accessibilityFocusChanged(gone, false);
+                }
+                mA11yHoveredId = A11Y_NO_NODE;
                 // Full-screen transparent host of the virtual accessibility
                 // tree. It has no child Views and intercepts no touch events;
                 // its AccessibilityNodeProvider publishes the semantic
                 // elements.
-                mA11yContainer = new A11yHostView(goNativeActivity);
+                mA11yContainer = new A11yHostView(GoNativeActivity.this);
                 mA11yContainer.setClickable(false);
                 mA11yContainer.setFocusable(false);
                 mA11yContainer.setImportantForAccessibility(
@@ -2529,43 +2542,57 @@ public class GoNativeActivity extends NativeActivity {
                         FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.MATCH_PARENT));
 
-                // Rebuild a tree Go was skipping when the screen reader is
-                // switched on mid-session.
                 AccessibilityManager am = (AccessibilityManager)
                         getSystemService(Context.ACCESSIBILITY_SERVICE);
                 if (am != null) {
-                    am.addAccessibilityStateChangeListener(
-                            new AccessibilityManager.AccessibilityStateChangeListener() {
-                        @Override
-                        public void onAccessibilityStateChanged(boolean enabled) {
-                            // Notify Go on both transitions: on enable, rebuild a
-                            // tree Go was skipping; on disable, clear the in-scene
-                            // focus ring (pre-rebrand tracker #759) — no _FOCUS_CLEARED reaches the
-                            // proxies when the service is torn down, so the ring
-                            // would otherwise stay painted.
-                            accessibilityAction(0, A11Y_ACTION_STATE_CHANGED);
-                        }
-                    });
-
-                    // Bellui consumes touch input through the native AInputQueue,
-                    // which bypasses the framework's touch-exploration filter, so
-                    // under TalkBack a single explore tap still reaches Bellui and
-                    // activates the widget (both single- and double-tap "click").
-                    // Track touch-exploration state so the driver suppresses raw
-                    // tap activation while it is on — activation then comes only
-                    // via the double-tap -> ACTION_CLICK path (pre-rebrand tracker #572 device pass).
-                    am.addTouchExplorationStateChangeListener(
-                            new AccessibilityManager.TouchExplorationStateChangeListener() {
-                        @Override
-                        public void onTouchExplorationStateChanged(boolean enabled) {
-                            setTouchExploration(enabled);
-                        }
-                    });
+                    if (first) {
+                        a11yWatchState(am);
+                    }
                     setTouchExploration(am.isTouchExplorationEnabled());
                 }
 
+                // Go may be staging a tree right now, and the snapshot below be
+                // half of it: its commit must not be skipped as unchanged.
+                synchronized (GoNativeActivity.class) {
+                    sA11ySignature = null;
+                }
                 // If Go committed nodes before the UI thread ran, apply them now.
                 applyA11ySnapshot();
+            }
+        });
+    }
+
+    // Registered once: the manager belongs to the process and outlives the
+    // activity. Static, so that the listeners don't hold the activity that
+    // registered them, and tell the one that is there.
+    private static void a11yWatchState(AccessibilityManager am) {
+        // Rebuild a tree Go was skipping when the screen reader is
+        // switched on mid-session.
+        am.addAccessibilityStateChangeListener(
+                new AccessibilityManager.AccessibilityStateChangeListener() {
+            @Override
+            public void onAccessibilityStateChanged(boolean enabled) {
+                // Notify Go on both transitions: on enable, rebuild a
+                // tree Go was skipping; on disable, clear the in-scene
+                // focus ring (pre-rebrand tracker #759) — no _FOCUS_CLEARED reaches the
+                // proxies when the service is torn down, so the ring
+                // would otherwise stay painted.
+                goNativeActivity.accessibilityAction(0, A11Y_ACTION_STATE_CHANGED);
+            }
+        });
+
+        // Bellui consumes touch input through the native AInputQueue,
+        // which bypasses the framework's touch-exploration filter, so
+        // under TalkBack a single explore tap still reaches Bellui and
+        // activates the widget (both single- and double-tap "click").
+        // Track touch-exploration state so the driver suppresses raw
+        // tap activation while it is on — activation then comes only
+        // via the double-tap -> ACTION_CLICK path (pre-rebrand tracker #572 device pass).
+        am.addTouchExplorationStateChangeListener(
+                new AccessibilityManager.TouchExplorationStateChangeListener() {
+            @Override
+            public void onTouchExplorationStateChanged(boolean enabled) {
+                goNativeActivity.setTouchExploration(enabled);
             }
         });
     }
