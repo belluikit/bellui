@@ -104,6 +104,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/belluikit/bellui/v2"
@@ -312,7 +313,14 @@ func main() {
 	tick.Start()
 
 	if *auto {
-		go runAuto(a, w, host, view, scroll, entry)
+		loaded := make(chan struct{})
+		var once sync.Once
+		view.AddLoadChangedListener(func(ev webview.LoadEvent) {
+			if ev.State == webview.LoadStateComplete {
+				once.Do(func() { close(loaded) })
+			}
+		})
+		go runAuto(a, w, host, view, scroll, entry, loaded)
 	}
 	bellui.ShowAndRun(w)
 }
@@ -362,10 +370,19 @@ type probe struct {
 	addr string
 }
 
-func runAuto(a bellui.App, w bellui.Window, host *webview.Host, view *webview.WebView, scroll *container.Scroll, entry *widget.Entry) {
+func runAuto(a bellui.App, w bellui.Window, host *webview.Host, view *webview.WebView, scroll *container.Scroll, entry *widget.Entry, loaded <-chan struct{}) {
 	defer func() { bellui.Do(func() { a.Quit() }) }()
 
-	time.Sleep(3 * time.Second) // window maps, WKWebView loads and paints
+	// The baseline must show the page. On a slow machine the engine took more
+	// than the 3 seconds this used to wait, and the first two measurements
+	// then compared against an empty view.
+	select {
+	case <-loaded:
+	case <-time.After(time.Minute):
+		fmt.Println("FAIL: the page did not load within a minute")
+		os.Exit(1)
+	}
+	time.Sleep(3 * time.Second) // the window settles and the page paints
 
 	p := &probe{a: a, w: w, host: host, view: view, scroll: scroll, entry: entry}
 	p.dir = captureDir()
