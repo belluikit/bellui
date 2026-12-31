@@ -89,7 +89,10 @@ func logSurfaceFormats(where string, formats []wgpu.TextureFormat, chosen wgpu.T
 //
 // The size is capped at maxDim (the adapter's maxTextureDimension2D; 0 means no
 // cap) in each dimension: see capSurfaceSize.
-func surfaceConfig(caps wgpu.SurfaceCapabilities, width, height int, maxDim uint32, seeThrough bool, where string) (*wgpu.SurfaceConfiguration, error) {
+//
+// readable says whether the backend can copy from a surface: see
+// surfaceReadable. Asking for that where it can't is fatal too (#2144).
+func surfaceConfig(caps wgpu.SurfaceCapabilities, width, height int, maxDim uint32, readable, seeThrough bool, where string) (*wgpu.SurfaceConfiguration, error) {
 	if len(caps.Formats) == 0 || len(caps.AlphaModes) == 0 {
 		return nil, fmt.Errorf("%s: surface advertises no usable capabilities (formats=%d alpha modes=%d) — "+
 			"it cannot present on this adapter", where, len(caps.Formats), len(caps.AlphaModes))
@@ -97,14 +100,26 @@ func surfaceConfig(caps wgpu.SurfaceCapabilities, width, height int, maxDim uint
 	format := chooseSurfaceFormat(caps.Formats)
 	logSurfaceFormats(where, caps.Formats, format)
 	width, height = capSurfaceSize(width, height, maxDim)
+	usage := wgpu.TextureUsageRenderAttachment
+	if readable {
+		usage |= wgpu.TextureUsageCopySrc // Capture and backdrop blur copy from it
+	}
 	return &wgpu.SurfaceConfiguration{
-		Usage:       wgpu.TextureUsageRenderAttachment | wgpu.TextureUsageCopySrc, // CopySrc enables Capture
+		Usage:       usage,
 		Format:      format,
 		Width:       uint32(width),
 		Height:      uint32(height),
 		PresentMode: choosePresentMode(caps.PresentModes),
 		AlphaMode:   chooseAlphaMode(caps.AlphaModes, seeThrough),
 	}, nil
+}
+
+// surfaceReadable reports whether a surface can be copied from on a backend.
+// OpenGL's can't: it is the one wgpu falls back to where there is no Vulkan, and
+// its surfaces only ever offer to be drawn on. The bindings don't pass on what a
+// surface offers, so this goes by the backend.
+func surfaceReadable(backend wgpu.BackendType) bool {
+	return backend != wgpu.BackendTypeOpenGL && backend != wgpu.BackendTypeOpenGLES
 }
 
 // capSurfaceSize caps a surface size at maxDim pixels in each dimension (no cap
@@ -288,6 +303,10 @@ type Device struct {
 	captureH         int
 	captureSwap      bool // surface format is BGRA: swap R/B on readback
 	captureRequested bool // EndFrame maintains the capture copy only after this is set
+
+	// rootTex is what a frame is drawn on where the surface can't be copied from
+	// (surfaceReadable). EndFrame draws it on the surface. nil elsewhere.
+	rootTex *Texture
 
 	// refused holds the draws already reported as refused, by pipeline key and
 	// reason, so a refusal is logged once and not on every frame (#958).
@@ -649,7 +668,7 @@ func newDevice(sd *wgpu.SurfaceDescriptor, width, height int, options deviceOpti
 	d.initGPUProfiling() // BELLUI_GPU_PROFILE, pre-rebrand tracker #336
 
 	caps := d.surface.GetCapabilities(d.adapter)
-	d.config, err = surfaceConfig(caps, width, height, d.maxSurfaceDim, options.seeThrough, "surface configure")
+	d.config, err = surfaceConfig(caps, width, height, d.maxSurfaceDim, surfaceReadable(d.adapter.GetInfo().BackendType), options.seeThrough, "surface configure")
 	if err != nil {
 		return d, err
 	}
@@ -763,7 +782,7 @@ func (d *Device) Resize(width, height int) {
 	d.surface.Configure(d.device, d.config)
 	// Drop cached depth-stencil attachments; they are recreated on demand at the
 	// new size (and any boundary FBOs are reallocated on resize too).
-	d.releaseDepthStencils()
+	d.releaseSurfaceTargets()
 }
 
 // RecreateSurface rebuilds the presentation surface from a new native-window
@@ -783,7 +802,7 @@ func (d *Device) RecreateSurface(sd *wgpu.SurfaceDescriptor) {
 	// Re-derive format/alpha from the new surface's caps (same adapter, so
 	// normally identical to before) and reconfigure at the current size.
 	caps := d.surface.GetCapabilities(d.adapter)
-	cfg, err := surfaceConfig(caps, int(d.config.Width), int(d.config.Height), d.maxSurfaceDim, d.config.AlphaMode == wgpu.CompositeAlphaModePremultiplied, "surface recreate")
+	cfg, err := surfaceConfig(caps, int(d.config.Width), int(d.config.Height), d.maxSurfaceDim, d.surfaceReadable(), d.config.AlphaMode == wgpu.CompositeAlphaModePremultiplied, "surface recreate")
 	if err != nil {
 		// The new native window cannot present on this adapter. Leave the surface
 		// unconfigured rather than configuring one wgpu has declared unusable —
@@ -812,6 +831,48 @@ func (d *Device) ReleaseSurface() {
 	d.surface = nil
 }
 
+// surfaceReadable reports whether d's surface can be copied from.
+func (d *Device) surfaceReadable() bool {
+	return d.config.Usage&wgpu.TextureUsageCopySrc != 0
+}
+
+// ensureRootTex makes rootTex w by h pixels.
+func (d *Device) ensureRootTex(w, h int) error {
+	if d.rootTex != nil && d.rootTex.w == w && d.rootTex.h == h {
+		return nil
+	}
+	d.releaseRootTex()
+	tex, err := d.CreateRenderTexture(w, h)
+	if err != nil {
+		return err
+	}
+	d.rootTex = tex
+	return nil
+}
+
+func (d *Device) releaseRootTex() {
+	if d.rootTex != nil {
+		d.rootTex.Release()
+		d.rootTex = nil
+	}
+}
+
+// showRootTex draws rootTex on the surface, at the end of a frame.
+func (d *Device) showRootTex() error {
+	d.targets = append(d.targets[:0], renderTarget{view: d.frameView, tex: d.frameTex, w: d.rootTex.w, h: d.rootTex.h})
+	d.beginTopPass()
+	u := SimpleUniforms{Alpha: 1, Inset: [4]float32{0, 0, 1, 1}}
+	err := d.Record(DrawCall{
+		Key:         PipelineKey{Shader: "simple", Fragment: FragmentEntry, Blend: BlendReplace, Format: d.Format()},
+		Vertices:    fullScreenTexQuad,
+		VertexCount: 4,
+		Uniform:     uniformBytes(&u),
+		TexView:     d.rootTex.View(),
+	})
+	d.endPass()
+	return err
+}
+
 // releaseDepthStencils frees and clears the depth-stencil attachment cache.
 func (d *Device) releaseDepthStencils() {
 	for k, ds := range d.depthStencils {
@@ -820,6 +881,12 @@ func (d *Device) releaseDepthStencils() {
 		destroyTexture(ds.tex)
 		delete(d.depthStencils, k)
 	}
+}
+
+// releaseSurfaceTargets releases the textures as large as the surface.
+func (d *Device) releaseSurfaceTargets() {
+	d.releaseDepthStencils()
+	d.releaseRootTex()
 }
 
 // shaderModule lazily creates (and caches) the shader module for a shader name.
@@ -1949,7 +2016,7 @@ func (d *Device) BeginFrame(clear wgpu.Color) error {
 			// reconfigure + depth-stencil drop; BeginFrame below re-sizes the render
 			// target from the freshly acquired texture, so no size bookkeeping is needed.
 			d.surface.Configure(d.device, d.config)
-			d.releaseDepthStencils()
+			d.releaseSurfaceTargets()
 			st, err = d.acquireSurfaceTexture()
 			if err != nil {
 				d.DiscardFrame()
@@ -1989,7 +2056,15 @@ func (d *Device) BeginFrame(clear wgpu.Color) error {
 	if tw <= 0 || th <= 0 {
 		tw, th = int(d.config.Width), int(d.config.Height)
 	}
-	d.targets = append(d.targets, renderTarget{view: view, tex: st, w: tw, h: th, clear: clear})
+	root := renderTarget{view: view, tex: st, w: tw, h: th, clear: clear}
+	if !d.surfaceReadable() {
+		if err := d.ensureRootTex(tw, th); err != nil {
+			d.DiscardFrame()
+			return err
+		}
+		root.view, root.tex = d.rootTex.View(), d.rootTex.tex
+	}
+	d.targets = append(d.targets, root)
 	d.stencilRef = 0 // fresh pass starts with no clip reference (pre-rebrand tracker #305)
 	d.beginTopPass()
 	return nil
@@ -2194,13 +2269,20 @@ func (d *Device) Pass() *wgpu.RenderPassEncoder { return d.pass }
 // (so Capture can read it back later), submits the command buffer and presents.
 func (d *Device) EndFrame() error {
 	d.endPass()
+	drawn := d.frameTex
+	if !d.surfaceReadable() {
+		drawn = d.rootTex.tex
+		if err := d.showRootTex(); err != nil {
+			bellui.LogError("webgpu: the frame didn't reach the window", err)
+		}
+	}
 
 	// Copy the just-rendered surface texture into the persistent capture texture
 	// before Present (the swapchain texture is invalid afterwards) — but only once
 	// Capture has been requested, so frames cost nothing extra until then (pre-rebrand tracker #219).
 	if d.captureRequested && d.ensureCaptureTex() {
 		d.encoder.CopyTextureToTexture(
-			&wgpu.TexelCopyTextureInfo{Texture: d.frameTex},
+			&wgpu.TexelCopyTextureInfo{Texture: drawn},
 			&wgpu.TexelCopyTextureInfo{Texture: d.captureTex},
 			&wgpu.Extent3D{Width: uint32(d.captureW), Height: uint32(d.captureH), DepthOrArrayLayers: 1},
 		)
@@ -2480,7 +2562,7 @@ func (d *Device) Destroy() {
 	}
 	d.bglUniform, d.bglTextured = nil, nil
 	d.releaseYUVPipeline()
-	d.releaseDepthStencils()
+	d.releaseSurfaceTargets()
 	if d.captureTex != nil {
 		destroyTexture(d.captureTex)
 		d.captureTex = nil

@@ -81,7 +81,7 @@ func (p *painter) ReleaseWhileHidden() {
 		p.canvasFBO.tex.Release()
 	}
 	p.canvasFBO = nil
-	p.dev.releaseDepthStencils()
+	p.dev.releaseSurfaceTargets()
 	// wgpu frees what was destroyed when the device is polled and the GPU is
 	// done with it. A hidden app submits nothing more to poll for, so wait for
 	// the last frame here.
