@@ -168,13 +168,6 @@ type ColumnDef struct {
 	// Children defines sub-columns for a column group.
 	// When Children is set, this is a column group header.
 	Children []*ColumnDef
-
-	// OpenByDefault is not implemented yet: the grid ignores it, and a column
-	// group starts expanded whatever it holds (#1737). Collapse a group with
-	// [DataGrid.ToggleColumnGroup]. It is meant to say whether the group
-	// starts expanded; as written, its zero value would collapse every group
-	// that doesn't set it, so building it needs that settled first.
-	OpenByDefault bool
 }
 
 // DefaultColumnDef provides shared defaults applied to all columns.

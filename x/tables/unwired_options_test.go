@@ -22,7 +22,6 @@ var optionTypes = []string{
 var unwiredAllowed = map[string]bool{
 	"ColumnDef.HeaderComponent": true,
 	"ColumnDef.RowSpan":         true,
-	"ColumnDef.OpenByDefault":   true,
 }
 
 // An option field that no code in the package reads does nothing, however

@@ -579,6 +579,9 @@ fields, and so do the cell renderers and editors.
   actions; a handler takes its place, as before.
 - **`PinnedTopRows` and `PinnedBottomRows` pin rows** (#1737). v1 ignored both, so look
   at a value you set there. They keep the first and the last records of the data in view.
+- **`ColumnDef.OpenByDefault` and `FilterModel` are gone** (#1737). v1 ignored both, so
+  delete them. A group of columns starts open; `ToggleColumnGroup` closes it.
+  `GridState.TextFilters` keeps what the user typed to filter by.
 - **`SetColumnDefs` reads the columns by itself.** `ResolveColumns` is still there, for a
   definition that was changed in place.
 - **The parts can only be read**: `Grid()` and `Side()` in package `render`, and
