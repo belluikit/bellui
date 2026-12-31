@@ -1,9 +1,8 @@
 # Moving an app from Bellui v1 to v2
 
-This page grows with each change on the `v2` branch that breaks something
-([#2164](https://github.com/belluikit/bellui/issues/2164)). It covers what is
-merged so far. A widget that isn't listed under "Fields are methods now" still
-has its fields.
+This page covers what breaks in an app that moves from v1 to v2.0.0-rc.1
+([#2164](https://github.com/belluikit/bellui/issues/2164)). No widget and no
+canvas shape has exported fields any more.
 
 ## Import paths
 
@@ -26,13 +25,13 @@ A field is read with a method of its name, and changed with `Set` before it.
 | `slider.Value = 3` then `slider.Refresh()` | `slider.SetValueSilently(3)`, or `SetValue(3)` to have it reported |
 | `check.OnChanged = save` | `check.SetOnChanged(save)` |
 
-Done so far: `Button`, `Label`, `Container`, the containers listed under
+The basic ones are `Button`, `Label`, `Container`, the containers listed under
 [Tabs, splits and the other containers](#tabs-splits-and-the-other-containers), and `Hidden` on every widget and
 canvas shape. In a renderer, `r.mark.Hidden = !on` becomes `r.mark.Show()` or
 `r.mark.Hide()`, which do nothing when nothing changes. A widget's constructor
 can call `Hide()` before `ExtendBaseWidget`.
 
-Also done, the widgets that hold a value: `Check`, `CheckGroup`, `Chip`,
+The widgets that hold a value: `Check`, `CheckGroup`, `Chip`,
 `ChipGroup`, `ProgressBar`, `RadioGroup`, `RangeSlider`, `SearchSelect`,
 `SegmentedButton`, `Select`, `Slider`, `SpinBox`, `Switch` and `WheelPicker`. See
 "A widget that holds a value" below.
@@ -42,7 +41,7 @@ And the lists, tables, trees and pickers: `List`, `GridWrap`, `Table`, `Tree`,
 `DateTimePicker`, `FontPicker` and `ThemeSelector`. See
 [Lists, tables and trees](#lists-tables-and-trees) and [Pickers](#pickers).
 
-Also done, rich text: `RichText`, `RichEntry`, `Hyperlink` and `TextGrid`. See "Rich
+Rich text: `RichText`, `RichEntry`, `Hyperlink` and `TextGrid`. See "Rich
 text, links and text grids" below.
 
 And the bars, cards and small widgets: `Accordion`, `AuthButton`, `Badge`,

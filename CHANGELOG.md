@@ -19,6 +19,709 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v2.0.0-rc.1 — 2026-12-31
+
+The first release candidate of Bellui v2. It is a new major version, so an app
+has to change its imports and parts of its code:
+[docs/MIGRATING-V2.md](docs/MIGRATING-V2.md) shows how. The API can still change
+before v2.0.0. v1 stays available under its old path.
+
+- **State is reached through methods.** No widget and no canvas shape has
+  exported fields any more. `label.Text = "Done"` with a `Refresh` after it is
+  `label.SetText("Done")`, which draws the change by itself.
+- **Events take more than one listener.** Next to the one handler, such as
+  `SetOnChanged`, any number of functions can listen, with `AddChangedListener`.
+- **One goroutine owns the widgets.** Other goroutines use `bellui.Do` or
+  `bellui.DoAndWait`. A build with `-race` or `-tags debug` stops at a call from
+  the wrong one and names it.
+- **A widget is redrawn once before a frame**, however often it changed.
+- **Every object answers its height at a width**, so wrapped text has the right
+  height in the first frame after a resize.
+- **A web page can hold several Bellui widgets**, each in an element of its own,
+  with `web.Mount`.
+- **`canvas.GLView` is gone.** `canvas.Scene3D` and a streaming `canvas.Raster`
+  draw under every renderer.
+
+The `x/` modules and the `bellui` command are on v2 too, under paths that end in
+`/v2`. A v1 widget can't go in a v2 window, so an app moves all of them at once.
+
+Known in this candidate: refreshing a `TextGrid` took about 1.8 times as long as
+in v1 when it was measured during the port
+([#2179](https://github.com/belluikit/bellui/issues/2179)).
+
+### Added
+
+* **Listeners for the events of `chart.Chart` and `dagwidget.DAGCanvas`**
+  ([#2250](https://github.com/belluikit/bellui/issues/2250)), such as
+  `AddClickListener` and `AddNodeSelectedListener`. Any number can watch next to the
+  one handler, and the function each returns removes it.
+* **`Chart.UpdateData` and `Chart.UpdateCandlestick`**
+  ([#2235](https://github.com/belluikit/bellui/issues/2235)) replace values a chart of
+  `x/charts` already has: the price that changes until the next candle starts, or an
+  earlier one that is corrected. The zoom, hidden series and `SetFollowLatest` stay as
+  they are, and a tooltip on the value shows the new one. Both can be called from any
+  goroutine.
+* **Listeners for the events of text entry**
+  ([#2208](https://github.com/belluikit/bellui/issues/2208)). `Entry.AddChangedListener`, `AddSubmittedListener`,
+  `AddCursorChangedListener`, `DateEntry.AddChangedListener`,
+  `CompletionPopup.AddSelectedListener` and the others work as
+  `Button.AddTappedListener` does.
+* **`Entry.SetTextSilently`, and `SetSelectedSilently` on `DateEntry` and
+  `DateTimeEntry`** ([#2208](https://github.com/belluikit/bellui/issues/2208)). They change the value
+  and call no handler, and leave bound data alone.
+* **`Entry.SetCursorRowColumn`** ([#2208](https://github.com/belluikit/bellui/issues/2208)) puts
+  the cursor at a row and a column in one step.
+* **More than one function can listen to a link and to a rich text editor**
+  ([#2207](https://github.com/belluikit/bellui/issues/2207)), with
+  `Hyperlink.AddTappedListener`, `RichEntry.AddChangedListener` and
+  `RichEntry.AddContentChangedListener`. `TextGrid.RowCount` is the number of rows,
+  without copying them.
+* **Listeners for the events of tabs, inner windows and `Navigation`**
+  ([#2206](https://github.com/belluikit/bellui/issues/2206)). `AppTabs.AddSelectedListener`, `InnerWindow.AddDraggedListener`,
+  `Navigation.AddBackListener` and the others work as
+  `Button.AddTappedListener` does.
+* **The root of a `Navigation`, the panels and weights of a `Paned`, and the
+  handlers of both and of `InnerWindow` can be changed after they are shown**
+  ([#2206](https://github.com/belluikit/bellui/issues/2206)), with `Navigation.SetRoot`, `Paned.SetPanels`, `Paned.SetWeights` and the
+  like.
+* **Listeners for the events of bars, forms and the small widgets**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). `Form.AddSubmitListener`, `IconButton.AddTappedListener`,
+  `NavigationBar.AddChangedListener`, `Interactive.AddDraggedListener` and the
+  others work as `Button.AddTappedListener` does.
+* **What was fixed once a widget was shown can be changed**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)): `Card.SetStyle` changes the shadow too, `LoadingIndicator.SetShape` the
+  shape, `Badge.SetContent` and `Interactive.SetContent` the object they hold,
+  `ScrollIndicator.SetScroll` the scroll, `AuthButton.SetProvider` the logo and
+  the colors, and `SplitButton.SetIcon` adds or removes the icon.
+* **Listeners for the dismissal of a pop-up or a menu**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)): `PopUp.AddDismissedListener` and `Menu.AddDismissListener`.
+* **Listeners for the events of a drawer, a snackbar and the toolbar actions**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)): `NavigationDrawer.AddChangedListener` and
+  `AddOpenChangedListener`, `Snackbar.AddActionListener`, and `AddActivatedListener` on
+  `ToolbarAction` and `TwoStateToolbarAction`.
+* **The functions of a list, table or tree can be replaced while it is shown**
+  ([#2204](https://github.com/belluikit/bellui/issues/2204)). A new `CreateItem`,
+  `CreateCell` or `CreateNode` lets go of the objects made before. A `FileTree` lists its
+  files again after `SetFilter`, `SetShowHidden` and `SetSorter`, and can begin and end
+  to watch them.
+* **More than one function can listen to a list, table, tree or picker**
+  ([#2204](https://github.com/belluikit/bellui/issues/2204)), with
+  `AddSelectedListener`, `AddBranchOpenedListener`, `AddChangedListener` and the like.
+  The pickers can be set without a report, with `SetSelectedSilently`,
+  `SetTimeSilently`, `SetConfigSilently` and `SetSelectionSilently`.
+* **Every widget that holds a value can be set without a report**
+  ([#2203](https://github.com/belluikit/bellui/issues/2203)), with `SetCheckedSilently`,
+  `SetOnSilently`, `SetSelectedSilently`, `SetValueSilently` or
+  `SetValuesSilently`. No handler or listener is called, and bound data stays as it
+  is.
+* **More than one function can listen to a value widget**
+  ([#2203](https://github.com/belluikit/bellui/issues/2203)). `AddChangedListener` adds
+  one beside the handler of `SetOnChanged` and returns what removes it. The other
+  events have the same, such as `Slider.AddChangeEndedListener`,
+  `Slider.AddHoverListener` and `Chip.AddTappedListener`.
+* **An object can be told when it comes on screen or goes off it**
+  ([#2165](https://github.com/belluikit/bellui/issues/2165)). Implement
+  `core.Appearer` or `core.Disappearer`. The cause can be a hidden parent, a
+  tab change, a window hidden or minimized, or an app in the background. An
+  object scrolled out of view is still on screen.
+* **A widget call from the wrong goroutine is reported**
+  ([#2163](https://github.com/belluikit/bellui/issues/2163)). One goroutine, the
+  event loop, owns every widget. An app or a test built with the race detector
+  or the `debug` tag now panics when another goroutine calls a method of a
+  container, a canvas object or a widget, and the message names the
+  method and the line that called it. Put such calls inside `bellui.Do` or
+  `bellui.DoAndWait`. In a test, the test's own goroutine is the owner. Other builds
+  don't check.
+* **A renderer that changes its children in `Objects` is reported**
+  ([#2163](https://github.com/belluikit/bellui/issues/2163)), in the same
+  builds. It could leave an object on no window for good, with nothing said.
+  Change children in the renderer's `Refresh` or `Layout`.
+* **`BaseWidget.Repaint`, for a change that alters no size**
+  ([#2162](https://github.com/belluikit/bellui/issues/2162)). A custom widget
+  calls it instead of `Refresh` when only its look changed, such as a colour, and
+  nothing is measured again. A debug build logs a widget whose size did change
+  with it. `Refresh` stays right for every change.
+* **`test.Frame` runs what a window does before it draws**
+  ([#2162](https://github.com/belluikit/bellui/issues/2162)). It brings the
+  widgets of a canvas up to date and lays them out.
+* **Every object and layout answers its height at a width**
+  ([#2161](https://github.com/belluikit/bellui/issues/2161)). `CanvasObject` and
+  `Layout` have a new method, `HeightForWidth`, and the layouts use it, so
+  wrapped text in them has the right height in the first frame after a resize.
+  It used to have the height of its old width until the next one. Widgets built
+  on `BaseWidget` have the method already. A custom `Layout` has to add it, and
+  so does an object that is no widget. A widget's renderer that wraps text or
+  lays out other objects should implement `core.WidthRenderer`, or use
+  `HeightForWidthFunc` of `widget.NewRenderer`, or `SetHeightForWidthFunc` of
+  `widget.NewSimpleWidget`: without it the widget has one height for every
+  width. The widgets and containers that hold others pass the question on, so
+  wrapped text is right in the first frame inside a card, an accordion, tabs, a
+  split, a scroller, a pop-up, a sheet or a dialog too, and in a rich text's
+  table.
+* **A row gives a picture the width its height asks for**
+  ([#2161](https://github.com/belluikit/bellui/issues/2161)). An image that keeps
+  its shape (`ImageFillContain`) and has no size set, or a box of
+  `layout.NewAspectStackLayout`, used to get its smallest width in a row, whatever the row's height. Horizontal
+  boxes, flex rows, the sides of a border and horizontal scrollers now make it as
+  wide as its height calls for, as far as nothing beside it gets too little room.
+  A custom object, renderer or layout can ask for a width too, with the new
+  `core.WidthForHeighter` and `core.WidthForHeightLayout`. To keep the old width,
+  put the object in a `container.NewCenter`, or give the image a size with `SetMinSize`.
+* **An object can be told when it joins or leaves a window**
+  ([#2154](https://github.com/belluikit/bellui/issues/2154)). Implement
+  `core.Attacher` or `core.Detacher`. Neither is called for a move within a
+  window, or for an object that is only hidden.
+* **A web app can put widgets in elements of an ordinary page**
+  ([#2129](https://github.com/belluikit/bellui/issues/2129)). `web.Mount`, in
+  the new package `driver/web`, shows a widget in an element the page already
+  has, any number of them. The page sets the width and the widget its height.
+  Each has its own focus and pop-ups, is see-through, and is light or dark as
+  the page is there. The page keeps its fields, its Tab order and its
+  scrolling. An app that fills the page works as before.
+* **Menus and dialogs of a widget in a web page can be larger than the widget**
+  ([#2129](https://github.com/belluikit/bellui/issues/2129)). They open over
+  the page, and a dialog dims and covers all of the page in view. Sheets,
+  drawers, toasts and snackbars use the page in view too. Scrolling the page or
+  pressing elsewhere on it closes a menu. With `-tags gl` they are still cut
+  off at the widget's edge.
+* **A widget in a web page frees its graphics memory while the page has taken its
+  element out** ([#2129](https://github.com/belluikit/bellui/issues/2129)). It
+  keeps its state, and is drawn again when the element is put back. `Unmount`
+  frees the rest, and usually happens by itself some time after the page and the
+  app have let go of the element. With `-tags gl` the graphics memory stays in
+  use until then.
+* **`bellui.InDirectionOf` runs a layout in the direction an object sits in**
+  ([#2127](https://github.com/belluikit/bellui/issues/2127)), for a custom widget
+  that lays itself out outside its `Layout` and `Refresh`.
+* **Package `test/touch` is a touchscreen for tests**
+  ([#2127](https://github.com/belluikit/bellui/issues/2127)). A finger's taps, holds
+  and drags go to the widget that would get them on a phone.
+* **`BaseWidget.Remeasure`, for a widget whose size changed and whose looks did not**
+  ([#2127](https://github.com/belluikit/bellui/issues/2127)). What holds the widget is
+  laid out again, and the widget is not redrawn for it.
+* **`test.PressKey` presses a key as the drivers handle it**
+  ([#2127](https://github.com/belluikit/bellui/issues/2127)): Tab moves the focus,
+  Escape closes a pop-up, and any other key goes to the focused widget.
+* **Listeners for the events of `tables.DataGrid`**
+  ([#2127](https://github.com/belluikit/bellui/issues/2127)), such as
+  `AddCellClickedListener` and `AddSelectionChangedListener`. Any number can watch next to
+  the one handler, and the function each returns removes it.
+* **`bellui.With` makes a widget and sets it up in one expression**
+  ([#2126](https://github.com/belluikit/bellui/issues/2126)). It replaces struct
+  literals such as `&widget.Button{...}`, and keeps the type of a widget that
+  embeds another.
+* **`Button.AddTappedListener`, for code that only wants to know of a tap**
+  ([#2126](https://github.com/belluikit/bellui/issues/2126)). Any number of
+  listeners can be added next to the one handler `SetOnTapped` holds, and the
+  function it returns removes the listener.
+* **x/tables: `GridOptions.PinnedTopRows` and `PinnedBottomRows` pin rows**
+  ([#1737](https://github.com/belluikit/bellui/issues/1737)). The first and the last
+  records of the data stay in view, such as a row of totals. Sorting, filtering, grouping
+  and paging leave them where they are. v1 ignores both options.
+
+### Changed
+
+* **x/tables: the row being edited stays in view**
+  ([#2288](https://github.com/belluikit/bellui/issues/2288)). When a sort, new data or
+  scrolling takes it out of view, it is drawn at the top or bottom edge with its editor,
+  until the edit ends.
+* **The state of a chart timeline and the event of a graph's command stack are
+  reached through methods**
+  ([#2257](https://github.com/belluikit/bellui/issues/2257)).
+  `TimelineState` has `Current()`, `Playing()`, `Total()` and `Config()`, and
+  `SetTotal` and `SetConfig` update its controls. `stack.OnChange = f` is
+  `stack.SetOnChange(f)`.
+* **`x/mmedia` is on v2**, as `github.com/belluikit/bellui/x/mmedia/v2`
+  ([#2256](https://github.com/belluikit/bellui/issues/2256)). The events of
+  `TransportControls` and `CaptureSelect` are methods, such as `SetOnSeek` and
+  `AddSeekListener`.
+* **A video player that nobody can see doesn't draw**
+  ([#2165](https://github.com/belluikit/bellui/issues/2165)). The sound and the time
+  go on. Back on screen it shows the newest frame at once, also when it was paused
+  meanwhile.
+* **`x/editor` is on v2**, as `github.com/belluikit/bellui/x/editor/v2`
+  ([#2255](https://github.com/belluikit/bellui/issues/2255)). `OnCursorChanged` is
+  called when the caret moves, at once, and no longer after every refresh.
+* **The state and the events of `x/editor` are reached through methods**
+  ([#2255](https://github.com/belluikit/bellui/issues/2255)), those of its gutters and decorators too.
+  A setter takes effect at once on an editor on screen, so `ApplyGutter` and
+  `ApplyDecorators` are gone.
+* **The events of a `webview.WebView` are methods**
+  ([#2252](https://github.com/belluikit/bellui/issues/2252)): `SetOnMessage`,
+  `SetOnLoadChanged` and `SetOnNavigate` in place of the fields. `AddMessageListener`
+  and `AddLoadChangedListener` watch without taking the handler.
+* **The widgets of `x/charts` and `x/dag` are read and changed through methods**
+  ([#2250](https://github.com/belluikit/bellui/issues/2250)), as those of the
+  toolkit are. `chart.OnClick = f` is `chart.SetOnClick(f)`, `chart.Events` is
+  `chart.Events()`, and `canvas.Zoom` is `canvas.Zoom()` with `canvas.SetZoom(...)`,
+  which draws the change with no `Refresh` after it. `docs/MIGRATING-V2.md` lists the
+  rest.
+* **`Scroll`, `Spacer` and `ColorPickerDialog` are read and changed through methods**
+  ([#2249](https://github.com/belluikit/bellui/issues/2249)). They have no exported
+  fields any more, and a setter shows its change by itself. `ScrollToOffset` is what sets
+  the offset. `docs/MIGRATING-V2.md` shows how to move an app.
+* **`Scroll.AddScrollListener` is `AddScrolledListener` now**
+  ([#2249](https://github.com/belluikit/bellui/issues/2249)), as the listeners of the
+  other widgets are named. Listeners run in the order they were added.
+* **Canvas shapes are read and changed through methods**
+  ([#2209](https://github.com/belluikit/bellui/issues/2209)). The shapes of package
+  `canvas`, such as `Rectangle`, `Text`, `Image`, `Raster` and `Path`, have no exported
+  fields any more: a setter shows its change by itself, with no `Refresh` after it, and
+  draws nothing for the value the shape has. Building a path does too.
+  `docs/MIGRATING-V2.md` shows how to move an app.
+* **A `canvas.Image` has one source**
+  ([#2209](https://github.com/belluikit/bellui/issues/2209)). `SetFile`, `SetResource`
+  and `SetImage` each take the place of the others, and an image without a source shows
+  nothing, where it went on showing the last picture.
+* **Text entry is read and changed through methods**
+  ([#2208](https://github.com/belluikit/bellui/issues/2208)). `Entry`, `NumericEntry`, `DateEntry`, `DateTimeEntry`, `SearchField`,
+  `SelectEntry` and `CompletionPopup` have no exported fields any more: a setter shows
+  its change by itself, with no `Refresh` after it. `docs/MIGRATING-V2.md` shows how to
+  move an app.
+* **A validator of the app comes on top of the check a `NumericEntry`, `DateEntry` or
+  `DateTimeEntry` has itself** ([#2208](https://github.com/belluikit/bellui/issues/2208)). It used to
+  replace it.
+* **`Entry.OnCursorChanged` is called when the cursor moved, and not otherwise**
+  ([#2208](https://github.com/belluikit/bellui/issues/2208)).
+* **Rich text, links and text grids are read and changed through methods**
+  ([#2207](https://github.com/belluikit/bellui/issues/2207)). `RichText`, `RichEntry`,
+  `Hyperlink` and `TextGrid` have no exported fields any more: `text.Segments` is
+  `text.Segments()`, and `text.SetWrapping(bellui.TextWrapWord)` changes it and draws
+  it, with no `Refresh`. `Segments()`, `Rows()` and `BreakpointLines()` are copies.
+  `RichText.SetScroll` and `RichText.SetVirtualize` work at any time, where the fields
+  were read only when the text was first drawn. `docs/MIGRATING-V2.md` shows how to
+  move an app.
+* **Tabs, splits, inner windows and the other containers are read and changed
+  through methods**
+  ([#2206](https://github.com/belluikit/bellui/issues/2206)). `AppTabs`, `DocTabs`, `Split`, `Paned`, `InnerWindow`, `MultipleWindows`,
+  `Navigation`, `Clip`, `PathClip`, `DirectionScope`, `Opacity`,
+  `RepaintBoundary` and `ThemeOverride` have no exported fields any more: a setter
+  shows its change by itself, with no `Refresh` after it. The theme a
+  `ThemeOverride` gives its content is `ContentTheme()`, as `Theme()` is the theme
+  around it. `docs/MIGRATING-V2.md` shows how to move an app.
+* **Bars, cards, forms and the small widgets are read and changed through methods**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). `Accordion`, `AuthButton`, `Badge`, `BottomAppBar`, `ButtonGroup`, `Card`,
+  `Carousel`, `FAB`, `FileIcon`, `Form`, `Icon`, `IconButton`, `Interactive`,
+  `LoadingIndicator`, `NavigationBar`, `NavigationRail`, `ScrollIndicator`,
+  `SplitButton`, `StatusBar`, `StatusBarLabel`, `SwipeArea`, `Toolbar` and
+  `TopAppBar` have no exported fields any more: a setter shows its change by
+  itself, with no `Refresh` after it. `docs/MIGRATING-V2.md` shows how to move an
+  app.
+* **`Card.SetSubTitle` is `Card.SetSubtitle`**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)), as `Card.Subtitle` reads it.
+* **Pop-ups, menus, toasts and tooltips are read and changed through methods**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). `ContextMenu`, `Menu`, `PopUp`, `Toast` and `Tooltip` have no exported fields
+  any more. `PopUp.SetContent` and `Menu.SetItems` change an open one, and a toast or
+  a tooltip that is showing takes its new text. `docs/MIGRATING-V2.md` shows how to
+  move an app.
+* **A `PopUpMenu` hides when it is dismissed, also with a handler**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). Setting `OnDismiss` used to replace the hiding.
+* **Sheets, drawers, snackbars and FAB menus are widgets, and are shown with `ShowOn`**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). `BottomSheet`, `SideSheet`,
+  `NavigationDrawer`, `Snackbar` and `FABMenu` have no exported fields any more, and
+  neither have `ToolbarAction` and `TwoStateToolbarAction`. `Show(canvas)` is now
+  `ShowOn(canvas)`, as every widget has a `Show()`. Theirs shows it again on the last
+  canvas. A setter changes one that is open. `docs/MIGRATING-V2.md` shows how to move
+  an app.
+* **Lists, tables, trees and pickers are read and changed through methods**
+  ([#2204](https://github.com/belluikit/bellui/issues/2204)). `List`, `GridWrap`,
+  `Table`, `Tree`, `TreeView`, `FileTree`, `ListEditor`, `TableEditor`, `DatePicker`,
+  `TimePicker`, `DateTimePicker`, `FontPicker` and `ThemeSelector` have no exported
+  fields any more: `list.OnSelected = f` is `list.SetOnSelected(f)`, and
+  `table.SetShowHeaderRow(true)` shows the headers with no `Refresh`. New data in the
+  same functions still needs one. `docs/MIGRATING-V2.md` shows how to move an app.
+* **`FontPicker.SetConfig` reports the change**
+  ([#2204](https://github.com/belluikit/bellui/issues/2204)), as the setters of the
+  other pickers do. `SetConfigSilently` doesn't.
+* **The widgets that hold a value are read and changed through methods**
+  ([#2203](https://github.com/belluikit/bellui/issues/2203)). `Check`,
+  `CheckGroup`, `Chip`, `ChipGroup`, `ProgressBar`, `RadioGroup`, `RangeSlider`,
+  `SearchSelect`, `SegmentedButton`, `Select`, `Slider`, `SpinBox`, `Switch` and
+  `WheelPicker` have no exported fields any more: `slider.Value` is
+  `slider.Value()`, and `slider.SetMax(10)` changes the range and draws it, with no
+  `Refresh`. A list such as `Options()` is a copy. Setting the value a widget has
+  already reports nothing. `docs/MIGRATING-V2.md` shows how to move an app.
+* **`Container`'s layout and clip are reached through methods**
+  ([#2203](https://github.com/belluikit/bellui/issues/2203)). The fields `Layout`,
+  `ClipToBounds` and `ClipCornerRadius` are now methods of the same names, and
+  `SetLayout`, `SetClipToBounds` and `SetClipCornerRadius` change them, lay out
+  and repaint. `Hidden` is gone: use `Visible`, `Show` and `Hide`.
+* **`bellui.IsOnScreen` is false in a window that can't be seen**
+  ([#2165](https://github.com/belluikit/bellui/issues/2165)): one that is
+  minimized, except on Wayland, which doesn't tell, an app hidden on macOS or in
+  the background on a phone, and a browser tab that isn't shown. In a test it is
+  false after `Window.Hide`.
+* **`Container.Add`, `Enable` and `Disable` no longer move themselves to the main goroutine**
+  ([#2163](https://github.com/belluikit/bellui/issues/2163)). Call them inside
+  `bellui.Do`, like every other widget method. `Snackbar.Hide` too.
+* **Canvas objects have no locks any more**
+  ([#2163](https://github.com/belluikit/bellui/issues/2163)), so `Transform`,
+  `SetTransform` and `Image.Aspect` are no longer safe to call from any
+  goroutine. `Raster.StreamMu` is gone: call `SetPixels` and `SetYCbCr` inside
+  `bellui.Do`.
+* **A widget is redrawn once, before the next frame**
+  ([#2162](https://github.com/belluikit/bellui/issues/2162)). A setter or a
+  `Refresh` marks its widget now, and the widget is brought up to date when the
+  next frame starts. Five changes in one handler redraw it once, and 100 `Add`
+  calls on a box lay it out once instead of 100 times. A question asked in
+  between, such as `MinSize` after `SetText`, still gets the new answer. A widget
+  in no window is refreshed at once, as before. What a refresh corrects is
+  corrected then too: a `Carousel` with fewer items than before has its current
+  item moved back at the frame, not right after `Refresh`. A test that
+  looks inside a widget after a change calls `test.Frame` first.
+* **Showing, hiding, resizing or transforming a shape draws it**
+  ([#2162](https://github.com/belluikit/bellui/issues/2162)). `SetTransform`,
+  `Show`, `Hide` and `SetMinSize` of a canvas object ask for a frame now, so they
+  need no `Refresh` after them.
+* **The answer to `HeightForWidth` is kept**
+  ([#2161](https://github.com/belluikit/bellui/issues/2161)). An object is asked
+  again only after a refresh of it or of something in it, or when what it holds
+  is shown, hidden, added or removed. A custom widget or layout that changes its
+  height has to be refreshed, as it had to be to be drawn. A layout's
+  `HeightForWidth` can't depend on the size it was last laid out at.
+* **A widget keeps its renderer for as long as it is in a window**
+  ([#2154](https://github.com/belluikit/bellui/issues/2154)). It was thrown away
+  a minute after it was last drawn, and is now destroyed with the first frame
+  after the widget left. A widget put back later gets a new one, and a web view
+  taken out of its window is closed at once. `bellui.Release` is still useful for
+  textures, but renderers no longer need it. In tests, `test.WidgetRenderer` of a
+  widget in no window lasts until the next frame of any window:
+  `test.TempWidgetRenderer` keeps it.
+* **`AppTabs` lists the tab buttons that don't fit, hidden**
+  ([#2154](https://github.com/belluikit/bellui/issues/2154)). They were left
+  out of the bar, so they had no canvas, theme or direction until there was room
+  for them.
+* **An object's canvas, theme, direction and visibility are right at once after
+  a change** ([#2154](https://github.com/belluikit/bellui/issues/2154)). They
+  were worked out while a frame was drawn, so an answer could be a frame late.
+  `CanvasForObject` now returns nil on mobile, and in tests, for an object in no
+  window, where it used to name the current or last one. Call it from the main
+  goroutine only. A `ThemeOverride` applies only when the override itself is in
+  the window. `AppTabs` and `DocTabs` list the pages that are not selected, as
+  hidden children.
+* **The module path is now `github.com/belluikit/bellui/v2`**
+  ([#2127](https://github.com/belluikit/bellui/issues/2127)). Imports gain `/v2`:
+  `github.com/belluikit/bellui/v2/widget`. A v1 widget can't go in a v2 window, so
+  an app moves all its imports at once.
+* **`x/charts` is on v2**, as `github.com/belluikit/bellui/x/charts/v2`
+  ([#2127](https://github.com/belluikit/bellui/issues/2127)). A chart that is updated
+  live no longer keeps a minute of replaced shapes in memory
+  ([#2234](https://github.com/belluikit/bellui/issues/2234)).
+* **`x/dag` is on v2**, as `github.com/belluikit/bellui/x/dag/v2`
+  ([#2127](https://github.com/belluikit/bellui/issues/2127)). A click no longer selects
+  an edge hidden in a collapsed group, and `Palette.Rebuild` updates a palette that is
+  already on screen.
+* **`x/tables` is on v2**, as `github.com/belluikit/bellui/x/tables/v2`
+  ([#2127](https://github.com/belluikit/bellui/issues/2127)), and its widgets are read
+  and changed through methods. `grid.OnCellClicked = f` is `grid.SetOnCellClicked(f)`,
+  and `grid.SelectionMode = m` is `grid.SetSelectionMode(m)`, which draws the change with
+  no `Refresh` after it. `docs/MIGRATING-V2.md` lists the rest.
+* **A container's children are changed through methods**
+  ([#2126](https://github.com/belluikit/bellui/issues/2126)). `Container.Objects`
+  was a field that could be written where nothing saw it, so the canvas, theme
+  or direction of what was inside could be out of date. Now `Objects()` returns
+  a copy, `SetObjects(...)` replaces the children, lays them out and repaints,
+  and `bellui.NewContainer(layout, objects...)` replaces the struct literal.
+  `container.New` and the other constructors are unchanged.
+* **`Button` and `Label` are read and changed through methods**
+  ([#2126](https://github.com/belluikit/bellui/issues/2126)). Their fields are
+  gone: `label.Text` is `label.Text()`, and `label.SetText(...)` changes it and
+  draws it, with no `Refresh` after it. Callbacks work the same way, with
+  `OnTapped()` and `SetOnTapped(...)`. `Button.SetText`, `Button.SetIcon` and
+  `Label.SetText` no longer move themselves to the main goroutine: call them
+  inside `bellui.Do`. `docs/MIGRATING-V2.md` shows how to move an app.
+* **`Hidden` of the canvas shapes is reached through methods too**
+  ([#2126](https://github.com/belluikit/bellui/issues/2126)). `canvas.Rectangle`,
+  `canvas.Text` and the others lose the field, as widgets and containers did:
+  use `Visible`, `Show` and `Hide`. A shape hidden by its field told the window
+  nothing until something refreshed it.
+
+### Removed
+
+* **The fields of `canvas.Raster` that were for the painters**
+  ([#2209](https://github.com/belluikit/bellui/issues/2209)): `StreamPix`, `StreamPixW`,
+  `StreamPixH`, `StreamTexW`, `StreamTexH`, `StreamYCbCr`, `StreamMatrix` and
+  `StreamFullRange`. `SetPixels` and `SetYCbCr` set the pixels, and `PixelImage`
+  returns them.
+* **`canvas.GLView` is gone, and the GL-only API with it**
+  ([#2145](https://github.com/belluikit/bellui/issues/2145)). It drew only in a
+  build with the GL renderer, and nothing in a default one. `NewGLView`,
+  `GLContext`, the `GLTexture`, `GLBuffer`, `GLProgram`, `GLShader`,
+  `GLFramebuffer`, `GLAttribute` and `GLUniform` types and the `GL_*` constants
+  went too. Use `canvas.Scene3D` for 3D content, or a streaming `canvas.Raster`
+  for pixels an app makes itself: both draw under every renderer. Nothing
+  replaces drawing with custom shaders. The GL renderer (`-tags gl`, and the
+  BSDs) stays.
+
+### Fixed
+
+* **Android: a screen reader finds the app again after Back**
+  ([#2293](https://github.com/belluikit/bellui/issues/2293)). Back closes an
+  app's activity, but its process often lives on. When the app was opened again,
+  it looked as before and a screen reader found nothing in it.
+* **An open editor in a `DataGrid` stays over its cell when a column group closes or
+  opens** ([#2284](https://github.com/belluikit/bellui/issues/2284)). It stayed over
+  another column. It closes when the group hides its column.
+* **A web view in a window's first content appears again**
+  ([#2277](https://github.com/belluikit/bellui/issues/2277)). A `NativeViewHost`
+  attached its view before the window was open, which failed for good.
+* **A `Select` has its outline from its first drawing**
+  ([#2274](https://github.com/belluikit/bellui/issues/2274)). With the default theme it
+  had none until something refreshed it.
+* **`Canvas.Capture` no longer ends the app on a Pixel 10**
+  ([#2271](https://github.com/belluikit/bellui/issues/2271)). Waiting for the GPU
+  failed at once on that phone, and the WebGPU library turned the error into a
+  crash. A capture that the GPU doesn't finish within 5 seconds now returns nil.
+* **Undo in a `DataGrid` changes the cell that was edited**
+  ([#2267](https://github.com/belluikit/bellui/issues/2267)). After a sort, a filter or a
+  moved column it wrote the old value into the cell that was shown in that place, and so
+  did redo. While the edited cell isn't shown, as its row is filtered out or on another
+  page, both do nothing and keep the edit until it is shown again.
+* **`bellui.Do` and `bellui.DoAndWait` are safe while an app quits**
+  ([#2265](https://github.com/belluikit/bellui/issues/2265)). A goroutine that
+  called them then could crash an app built with `-race` or `-tags debug`. In any
+  desktop build, work that was still waiting when the event loop ended was dropped,
+  also that of a `DoAndWait`, which returned as if it had run. That work runs on
+  the main goroutine now, and so does the function set with `SetOnStopped`. A later
+  call runs on the goroutine that made it, one at a time. On the embedded driver a
+  `DoAndWait` made after the last window closed never returned.
+* **`x/mmedia`'s transport controls take the height they need**
+  ([#2256](https://github.com/belluikit/bellui/issues/2256)). In a `VBox` or a
+  `Border` they kept room for two rows in a wide window, and after a window became
+  narrow their second row could be cut off.
+* **`TransportControls.SetScrubPreview` works on controls that are on screen**
+  ([#2256](https://github.com/belluikit/bellui/issues/2256)). It was only looked at
+  when they were first drawn.
+* **A widget may make new children in its renderer's `Layout`**
+  ([#2255](https://github.com/belluikit/bellui/issues/2255)), as the migration guide
+  says. When a frame laid the widget out itself, because the size a child asks for had
+  changed, a build with `-race` or `-tags debug` panicked, and any other had the new
+  children in its object tree a frame late.
+* **A code editor stays where the user scrolled it**
+  ([#2255](https://github.com/belluikit/bellui/issues/2255)) when semantic tokens or
+  folds are published, or its gutter or highlighter is set. It went back to the caret.
+* **Lines on a graph canvas follow its zoom**
+  ([#2250](https://github.com/belluikit/bellui/issues/2250)). The borders and
+  ports of cards kept the width they had until something else redrew them.
+* **Edges, notes, and selected cards of `x/dag` are complete when first drawn**
+  ([#2250](https://github.com/belluikit/bellui/issues/2250)). Edges and notes
+  drew nothing until their first refresh, and a node or group that was selected
+  before it was drawn had no resize handles.
+* **An app's `OnChange` on a graph's `CommandStack` no longer stops `OnGraphChanged`**
+  ([#2250](https://github.com/belluikit/bellui/issues/2250)). The canvas used the
+  same field, so the second to set it won.
+* **`Scroll.ScrollToOffset` works before the first layout for text that wraps**
+  ([#2249](https://github.com/belluikit/bellui/issues/2249)). The offset was cut to the
+  height the text has without a width.
+* **Refreshing an open `ColorPickerDialog` no longer closes it**
+  ([#2249](https://github.com/belluikit/bellui/issues/2249)).
+* **A `Scroll` without content no longer panics when it is laid out or refreshed**
+  ([#2249](https://github.com/belluikit/bellui/issues/2249)).
+* **A test no longer crashes when the app uses `bellui.Do` from a goroutine**
+  ([#2248](https://github.com/belluikit/bellui/issues/2248)). The test driver ran
+  such a call at once, also while the test was using widgets, which could end in a
+  nil pointer or a data race. It now runs when the test calls `Do`, `DoAndWait` or
+  `test.Frame`, or fills, resizes or closes a window, and at once while the test
+  waits.
+* **A finger's first move on a widget in a web page can't hang the app any more**
+  ([#2242](https://github.com/belluikit/bellui/issues/2242)).
+* **The embedded driver draws what changes between touches and keys**
+  ([#2236](https://github.com/belluikit/bellui/issues/2236)). What a long
+  press, a coasting scroll or a function given to `bellui.Do` changed showed
+  only with the next input, so a clock stood still. The driver now draws when
+  something on screen changed, and draws nothing when nothing did. Functions
+  that wait together share one frame.
+* **Values can be added to a chart of `x/charts` while it is drawn**
+  ([#2235](https://github.com/belluikit/bellui/issues/2235)). `AppendData` and
+  `AppendCandlestick` may be called from any goroutine, but a chart that was being drawn
+  read the same data, a data race.
+* **Resetting a chart's zoom shows the data added while it was zoomed in**
+  ([#2235](https://github.com/belluikit/bellui/issues/2235)). The axes kept their old
+  range until the next value came.
+* **`GridAPI.RefreshRow` refreshes one row**
+  ([#2235](https://github.com/belluikit/bellui/issues/2235)). It refreshed the whole
+  table, which closed an open swipe row and made the detail content of every row anew.
+  Its argument is the row's index in the data.
+* **What is typed in a `DataGrid` goes to the row it was typed for**
+  ([#2235](https://github.com/belluikit/bellui/issues/2235)). When new data moved the row
+  of an open editor or of the selected cell, the edit or paste changed the row that had
+  taken its place. The editor and the cursor now go along with their row, and an edit
+  whose row is filtered out ends without a change.
+* **The status bar of a `DataGrid` counts its rows again after a filter or new data**
+  ([#2235](https://github.com/belluikit/bellui/issues/2235)).
+* **`BindEntry` goes on updating its value after `SetOnChanged`**
+  ([#2225](https://github.com/belluikit/bellui/issues/2225)), and unbinding leaves the
+  handler of the app in place.
+* **An outlined `Entry` looks right from its first drawing**
+  ([#2208](https://github.com/belluikit/bellui/issues/2208)). It was filled until
+  something refreshed it.
+* **Undo and redo check the text of an `Entry` again**
+  ([#2208](https://github.com/belluikit/bellui/issues/2208)). The error of the text before stayed.
+* **The scroll bar of an `Entry` goes when folding lines makes its text fit**
+  ([#2208](https://github.com/belluikit/bellui/issues/2208)), and a text whose wrapping is turned off
+  scrolls to its full width.
+* **A `CompletionPopup` shows new suggestions also when there are as many as before**
+  ([#2208](https://github.com/belluikit/bellui/issues/2208)), and marks the selected one from the start.
+* **A `Form` shows the error of an input whose validator was set after the form was
+  shown** ([#2208](https://github.com/belluikit/bellui/issues/2208)). It had no line for it.
+* **A link's handler is called for a screen reader's press too**
+  ([#2207](https://github.com/belluikit/bellui/issues/2207)). It opened the URL and
+  ignored `OnTapped`.
+* **`RichText` with a row highlighter scrolls and shows its selection**
+  ([#2207](https://github.com/belluikit/bellui/issues/2207)). The coloured text took the
+  place of both. The background of the highlighted row also follows a new width now,
+  and so does coloured text that is centred or at the end.
+* **A widget that extends `RichText` is laid out when it is resized**
+  ([#2207](https://github.com/belluikit/bellui/issues/2207)). A second set of rows, which
+  nothing draws, was laid out in its place, and scrolled in its place with
+  `Virtualize`.
+* **`TextGrid.SetRow` and `SetRowStyle` show their change**
+  ([#2207](https://github.com/belluikit/bellui/issues/2207)), which took a `Refresh`
+  before. A grid that scrolls shows its bars when a line grows past the view. The
+  cursor and cell methods can also be called before the grid is drawn.
+* **`Navigation` keeps its pages when it leaves the window and comes back**
+  ([#2206](https://github.com/belluikit/bellui/issues/2206)). It went back to its root, and also lost what was pushed before it was first
+  shown.
+* **`Split` shows a new half that is set in the same frame as a new offset**
+  ([#2206](https://github.com/belluikit/bellui/issues/2206)). Only the offset was applied.
+* **`Paned` shares its room out right when a panel needs more than its weight
+  gives it**
+  ([#2206](https://github.com/belluikit/bellui/issues/2206)). The other panels didn't give up that room, so the last one stuck out until
+  a later layout. The weights an app sets also stay as they are now: laying out
+  a small window first changed them for good.
+* **`MultipleWindows` leaves the handlers of its windows to the app**
+  ([#2206](https://github.com/belluikit/bellui/issues/2206)). It replaced `OnDragged`, `OnResized` and `OnTappedBar` with its own.
+* **A button or icon that an `InnerWindow` gets after it is shown has its place in
+  the title bar at once**
+  ([#2206](https://github.com/belluikit/bellui/issues/2206)). On a phone the
+  minimize and maximize buttons stayed invisible, and an icon lay over a long
+  title, until something else refreshed the window.
+* **A `Form` notices when an item is replaced by another**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). It went by how many there were, so the old one stayed. An item that leaves
+  a disabled form or `ButtonGroup` is also enabled again.
+* **`Accordion.Remove` and `RemoveIndex` show the change**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). `Remove` needed a `Refresh` after it.
+* **A `ScrollIndicator` shows from the start**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). It had no color until the scroll moved for the first time.
+* **A `NavigationBar` or `NavigationRail` destination without an icon no longer
+  crashes**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)).
+* **An `IconButton` or `FAB` whose icon is taken away no longer shows the old one**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)), and an `IconButton` that is no longer outlined loses its outline.
+* **`AuthButton` runs one sign-in at a time after `CancelAuth`**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). When the cancelled one ended, the button forgot the one started since, so
+  another tap started a third beside it.
+* **A menu with an open submenu reports its dismissal once**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). Its `OnDismiss` handler ran twice.
+* **A `Toast` shown a second time goes away again**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). After a first dismissal neither its timer nor `Dismiss` removed it, and showing
+  one that was already there left the first behind.
+* **An open `Toast` follows a change of the theme**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)).
+* **A `BottomSheet` grows up when its content grows**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). It ran out of the bottom of the canvas.
+* **A `FABMenu` closed by a tap beside it is closed**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). `IsOpen` still said that it was open,
+  and `Toggle` had to be called twice to open it again.
+* **A `Snackbar` wraps its message again when the canvas gets narrower**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)). The message kept its width, and ran under
+  the action button and out of the snackbar, as on a phone turned upright.
+* **Open sheets, drawers, snackbars and FAB menus follow a change of the theme**
+  ([#2205](https://github.com/belluikit/bellui/issues/2205)).
+* **`PopUp.SetPadded` and `Toast.SetDirection` draw nothing for a value that is set
+  already** ([#2205](https://github.com/belluikit/bellui/issues/2205)).
+* **`Table`'s scroll bars and scrolling follow its data**
+  ([#2204](https://github.com/belluikit/bellui/issues/2204)). They kept the size of the
+  data and the cells it had first, also after a `Refresh`.
+* **The model bindings leave `OnSelected` to the app**
+  ([#2204](https://github.com/belluikit/bellui/issues/2204)). `BindListSelection`,
+  `BindListEditing` and `BindTableEditing` took its place. Unbinding a `TableSorter` from
+  a table that is shown no longer panics.
+* **`TreeView` no longer gives a branch the object made for a leaf**
+  ([#2204](https://github.com/belluikit/bellui/issues/2204)), which crashed an app whose
+  `CreateNode` makes two kinds. Its `OnLoadMore` is called for branches that were already
+  waiting when it was set.
+* **`Tree`'s keys walk the nodes it has after a `Refresh`**
+  ([#2204](https://github.com/belluikit/bellui/issues/2204)). They could miss new ones
+  at the end of the tree.
+* **Pickers that came back wrong after they left their window**
+  ([#2204](https://github.com/belluikit/bellui/issues/2204)). A `DateTimePicker` on its
+  Time page came back empty. A `FontPicker` never got the system's fonts when it left while
+  they loaded. Its preview is now wrapped for its real width from the start.
+* **`Slider`'s tick marks are where its steps are, and can be switched on later**
+  ([#2203](https://github.com/belluikit/bellui/issues/2203)). They were spread evenly
+  over the track, which was wrong when the last step isn't at the end, and read once,
+  when the slider was first drawn. A value rounded to a step can no longer end up
+  past the maximum either.
+* **Value widgets that showed an old state after a change**
+  ([#2203](https://github.com/belluikit/bellui/issues/2203)). A `CheckGroup` not drawn yet
+  kept the wrong boxes checked after `SetOptions`. A `Switch` set back while its thumb
+  slid could end with the thumb on the wrong side. An open `SearchSelect` kept its old
+  list. A `ProgressBar` whose minimum is its maximum had no valid width.
+* **Text in a paragraph or a list takes the text size and colour of the theme override around it**
+  ([#2185](https://github.com/belluikit/bellui/issues/2185)). In a `RichText`
+  only plain text segments did. Those were also measured at the app's text size
+  the first time, until a refresh.
+* **An app draws again after the graphics device was lost**, as after a driver
+  reset ([#2177](https://github.com/belluikit/bellui/issues/2177)). A web app
+  stayed blank, and any app could crash at the start of the next frame.
+* **Text wraps again after a change of theme**
+  ([#2173](https://github.com/belluikit/bellui/issues/2173)). Wrapped text that
+  kept its width kept its old lines when a new theme had another text size or
+  font.
+* **One object shown or hidden no longer has everything measured again**
+  ([#2162](https://github.com/belluikit/bellui/issues/2162)). `Show`, `Hide` and
+  `SetMinSize` made every window ask every object for its size. Now only what
+  holds the object is asked. That also lays the others out again when the
+  container keeps its size, which could leave a gap.
+* **A message dialog is as tall as its text**
+  ([#2161](https://github.com/belluikit/bellui/issues/2161)). An information,
+  error or confirm dialog whose message wraps took its height before the message
+  had a width, and could fill the window around two lines of text.
+* **`Activity` and `ProgressBarInfinite` go on as the app left them when put back
+  in a window** ([#2159](https://github.com/belluikit/bellui/pull/2159)). A running
+  `Activity` came back stopped, and a stopped `ProgressBarInfinite` came back
+  running, if they had been out of the window for a minute.
+* **A tab moved from one tab container to another can be tapped**
+  ([#2157](https://github.com/belluikit/bellui/pull/2157)). It kept the button of
+  the `AppTabs` or `DocTabs` it came from, which selected nothing in the new
+  one.
+* **Clearing a window's content lets go of the old screen**
+  ([#2154](https://github.com/belluikit/bellui/issues/2154)).
+  `SetContent(nil)` kept it in memory. A pop-up menu too tall for its window now
+  ends inside it, and a widget made as a literal, such as `&widget.Button{}`,
+  and sized before it is set up is no longer drawn at size 0.
+* **A web app no longer freezes when the system switches between light and
+  dark** ([#2149](https://github.com/belluikit/bellui/issues/2149)). The page
+  stopped answering, usually at the second switch. The app now takes the new
+  setting on its own main loop, as it does on the other platforms.
+* **A web app types characters such as é that have a key of their own**
+  ([#2129](https://github.com/belluikit/bellui/issues/2129)). Only ASCII
+  characters arrived.
+* **A web app built with `-tags gl` no longer crashes when the system switches
+  between light and dark**
+  ([#2129](https://github.com/belluikit/bellui/issues/2129)).
+* **Side sheets, toasts and snackbars stay at their edge when the window changes
+  size** ([#2129](https://github.com/belluikit/bellui/issues/2129)). They stayed
+  where they had opened.
+* **Every option of a `DataGrid` can change while it is on screen**
+  ([#2127](https://github.com/belluikit/bellui/issues/2127)). The floating filters, the
+  status bar and the pages showed only when they were asked for before the first frame.
+* **A `DataGrid` row that has no data yet is blank**
+  ([#2127](https://github.com/belluikit/bellui/issues/2127)). It kept the text of the row
+  its cells drew before.
+* **`Label`'s tooltip for truncated text can be switched on after the label was drawn**
+  ([#2126](https://github.com/belluikit/bellui/issues/2126)). It was read once,
+  when the label was first drawn.
+* **A widget can be hidden before `ExtendBaseWidget`**
+  ([#2126](https://github.com/belluikit/bellui/issues/2126)). `Hide` and `Show`
+  logged a warning there.
+* **The README no longer says widgets are safe to use from any goroutine**
+  ([#2118](https://github.com/belluikit/bellui/issues/2118)). Most widget
+  methods never were. From a goroutine other than the main one, change or read
+  widgets inside `bellui.Do` or `bellui.DoAndWait`. The few methods that move
+  themselves to the main goroutine still do, and their documentation says so.
+
 ## v1.20.0 — 2026-12-26
 
 This release makes the calendar work from the keyboard and with screen

@@ -17,6 +17,30 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v2.0.0-rc.1 — 2026-12-31
+
+Cut with toolkit v2.0.0-rc.1, and built against it. The command has its own v2
+path now, and builds both v1 and v2 apps.
+
+### Added
+
+* **The command builds bellui v2 apps**
+  ([#2151](https://github.com/belluikit/bellui/issues/2151)). An app that
+  requires `github.com/belluikit/bellui/v2` used to build with an error in the
+  log and without its ID, version, build number and icon. Packaging it for a
+  phone failed, because the command did not find the mobile driver in it.
+  `build`, `package`, `release`, `bundle`, `env` and `version` now follow the
+  bellui named in the app's `go.mod`. `init` in a directory with no `go.mod`
+  starts a v2 app.
+
+### Changed
+
+* **The command is on v2**, as `github.com/belluikit/bellui/cmd/bellui/v2`
+  ([#2127](https://github.com/belluikit/bellui/issues/2127)). Install it with
+  `go install github.com/belluikit/bellui/cmd/bellui/v2@latest`. The line without
+  `/v2` keeps installing the newest v1 command. Both build v1 apps, and `init` in
+  a directory with no `go.mod` now starts a v2 app.
+
 ## v1.20.0 — 2026-12-26
 
 Cut with toolkit v1.20.0. An Android release build shrinks its Java with R8,
