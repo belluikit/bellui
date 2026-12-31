@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
 )
 
 // iosAppIconSizes are the square PNGs, Icon_<size>.png, that the AppIcon

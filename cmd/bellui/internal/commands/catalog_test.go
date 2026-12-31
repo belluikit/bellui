@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/lang"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

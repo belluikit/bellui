@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/metadata"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
 )
 
 // appxManifest is the part of an appxmanifest.xml these tests read.

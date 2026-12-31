@@ -16,16 +16,16 @@ import (
 	"strings"
 	"unicode"
 
-	_ "github.com/belluikit/bellui/internal/ico" // import image encodings
+	_ "github.com/belluikit/bellui/cmd/bellui/v2/internal/ico" // import image encodings
 	"github.com/urfave/cli/v2"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/metadata"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
 )
 
 const (

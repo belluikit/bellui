@@ -12,10 +12,10 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/cmd/bellui/internal/mobile"
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
-	realUtil "github.com/belluikit/bellui/cmd/bellui/internal/util"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/mobile"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
+	realUtil "github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
+	"github.com/belluikit/bellui/v2"
 
 	"github.com/urfave/cli/v2"
 )

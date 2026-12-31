@@ -20,7 +20,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/mobile/binres"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/mobile/binres"
 )
 
 const tmpl = `// Copyright 2016 The Go Authors.  All rights reserved.

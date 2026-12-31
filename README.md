@@ -12,8 +12,8 @@ D3D12, browser WebGPU) with a deprecated OpenGL fallback behind the `gl` build t
 Module path: `github.com/belluikit/bellui/v2`
 
 > **This is the `v2` branch, in development and not released.** The released
-> toolkit is v1, `github.com/belluikit/bellui`, on the `main` branch. The `bellui` command and
-> the `x/` modules here are still v1's (#2127).
+> toolkit is v1, `github.com/belluikit/bellui`, on the `main` branch. The `bellui` command
+> and the `x/` modules here are on v2 too, each under its own path that ends in `/v2`.
 
 Widgets belong to the main goroutine. From any other goroutine, change or read
 them inside `bellui.Do` or `bellui.DoAndWait`. A few methods hop there by
@@ -142,7 +142,7 @@ Using `go install` will copy the executable into your go `bin` dir.
 To install the application with icons etc into your operating system's standard
 application location you can use the bellui utility and the "install" subcommand.
 
-    go install github.com/belluikit/bellui/cmd/bellui@latest
+    go install github.com/belluikit/bellui/cmd/bellui/v2@latest
     bellui install
 
 # Packaging for mobile

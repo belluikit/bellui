@@ -3,7 +3,7 @@ package mobile
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/mobile/binres"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/mobile/binres"
 )
 
 // TestAndroidTargetSDK pins the target API level at Google Play's floor

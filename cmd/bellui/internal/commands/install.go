@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
-	"github.com/belluikit/bellui/cmd/bellui/internal/mobile"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/metadata"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/mobile"
+	"github.com/belluikit/bellui/v2"
 
 	"github.com/urfave/cli/v2"
 

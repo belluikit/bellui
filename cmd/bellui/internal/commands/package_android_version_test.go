@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v2"
 
-	realUtil "github.com/belluikit/bellui/cmd/bellui/internal/util"
+	realUtil "github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
 )
 
 // `bellui package -os android --app-build 7 --app-version 2.3.4` of an app

@@ -20,7 +20,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
 	"golang.org/x/tools/go/packages"
 )
 

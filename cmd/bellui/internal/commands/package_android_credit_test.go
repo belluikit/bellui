@@ -15,8 +15,8 @@ import (
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
-	"github.com/belluikit/bellui/cmd/bellui/internal/toolkit"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/toolkit"
 )
 
 // requireAndroidNDKEnv, set to 1 where CI promises an Android SDK and NDK,

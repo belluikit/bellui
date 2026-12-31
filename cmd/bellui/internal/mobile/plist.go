@@ -8,7 +8,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
 )
 
 // plistValue is one value of an XML property list, kept as a tree that

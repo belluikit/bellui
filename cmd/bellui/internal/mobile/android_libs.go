@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/mobile/binres"
-	"github.com/belluikit/bellui/cmd/bellui/internal/util"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/mobile/binres"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
 )
 
 // Android library dependencies (#672).

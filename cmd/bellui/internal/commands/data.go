@@ -1,6 +1,6 @@
 package commands
 
-import "github.com/belluikit/bellui/cmd/bellui/internal/metadata"
+import "github.com/belluikit/bellui/cmd/bellui/v2/internal/metadata"
 
 type appData struct {
 	// Toolkit is the module path of the bellui the app builds against.

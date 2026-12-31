@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 	"github.com/urfave/cli/v2"
 )
 

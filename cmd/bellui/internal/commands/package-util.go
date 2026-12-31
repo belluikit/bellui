@@ -3,7 +3,7 @@ package commands
 import (
 	"os"
 
-	realUtil "github.com/belluikit/bellui/cmd/bellui/internal/util"
+	realUtil "github.com/belluikit/bellui/cmd/bellui/v2/internal/util"
 )
 
 type packagerUtil interface {

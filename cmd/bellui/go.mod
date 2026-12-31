@@ -1,4 +1,4 @@
-module github.com/belluikit/bellui/cmd/bellui
+module github.com/belluikit/bellui/cmd/bellui/v2
 
 go 1.26.2
 
@@ -31,17 +31,12 @@ require (
 
 require (
 	github.com/akavel/rsrc v0.10.2 // indirect
-	github.com/belluikit/bellui v1.20.0
+	github.com/belluikit/bellui/v2 v2.0.0-20261231010036-689b5223eda8
 	github.com/cpuguy83/go-md2man/v2 v2.0.7 // indirect
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 // indirect
-	github.com/jsummers/gobmp v0.0.0-20230614200233-a9de23ed2e25 // indirect
+	github.com/jsummers/gobmp v0.0.0-20230614200233-a9de23ed2e25
 	github.com/russross/blackfriday/v2 v2.1.0 // indirect
 	github.com/xrash/smetrics v0.0.0-20201216005158-039620a65673 // indirect
 	golang.org/x/image v0.44.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-)
-
-retract (
-	v1.26.1 // Contains only retraction as v1.6.1 was ignored
-	v1.26.0 // Published accidentally.
 )

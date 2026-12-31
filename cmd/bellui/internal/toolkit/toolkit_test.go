@@ -48,9 +48,10 @@ func TestInternalPackage(t *testing.T) {
 		v1 + "/internal/driver/mobile/app":                       "internal/driver/mobile/app",
 		v2 + "/internal/driver/mobile/app":                       "internal/driver/mobile/app",
 		"example.com/a/vendor/" + v2 + "/internal/driver/mobile": "internal/driver/mobile",
-		v2 + "/widget":                       "",
-		v1 + "/cmd/bellui/internal/commands": "",
-		"example.com/internal/driver/mobile": "",
+		v2 + "/widget":                          "",
+		v1 + "/cmd/bellui/internal/commands":    "",
+		v1 + "/cmd/bellui/v2/internal/commands": "",
+		"example.com/internal/driver/mobile":    "",
 	} {
 		assert.Equal(t, want, InternalPackage(path), path)
 	}
@@ -63,4 +64,5 @@ func TestPathsHoldTheCheckout(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, Is(modfile.ModulePath(goMod)), "%s is not in Paths", modfile.ModulePath(goMod))
 	assert.True(t, Is(Default), "%s is not in Paths", Default)
+	assert.Equal(t, modfile.ModulePath(goMod), Default, "the command is built with another major version than the toolkit beside it")
 }

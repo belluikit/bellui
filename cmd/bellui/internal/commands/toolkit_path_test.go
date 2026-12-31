@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v2"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/toolkit"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/toolkit"
 )
 
 const (

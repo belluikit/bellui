@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/lang"
 
 	"github.com/natefinch/atomic"
 	"github.com/urfave/cli/v2"

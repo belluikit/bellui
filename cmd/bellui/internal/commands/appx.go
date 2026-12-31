@@ -12,7 +12,7 @@ import (
 
 	"github.com/nfnt/resize"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/templates"
 )
 
 // appxData fills appxmanifest.XML. Every string is XML-escaped already: the

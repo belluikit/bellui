@@ -8,7 +8,7 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/toolkit"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/toolkit"
 )
 
 // checkActivityNatives refuses an app library that lacks a JNI function this

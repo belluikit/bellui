@@ -8,7 +8,7 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/belluikit/bellui/cmd/bellui/internal/commands"
+	"github.com/belluikit/bellui/cmd/bellui/v2/internal/commands"
 )
 
 func main() {
