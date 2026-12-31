@@ -2,7 +2,7 @@
 # drive.sh — host-side automation for hack/androidwebviewprobe (#143).
 #
 # The probe app is adb-drivable end to end: it prints tapinfo lines (canvas
-# points + scale + inset) that this script converts to device pixels for
+# points + scale) that this script converts to device pixels for
 # `input tap`, and the #143 Java trace (`setprop log.tag.BelluiWebView DEBUG`)
 # says what the two-window focus arbitration actually did around each tap.
 # dumpsys input_method is the keyboard ground truth.
@@ -34,12 +34,12 @@ RUNS="${TMPDIR:-/tmp}/androidwebviewprobe-runs/$(date +%Y%m%d-%H%M%S)"
 note() { printf '%s\n' "$*" >&2; }
 
 # ---- tapinfo parsing --------------------------------------------------------
-# tapinfo host=(120,80 size 320x380) entry=(8,600 size 300x40) scale=2.63 inset=(0,24)
-# Sets: HX HY HW HH EX EY EW EH SCALE IX IY (all canvas points except SCALE).
+# tapinfo host=(120,80 size 320x380) entry=(8,600 size 300x40) scale=2.63
+# Sets: HX HY HW HH EX EY EW EH SCALE (all canvas points except SCALE).
 parse_tapinfo() {
 	# Strip the logcat preamble (it contains digits), then flatten every
-	# non-numeric run to a space and read the 11 numbers positionally.
-	read -r HX HY HW HH EX EY EW EH SCALE IX IY < <(
+	# non-numeric run to a space and read the 9 numbers positionally.
+	read -r HX HY HW HH EX EY EW EH SCALE < <(
 		echo "$1" | sed 's/.*host=//' | tr -cs '0-9.\n' ' '
 	)
 }
@@ -48,15 +48,14 @@ last_tapinfo() {
 	adb logcat -d -s Bellui 2>/dev/null | grep -F 'tapinfo host=' | tail -1
 }
 
-# tap_pt X Y — canvas points to device pixels. AbsolutePositionForObject is
-# relative to the interactive area, which starts below the status bar, so
-# device px = (points + inset) * scale — verified against the panel window's
-# dumpsys frame ([12,180] for host=(6,48) inset=(0,42) scale=2). Closed-loop
-# check: the Java trace logs `touch DOWN` when the tap lands in the panel.
+# tap_pt X Y — canvas points to device pixels. A position counts from the
+# canvas's top-left, under the status bar (#1555), so device px = points *
+# scale, with no inset to add. Closed-loop check: the Java trace logs `touch
+# DOWN` when the tap lands in the panel.
 tap_pt() {
 	local px py
-	px=$(awk -v v="$1" -v i="$IX" -v s="$SCALE" 'BEGIN{printf "%d", (v+i)*s}')
-	py=$(awk -v v="$2" -v i="$IY" -v s="$SCALE" 'BEGIN{printf "%d", (v+i)*s}')
+	px=$(awk -v v="$1" -v s="$SCALE" 'BEGIN{printf "%d", v*s}')
+	py=$(awk -v v="$2" -v s="$SCALE" 'BEGIN{printf "%d", v*s}')
 	note "  tap @ (${1},${2})pt -> (${px},${py})px"
 	adb shell input tap "$px" "$py"
 }
@@ -192,6 +191,7 @@ cmd_latency() {
 
 cmd_full() {
 	mkdir -p "$RUNS"
+	adb logcat -G 4M # step 7c's trace pushes the first steps out of a 256K buffer
 	launch ""
 	note "full flow started; waiting for step 6 prompt (steps 1-5b take ~40s) ..."
 	wait_line '6 focus: TAP' 120 >/dev/null || {
@@ -211,6 +211,16 @@ cmd_full() {
 	parse_tapinfo "$(last_tapinfo)" # FRESH line — the Entry moved with the keyboard relayout
 	tap_pt "$(awk -v a="$EX" -v b="$EW" 'BEGIN{print a+b/2}')" \
 		"$(awk -v a="$EY" -v b="$EH" 'BEGIN{print a+b/2}')"
+	# The Entry needs its keyboard too, not only the focus (#2280).
+	if wait_line '7 focus bellui<-tap: PASS' 30 >/dev/null; then
+		sleep 1
+		if ime_shown; then note "7 keyboard for the Entry: PASS"; else note "7 keyboard for the Entry: FAIL"; fi
+	fi
+	# Nothing has the focus in step 8, so no keyboard may be up.
+	if wait_line '8 keyboard: LOOK' 60 >/dev/null; then
+		sleep 3
+		if ime_shown; then note "8 no keyboard: FAIL"; else note "8 no keyboard: PASS"; fi
+	fi
 	wait_line 'done.' 120 >/dev/null || note "full: flow did not finish in time"
 	adb logcat -d -s Bellui | grep -F '[probe]' | tee "$RUNS/full.txt"
 	webview_trace >"$RUNS/full-trace.txt"

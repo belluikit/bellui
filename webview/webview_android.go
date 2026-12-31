@@ -115,12 +115,8 @@ func belluiWebViewNavigateGo(token C.uint64_t, url *C.char, kind C.int, mainFram
 	}
 	tok := uint64(token)
 
-	allow := true
-	bellui.DoAndWait(func() {
-		if w := lookupView(tok); w != nil {
-			allow = w.decideNavigation(req)
-		}
-	})
+	allow := false
+	bellui.DoAndWait(func() { allow = navigationAllowed(tok, req) })
 	if allow {
 		return 1
 	}
