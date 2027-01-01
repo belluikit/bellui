@@ -1843,7 +1843,7 @@ bool WinAccessibilityElementUpdate(WinAccessibilityElementRef ref, WinAccessibil
     if (selectable < 0 && e->selectable >= 0) {
         selectable = 0;
         e->selectsAlone = TRUE;
-    } else if (selectable == 1 && e->selectable < 0) {
+    } else if (!fresh && selectable == 1 && e->selectable < 0) {
         e->selectsAlone = TRUE;
     }
     if (e->selectable != selectable) {
