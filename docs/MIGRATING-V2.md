@@ -7,7 +7,12 @@ canvas shape has exported fields any more.
 ## Import paths
 
 The module is `github.com/belluikit/bellui/v2`. A v1 widget can't go in a v2
-window, so every `x/` module an app uses has to move with it.
+window, so every `x/` module an app uses has to move with it. Their path gains `/v2`
+after the name of the module, as in `github.com/belluikit/bellui/x/charts/v2/chart`.
+
+**Before you change the paths, let [`hack/accessors`](../hack/accessors/README.md#convert-an-app)
+turn the fields into methods.** It needs the app as it is on v1. In Bellui's gallery it
+changed about 950 places, and the compiler then found 35 more on 28 lines.
 
 ## Fields are methods now
 
@@ -134,6 +139,12 @@ The compiler finds most of what has to change. It doesn't find these:
 - **`Select` takes only its options.** `SetSelected` and `SetSelectedSilently` do
   nothing for another string, where a write to `Selected` showed any text.
   `SetSelectedSilently("")` selects none. For any text, use `SearchSelect`.
+- **A `RangeSlider`'s two values are set together**: `slider.LowValue = 20` and
+  `slider.HighValue = 80` become `slider.SetValuesSilently(20, 80)`, or `SetValues` to
+  have it reported. They are read with `LowValue()` and `HighValue()`.
+- **A screen reader gets a `Select`'s or `SearchSelect`'s option as its value**, and no
+  longer as its name. A test that finds one by the name of its option has to look for
+  the value, and outside a `Form` a select needs `SetAccessibilityLabel`.
 - **`SetOnTapped` on a filter chip** no longer stops it from being selected.
   Selecting it was itself the `OnTapped` that `NewFilterChip` had set.
 
@@ -276,7 +287,8 @@ The answer changes nothing about the objects, and can't depend on the last size.
 
 `Container.Objects` is a method that returns a copy. `Add`, `Remove` and
 `SetObjects` change the children, and `bellui.NewContainer(layout, objects...)`
-replaces the struct literal.
+replaces the struct literal. `SetObjects` takes the children one by one, so a slice
+needs its dots: `box.SetObjects(rows...)`.
 
 | v1 | v2 |
 |---|---|
@@ -470,6 +482,7 @@ now. Every widget has a `Show()`, so the one that takes a canvas is `ShowOn`.
 | `scroll.Content = content` then `scroll.Refresh()` | `scroll.SetContent(content)` |
 | `scroll.OnScrolled = f` | `scroll.SetOnScrolled(f)`, or `scroll.AddScrolledListener(f)` beside it |
 | `scroll.AddScrollListener(f)` | `scroll.AddScrolledListener(f)` |
+| `scroll.ReserveBarSpace = true` | `scroll.SetReserveBarSpace(true)` |
 | `scroll.Inert = list.Disabled` | `scroll.SetInert(list.Disabled)` |
 | `&layout.Spacer{FixVertical: true}` | `spacer := &layout.Spacer{}`, `spacer.SetFixVertical(true)` |
 | `picker.Advanced = true` then `picker.Refresh()` | `picker.SetAdvanced(true)` |
@@ -510,6 +523,12 @@ now. Every widget has a `Show()`, so the one that takes a canvas is `ShowOn`.
 - **`Raster` has no `StreamPix…`, `StreamTex…`, `StreamYCbCr`, `StreamMatrix` and
   `StreamFullRange` any more.** They were for the painters. `SetPixels` and
   `SetYCbCr` set the pixels, and `PixelImage` returns a copy of them.
+- **`canvas.GLView` is gone**, with `GLContext` and the rest of its API (#2145). Use
+  `canvas.Scene3D` for 3D content, or a `Raster` with `SetPixels` for pixels the app
+  makes itself. Nothing replaces shaders of your own.
+- **`bellui.IsOnScreen` is false in a window that nobody can see**: a minimized one, a
+  hidden app, a phone app in the background or a browser tab that isn't shown. In a test
+  that is after `Window.Hide`.
 - **`TextRun`, `GradientStop`, `Mesh3D`, `Camera3D` and `Light3D` keep their fields**,
   as they are plain data.
 
@@ -622,6 +641,8 @@ after `editor`, as in `github.com/belluikit/bellui/x/editor/v2/highlight/starlar
   `Spans()` and `SetSpans`. `NewStaticSpanDecorator(spans)` and
   `NewSearchMatchSpanDecorator(matches)` make the two that had no constructor.
   `RefreshDecorators` is for decorators of your own.
+- **`RangeRects` gives the place of the text.** It was half a border's width too far
+  left, so an app that corrected for that itself has to stop.
 - `Color()` of a `CurrentLineDecorator` or `SearchHighlightDecorator` is nil until you set
   one. It is drawn in the same default color as before.
 - The sample providers, such as `WordListCompletionProvider`, keep their fields.

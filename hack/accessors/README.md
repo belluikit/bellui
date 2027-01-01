@@ -28,7 +28,8 @@ with `-write` to have it add the `()`.
 
 ## Convert types
 
-First the struct literals, in a run of their own, while the fields still exist:
+For the toolkit itself. First the struct literals, in a run of their own, while the
+fields still exist:
 
 ```bash
 /tmp/accessors -types Slider,Switch -literals -write \
@@ -49,6 +50,55 @@ Then the rest, with the same `-types` and `-silent`:
 - Inside it, `x.Text` becomes `x.text`, in the declaration too, and struct tags go.
 - The accessors themselves are written by hand, and so is a method that now has the
   name of a field.
+
+## Convert an app
+
+[The guide for moving an app to v2](../../docs/MIGRATING-V2.md) says what has to change.
+This does the larger part of it: in Bellui's gallery about 950 places, and the compiler
+then found 35 more on 28 lines.
+
+Commit first. Then run this at the top of the app, **while it is still on v1**, as the
+types are read from the fields. `/tmp/accessors` is the tool, built as above.
+
+```bash
+v1=github.com/belluikit/bellui
+convert() { /tmp/accessors -pkg "$v1$1" -types "$2" -silent "$3" -write; }
+
+convert "" Container
+convert /widget Accordion,AuthButton,Badge,BottomAppBar,BottomSheet,Button,ButtonGroup,Card,Carousel,Check,CheckGroup,Chip,ChipGroup,CompletionPopup,ContextMenu,DateEntry,DatePicker,DateTimeEntry,DateTimePicker,Entry,FAB,FABMenu,FileIcon,FileTree,FontPicker,Form,GridWrap,Hyperlink,Icon,IconButton,Interactive,Label,List,LoadingIndicator,Menu,NavigationBar,NavigationDrawer,NavigationRail,NumericEntry,PopUp,ProgressBar,RadioGroup,RangeSlider,RichEntry,RichText,ScrollIndicator,SearchField,SearchSelect,SegmentedButton,Select,SelectEntry,SideSheet,Slider,Snackbar,SpinBox,SplitButton,StatusBar,StatusBarLabel,SwipeArea,Switch,Table,TextGrid,ThemeSelector,TimePicker,Toast,Toolbar,ToolbarAction,Tooltip,TopAppBar,Tree,TreeView,TwoStateToolbarAction,WheelPicker Carousel.CurrentItem,Check.Checked,CheckGroup.Selected,Chip.Selected,ChipGroup.Excluded,ChipGroup.Selected,DateEntry.Selected,DatePicker.Selected,DateTimeEntry.Selected,DateTimePicker.Selected,Entry.Text,FontPicker.Config,NavigationBar.Selected,NavigationDrawer.Selected,NavigationRail.Selected,RadioGroup.Selected,SearchSelect.Selected,SegmentedButton.Selected,Select.Selected,Slider.Value,SpinBox.Value,Switch.On,ThemeSelector.Selection,WheelPicker.Selected
+convert /container AppTabs,Clip,DirectionScope,DocTabs,InnerWindow,MultipleWindows,Navigation,Opacity,Paned,PathClip,RepaintBoundary,Split,ThemeOverride
+convert /canvas Arc,BackdropBlur,BoxShadow,Circle,Image,Line,LinearGradient,Path,Polygon,RadialGradient,Raster,Rectangle,Ripple,Scene3D,StyledText,Text,TextOnPath
+convert /layout Spacer
+convert /dialog ColorPickerDialog
+convert /x/mmedia CaptureSelect,TransportControls
+convert /x/charts/chart Chart
+convert /x/tables DataGrid
+convert /x/editor BreakpointGutter,CurrentLineDecorator,DiagnosticGutter,Editor,FoldGutter,LineNumberGutter,SearchHighlightDecorator,SearchMatchSpanDecorator
+convert /x/dag/dagwidget AnnotationWidget,CommandStack,DAGCanvas,EdgeWidget,GroupEdgeWidget,GroupWidget,LinkEdgeWidget,NodeWidget,Palette,PortWidget,PropertiesPanel
+```
+
+Leave out the packages that the app doesn't use.
+
+**Then** the struct literals. For an app they come last, unlike for the toolkit itself:
+they become `bellui.With(...)`, which v1 doesn't have, so a variable made with one has no
+type any more, and the writes to its fields are not found. Name the constructors for the
+types your app has literals of. The runs above list each as `BY HAND ... literal of`:
+
+```bash
+/tmp/accessors -pkg $v1/widget -types Button,Entry -literals -write \
+  -ctors 'Button=NewButtonWithIcon(Text,Icon,OnTapped);Entry=NewEntry()' \
+  -silent Entry.Text
+```
+
+Now change the import paths and `go.mod` to v2, as the guide says, run `gofumpt`, and
+build. What is left is mostly:
+
+- the lines under `BY HAND`: two fields assigned at once, `label.Text += "x"`, and a part
+  of a value such as `grid.Options.ShowStatusBar = true`
+- `SetObjects` and `SetWeights`, which take their values one by one: add `...` to a slice
+- methods that changed their name or their arguments
+- `container.Scroll`, which this doesn't convert
+- what the guide lists under "What compiles and does nothing", which no compiler finds
 
 ## What it prints
 
