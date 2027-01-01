@@ -98,10 +98,13 @@ func TestSpanObjects(t *testing.T) {
 			left, top := (rect.Pos.X-at.Position().X)*scale, (rect.Pos.Y-at.Position().Y)*scale
 			right := (at.Position().X + at.Size().Width - rect.Pos.X - rect.Size.Width) * scale
 			bottom := (at.Position().Y + at.Size().Height - rect.Pos.Y - rect.Size.Height) * scale
-			for side, px := range map[string]float32{"left": left, "top": top, "right": right, "bottom": bottom} {
+			for side, px := range map[string]float32{"left": left, "right": right} {
 				if px < 2.5 || px > 2.5+scale {
 					t.Errorf("scale %v: %v pixels on the %s, want 2.5 and a little", scale, px, side)
 				}
+			}
+			if min(top, bottom) < 1.49 || max(top, bottom) > 1.51 {
+				t.Errorf("scale %v: %v pixels above and %v below, want 1.5", scale, top, bottom)
 			}
 		}
 		if at := spanObjects(DecoratedSpan{Kind: SpanBackground}, rect, 1)[0]; at.Position() != rect.Pos || at.Size() != rect.Size {
