@@ -1,4 +1,4 @@
-package widget_test
+package dialog_test
 
 import (
 	"go/ast"
@@ -20,6 +20,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/model"
 	"github.com/belluikit/bellui/v2/dialog"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
@@ -111,7 +112,9 @@ func tappableTypes(t *testing.T, dirs ...string) map[string]bool {
 }
 
 // Tab reaches every widget that takes a tap, but for those in the two lists (#2335). A
-// new widget fails this test until Tab reaches it here or it is listed.
+// new widget fails this test until Tab reaches it here or it is listed. The test is here
+// and not in widget because it needs dialog: with that import in widget's tests, every
+// module under x/ had to list the checksums of what dialog uses.
 func TestTab_ReachesEveryTappableWidget(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the file dialog opens it
 	test.NewTempApp(t)
@@ -143,7 +146,10 @@ func TestTab_ReachesEveryTappableWidget(t *testing.T) {
 	nothing := func() {}
 	label := func() core.CanvasObject { return widget.NewLabel("An item") }
 	options := []string{"One", "Two"}
-	_, sortable, _ := newSortFixture()
+	rows := model.NewSortProxy[string](model.NewSliceModel("a", "b"))
+	sortable := widget.NewTable(nil, nil, nil)
+	widget.BindTableModel[string](sortable, rows, 1, label, func(string, int, core.CanvasObject) {})
+	widget.BindTableSort[string](sortable, rows, []widget.SortableColumn[string]{{Title: "Name", Less: func(a, b string) bool { return a < b }}})
 	interactive := widget.NewInteractive(widget.NewLabel("Interactive"))
 	interactive.SetOnTapped(func(*event.PointEvent) {})
 	password := widget.NewEntry()
@@ -213,7 +219,7 @@ func TestTab_ReachesEveryTappableWidget(t *testing.T) {
 	widget.ShowPopUpMenuAtPosition(bellui.NewMenu("", bellui.NewMenuItem("One", nothing)), c, geo.Position{})
 	walk()
 
-	types := tappableTypes(t, ".", "../container", "../dialog", "../internal/widget")
+	types := tappableTypes(t, ".", "../container", "../widget", "../internal/widget")
 	require.Greater(t, len(types), 40, "the sources were not read")
 	for typ := range types {
 		_, out := notTabStops[typ]
