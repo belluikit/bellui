@@ -84,7 +84,8 @@ type Source interface {
 	// Rewind resets to the beginning.
 	Rewind()
 
-	// HasEnded returns true if the source has been fully consumed.
+	// HasEnded returns true if the source has been fully consumed. The Decode
+	// that consumes the last of it may still deliver a frame or samples.
 	HasEnded() bool
 
 	// Close releases resources.
