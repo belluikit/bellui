@@ -36,8 +36,8 @@ github.com/belluikit/goffmpeg-libs/windows_amd64 v0.11.0 h1:xhXKc+vokIxOYijS740p
 github.com/belluikit/goffmpeg-libs/windows_amd64 v0.11.0/go.mod h1:x+DbU4kyhbEvk4fr7080dbV7lzSiXMh9x5rmDEuuz1w=
 github.com/belluikit/goffmpeg-libs/windows_arm64 v0.11.0 h1:ukR+4wJuH4974F7pAYuU84r/UaKMKwALNRJun6H20Ps=
 github.com/belluikit/goffmpeg-libs/windows_arm64 v0.11.0/go.mod h1:R8fUvbRy4Z80X1S4gntJqzuKdldkrMSB78cEOXVRaTI=
-github.com/belluikit/oto/v3 v3.6.0-bellui.1 h1:jFDo16b7YzUAMGqbcKAwYyy8eOOSTeNVN/EJw5M7GWw=
-github.com/belluikit/oto/v3 v3.6.0-bellui.1/go.mod h1:8pEBo7BVDVd/Gz2Vn8HO1DsTiE7b3M2bXU693DdORN0=
+github.com/belluikit/oto/v3 v3.6.0-bellui.2 h1:iKx0E+SIROr2bsjvuRM6RI2YQjfYL+RoT0rgRNSn50c=
+github.com/belluikit/oto/v3 v3.6.0-bellui.2/go.mod h1:8pEBo7BVDVd/Gz2Vn8HO1DsTiE7b3M2bXU693DdORN0=
 github.com/belluikit/systray v1.12.2 h1:bWDRI+uX3DntAvul2DxdMC1wPD/sa31vtBnxEvYo0sw=
 github.com/belluikit/systray v1.12.2/go.mod h1:peb+/O80A/aXu5fUel0gSgeAsAVYz5x01SZF5mnyErU=
 github.com/belluikit/typesetting v0.5.0 h1:DpxI4eEJpcnfKx0V76EHWS5z8QRyaTp2Dr5+cLOwn8w=
