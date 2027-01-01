@@ -202,6 +202,13 @@ func (f *Form) Validate() error {
 	return nil
 }
 
+// nameWidget gives the item's widget the name that a screen reader says for it.
+func (i *FormItem) nameWidget(name string) {
+	if w, ok := i.Widget.(rowLabeled); ok {
+		w.setRowLabel(name)
+	}
+}
+
 func (f *Form) createInput(item *FormItem) core.CanvasObject {
 	// An input that can be checked gets the line for its error now, as a validator can
 	// be set later.
@@ -280,6 +287,9 @@ func (f *Form) ensureRenderItems() {
 	}
 
 	before := f.rows
+	for _, row := range before {
+		row.item.nameWidget("")
+	}
 	f.rows = make([]formRow, 0, len(f.items))
 	objects := make([]core.CanvasObject, 0, len(f.items)*2)
 	for _, item := range f.items {
@@ -424,6 +434,7 @@ func (f *Form) updateLabels() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	for i, item := range f.items {
+		item.nameWidget(item.Text)
 		idx := i * 2
 		if idx >= len(kids.Of(f.itemGrid)) {
 			break

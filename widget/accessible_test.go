@@ -502,7 +502,14 @@ func TestSelect_AccessibleLabel(t *testing.T) {
 	assert.Equal(t, "Choose", s.AccessibleLabel())
 
 	s.SetSelected("A")
-	assert.Equal(t, "A", s.AccessibleLabel())
+	assert.Equal(t, "Choose", s.AccessibleLabel())
+	assert.Equal(t, "A", s.AccessibleValue())
+
+	s.placeHolder = defaultPlaceHolder
+	assert.Empty(t, s.AccessibleLabel(), "it names nothing once a value is selected")
+	s.ClearSelected()
+	assert.Equal(t, defaultPlaceHolder, s.AccessibleLabel())
+	assert.Empty(t, s.AccessibleValue())
 }
 
 // --- Switch ---

@@ -380,11 +380,23 @@ func (p *atspiProvider) newNodeLocked(w *window) *atspiNode {
 	return n
 }
 
+// atspiName is what the node is called. AT-SPI's Value interface holds a number only,
+// so what is chosen in a combo box goes with its name, or it would not be said.
+func atspiName(sn *accessibility.Node) string {
+	if sn.Role != core.RoleComboBox || sn.Value == "" {
+		return sn.Label
+	}
+	if sn.Label == "" {
+		return sn.Value
+	}
+	return sn.Label + ", " + sn.Value
+}
+
 // applyNodeLocked maps a semantic node's fields onto its exported object.
 // table is the nearest enclosing grid (nil outside one), for TableCell (pre-rebrand tracker #988).
 func (p *atspiProvider) applyNodeLocked(rc *atspiReconcile, n *atspiNode, sn *accessibility.Node, parent, table *atspiNode, focused bool) {
 	n.role, n.roleName = atspiRole(sn.Role)
-	n.name = sn.Label
+	n.name = atspiName(sn)
 	n.desc = sn.Description
 	n.obj = sn.Object
 	n.pressAction = a11yPressAction(sn)

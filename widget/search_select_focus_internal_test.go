@@ -181,7 +181,8 @@ func TestSearchSelect_Accessible(t *testing.T) {
 	s.placeHolder = "Fruit"
 	assert.Equal(t, "Fruit", s.AccessibleLabel())
 	s.SetSelected("apple")
-	assert.Equal(t, "apple", s.AccessibleLabel())
+	assert.Equal(t, "Fruit", s.AccessibleLabel())
+	assert.Equal(t, "apple", s.AccessibleValue())
 
 	assert.Zero(t, s.AccessibleState())
 	s.readOnly = true

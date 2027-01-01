@@ -30,6 +30,7 @@ var (
 	_ core.Disableable        = (*Select)(nil)
 	_ core.Accessible         = (*Select)(nil)
 	_ core.AccessibleStateful = (*Select)(nil)
+	_ core.AccessibleValuer   = (*Select)(nil)
 )
 
 // Select widget has a list of options, with the current one shown, and triggers an event func when clicked
@@ -81,12 +82,31 @@ func NewSelectWithData(options []string, data binding.String) *Select {
 // AccessibleRole returns [core.RoleComboBox].
 func (s *Select) AccessibleRole() core.AccessibleRole { return core.RoleComboBox }
 
-// AccessibleLabel returns the selected value or the placeholder text.
+// AccessibleLabel returns the placeholder text. The default one is no name for a
+// selected value, so it is left out then.
 func (s *Select) AccessibleLabel() string {
-	if s.selected != "" {
-		return s.selected
+	return selectLabel(s.selected, s.placeHolder)
+}
+
+// AccessibleValue returns the selected value.
+//
+// Since: 2.0
+func (s *Select) AccessibleValue() string { return s.selected }
+
+// AccessibleRange is not applicable to a select; it returns zeros.
+//
+// Since: 2.0
+func (s *Select) AccessibleRange() (min, max, current float64) { return 0, 0, 0 }
+
+// selectLabel is the accessible name of a [Select] or [SearchSelect].
+func selectLabel(selected, placeHolder string) string {
+	if placeHolder != "" && placeHolder != defaultPlaceHolder {
+		return placeHolder
 	}
-	return s.shownPlaceHolder()
+	if selected != "" {
+		return ""
+	}
+	return defaultPlaceHolder
 }
 
 // shownPlaceHolder is what shows while no option is selected.

@@ -18,6 +18,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/same"
 	"github.com/belluikit/bellui/v2/internal/tree"
 	intWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
@@ -409,9 +410,17 @@ func (w *InnerWindow) CreateRenderer() core.WidgetRenderer {
 			w.Close()
 		}
 	})
+	// They have no text, so they are named for screen readers.
+	min.b.SetAccessibilityLabel(lang.L("Minimize"))
+	max.b.SetAccessibilityLabel(lang.L("Maximize"))
+	if w.maximized {
+		max.b.SetAccessibilityLabel(lang.L("Restore"))
+	}
+	close.b.SetAccessibilityLabel(lang.L("Close"))
 	buttons := NewCenter(NewHBox(close, min, max))
 
 	borderIcon := newBorderButton(w.icon, modeIcon, th, w.fireTappedIcon)
+	borderIcon.b.SetAccessibilityLabel(lang.L("Window icon"))
 	if w.icon == nil {
 		borderIcon.Hide()
 	}
@@ -639,8 +648,10 @@ func (i *innerWindowRenderer) Refresh() {
 	max := i.buttons[2]
 	if i.win.maximized {
 		max.b.SetIcon(theme.ViewRestoreIcon())
+		max.b.SetAccessibilityLabel(lang.L("Restore"))
 	} else {
 		max.b.SetIcon(theme.WindowMaximizeIcon())
+		max.b.SetAccessibilityLabel(lang.L("Maximize"))
 	}
 
 	title := kids.Of(kids.Of(i.bar)[2].(*bellui.Container))[0].(*draggableLabel)

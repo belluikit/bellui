@@ -64,8 +64,19 @@ func NewSearchSelect(options []string, changed func(string)) *SearchSelect {
 // AccessibleRole returns [core.RoleComboBox].
 func (s *SearchSelect) AccessibleRole() core.AccessibleRole { return core.RoleComboBox }
 
-// AccessibleLabel returns the selected value or the placeholder text.
-func (s *SearchSelect) AccessibleLabel() string { return s.shownText() }
+// AccessibleLabel returns the placeholder text. The default one is no name for a
+// selected value, so it is left out then.
+func (s *SearchSelect) AccessibleLabel() string { return selectLabel(s.selected, s.placeHolder) }
+
+// AccessibleValue returns the selected value.
+//
+// Since: 2.0
+func (s *SearchSelect) AccessibleValue() string { return s.selected }
+
+// AccessibleRange is not applicable to a select; it returns zeros.
+//
+// Since: 2.0
+func (s *SearchSelect) AccessibleRange() (min, max, current float64) { return 0, 0, 0 }
 
 // AccessibleState returns the disabled and read-only states.
 func (s *SearchSelect) AccessibleState() core.AccessibleState {
