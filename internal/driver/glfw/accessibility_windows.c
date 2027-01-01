@@ -131,6 +131,7 @@ struct BelluiUIAElement {
     int toggleState;
     int expandState;
     int selectable;
+    BOOL selectsAlone; // a button that is selected, in no list
     BOOL hasRange;
     double rangeMin, rangeMax, rangeValue;
     BOOL rangeSettable;
@@ -1835,17 +1836,23 @@ bool WinAccessibilityElementUpdate(WinAccessibilityElementRef ref, WinAccessibil
         e->expandState = p->expandState;
         changed = TRUE;
     }
-    if (e->selectable != p->selectable) {
-        // A button is selectable only while it is selected (a chip, a navigation
-        // item), so a change to or from -1 tells of a selection too (#2022). The
-        // client asks for the state when the event comes: it is set first.
-        BOOL item = e->selectable >= 0 && p->selectable >= 0;
+    // A button is selectable only while it is selected (a chip, a navigation item), so
+    // for one a change from -1 tells of a selection too (#2022). It stays selectable
+    // after that: NVDA says "not selected" only of what can be selected.
+    int selectable = p->selectable;
+    if (selectable < 0 && e->selectable >= 0) {
+        selectable = 0;
+        e->selectsAlone = TRUE;
+    } else if (!fresh && selectable == 1 && e->selectable < 0) {
+        e->selectsAlone = TRUE;
+    }
+    if (e->selectable != selectable) {
         BOOL was = e->selectable == 1;
-        BOOL is = p->selectable == 1;
-        e->selectable = p->selectable;
+        BOOL is = selectable == 1;
+        e->selectable = selectable; // first: a client asks for it when the event comes
         if (raise && was != is) {
             raisePropChangedBool(e, UIA_SelectionItemIsSelectedPropertyId, was, is);
-            if (!item) {
+            if (e->selectsAlone) {
                 UiaRaiseAutomationEvent(&e->simple, is ? UIA_SelectionItem_ElementAddedToSelectionEventId
                                                        : UIA_SelectionItem_ElementRemovedFromSelectionEventId);
             } else if (is) {
