@@ -116,10 +116,12 @@ func zero(f *types.Var) string {
 const toolkit = "github.com/belluikit/bellui/v2"
 
 // addImport imports the root package, for bellui.With, where a file uses it and
-// has not imported it.
+// has not imported it. An app that is not on v2 yet has the root of v1: its import
+// path changes with the others, so a second import would be one too many.
 func addImport(src string) string {
 	root := `"` + toolkit + `"`
-	if !strings.Contains(src, "bellui.With(") || strings.Contains(src, root) {
+	if !strings.Contains(src, "bellui.With(") || strings.Contains(src, root) ||
+		strings.Contains(src, `"`+strings.TrimSuffix(toolkit, "/v2")+`"`) {
 		return src
 	}
 	return strings.Replace(src, "import (\n", "import (\n\t"+root+"\n", 1)
