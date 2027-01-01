@@ -3,6 +3,7 @@
 package glfw
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/belluikit/bellui/v2/core"
@@ -121,5 +122,38 @@ func TestAtspiStates_ExpandCollapseAndSelect(t *testing.T) {
 	s = atspiStates(&in, false)
 	if !hasState(s, atspiStateCollapsed) || hasState(s, atspiStateExpanded) {
 		t.Error("unexpanded expandable node should be collapsed")
+	}
+}
+
+// A change of these states is an event, or Orca says nothing of it (#2022).
+func TestChangedStates(t *testing.T) {
+	states := func(in nodeStateInput, focused bool) [2]uint32 { return atspiStates(&in, focused) }
+	plain := states(nodeStateInput{}, false)
+	for name, tt := range map[string]struct {
+		was, now [2]uint32
+		want     []stateChange
+	}{
+		"nothing": {plain, plain, nil},
+		"focus":   {plain, states(nodeStateInput{focusable: true}, true), nil}, // told elsewhere
+		"checked": {
+			states(nodeStateInput{checkable: true}, false), states(nodeStateInput{checkable: true, checked: true}, false),
+			[]stateChange{{"checked", 1}},
+		},
+		// A chip has no selected state at all until it is selected.
+		"chip selected": {plain, states(nodeStateInput{selectable: true, selected: true}, false), []stateChange{{"selected", 1}}},
+		"and no longer": {states(nodeStateInput{selectable: true, selected: true}, false), plain, []stateChange{{"selected", 0}}},
+		"opened": {
+			states(nodeStateInput{expandable: true}, false), states(nodeStateInput{expandable: true, expanded: true}, false),
+			[]stateChange{{"expanded", 1}},
+		},
+		"partly checked": {
+			states(nodeStateInput{checkable: true}, false), states(nodeStateInput{checkable: true, indeterminate: true}, false),
+			[]stateChange{{"indeterminate", 1}},
+		},
+		"disabled": {plain, states(nodeStateInput{disabled: true}, false), []stateChange{{"enabled", 0}, {"sensitive", 0}}},
+	} {
+		if got := changedStates(tt.was, tt.now); !slices.Equal(got, tt.want) {
+			t.Errorf("%s: got %v, want %v", name, got, tt.want)
+		}
 	}
 }

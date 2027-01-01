@@ -235,3 +235,39 @@ type nodeStateInput struct {
 	modal         bool
 	active        bool
 }
+
+// stateChange is one object:state-changed event.
+type stateChange struct {
+	detail string
+	on     int32
+}
+
+// toldStates are the states a change of which is an event of its own. Without one,
+// Orca said nothing when a control was checked or selected under it (#2022). The
+// focus has its own events, sent in order for the whole window.
+var toldStates = []struct {
+	bit    uint
+	detail string
+}{
+	{atspiStateChecked, "checked"},
+	{atspiStateIndeterminate, "indeterminate"},
+	{atspiStateSelected, "selected"},
+	{atspiStateExpanded, "expanded"},
+	{atspiStateEnabled, "enabled"},
+	{atspiStateSensitive, "sensitive"},
+}
+
+// changedStates lists the events that tell of the change from was to now.
+func changedStates(was, now [2]uint32) []stateChange {
+	var changes []stateChange
+	for _, s := range toldStates {
+		if on := hasStateBit(now, s.bit); on != hasStateBit(was, s.bit) {
+			c := stateChange{detail: s.detail}
+			if on {
+				c.on = 1
+			}
+			changes = append(changes, c)
+		}
+	}
+	return changes
+}
