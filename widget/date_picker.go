@@ -1175,15 +1175,14 @@ type dateMonthButton struct {
 	picker *DatePicker
 }
 
-// TypedKey opens or closes the year list on Space, as a tap does. A tap
-// drops the focus, so the focus is then put where the keys go next: on the
-// picker, which moves through the years, or back on the button once the
-// list is closed.
+// TypedKey opens or closes the year list on Space, as a tap does. Both give the
+// focus to the picker, which moves through the years while the list is open.
+// Once it is closed the button takes the focus back.
 func (b *dateMonthButton) TypedKey(ev *event.KeyEvent) {
 	if ev.Name != event.KeySpace || b.Disabled() {
 		return
 	}
-	b.Tapped(nil)
+	b.activate(nil)
 	c := bellui.CurrentApp().Driver().CanvasForObject(b.picker)
 	if c == nil {
 		return
@@ -1194,9 +1193,6 @@ func (b *dateMonthButton) TypedKey(ev *event.KeyEvent) {
 		c.Focus(b)
 	}
 }
-
-// NoSoftKeyboard is as for the picker: the button takes the focus after Space.
-func (b *dateMonthButton) NoSoftKeyboard() bool { return true }
 
 // AccessibleState reports the year list open as expanded.
 func (b *dateMonthButton) AccessibleState() core.AccessibleState {
