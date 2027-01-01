@@ -486,9 +486,9 @@ func (n *noosDriver) renderCurrent() {
 // TODO add some caching to stop allocating images...
 func (n *noosDriver) renderWindow(w bellui.Window) {
 	c := w.(*noosWindow).c
-	// What changed is brought up to date first: it asks for a frame as it
-	// refreshes, and later that would be a second one.
-	tree.Settle()
+	// What changed is brought up to date and laid out first: it asks for a frame
+	// as it refreshes, and later that would be a second one.
+	c.EnsureMinSize()
 	c.dirty = false
 	n.render(c.Capture())
 }

@@ -17,6 +17,7 @@ type touchCanvas struct {
 	software.WindowlessCanvas
 	common.TouchHandler
 	trees   func() []core.CanvasObject
+	layOut  func() bool
 	current func() bool // whether its window is the one shown
 	// dirty is set when something changed since the last frame. The loop draws
 	// after input in any case, and after a queued function only if this is set
@@ -57,9 +58,13 @@ func (c *touchCanvas) OnScreen() bool { return c.current == nil || c.current() }
 // ObjectTrees returns the content and the overlays.
 func (c *touchCanvas) ObjectTrees() []core.CanvasObject { return c.trees() }
 
+// EnsureMinSize brings what changed up to date, and lays out what holds it.
+func (c *touchCanvas) EnsureMinSize() bool { return c.layOut() }
+
 func newTouchCanvas() *touchCanvas {
 	inner := software.NewCanvas().(*memcanvas.Canvas)
-	ret := &touchCanvas{WindowlessCanvas: inner, trees: inner.ObjectTrees}
+	inner.FixedSize = true // it is as large as the screen
+	ret := &touchCanvas{WindowlessCanvas: inner, trees: inner.ObjectTrees, layOut: inner.EnsureMinSize}
 	inner.WrappedBy(ret)
 	inner.Overlays().(*internal.OverlayStack).OnChange = ret.SetDirty
 	ret.InitTouchHandler(&embeddedFinder{canvas: ret})

@@ -182,6 +182,7 @@ func (c *Container) redrawNow(what tree.Change) {
 	}
 	c.arrangeNow()
 	placed(c)
+	measureAgain(c) // what holds c makes room for the objects it has now (#2260)
 }
 
 // setObjects is the one place the list of children changes.
@@ -436,9 +437,7 @@ func repaint(obj *Container) {
 	if c != nil {
 		// Showing or hiding changes the layout around obj: let the min-size
 		// pass know, as a refresh would (#487).
-		if m, ok := c.(interface{ MarkMinSizeDirty(core.CanvasObject) }); ok {
-			m.MarkMinSizeDirty(obj)
-		}
+		measureAgain(obj)
 		if m, ok := c.(interface{ MarkPlacementDirty(core.CanvasObject) }); ok {
 			m.MarkPlacementDirty(obj)
 		}
@@ -472,4 +471,12 @@ func (c *Container) WidthForHeight(height float32) float32 {
 		return l.WidthForHeight(c.objects, height)
 	}
 	return 0
+}
+
+// measureAgain makes the next min-size pass ask obj for its smallest size, and lay
+// out what holds it if that is another.
+func measureAgain(obj *Container) {
+	if m, ok := tree.Canvas(obj).(interface{ MarkMinSizeDirty(core.CanvasObject) }); ok {
+		m.MarkMinSizeDirty(obj)
+	}
 }

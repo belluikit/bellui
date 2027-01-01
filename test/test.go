@@ -423,7 +423,9 @@ func writeMarkup(path string, markup string) error {
 }
 
 // Frame does what a window does before it paints a frame: it brings every
-// widget and container that changed up to date. The helpers of this package do
+// widget and container that changed up to date, and lays out again what holds
+// one that needs more or less room. A window smaller than its content grows to
+// fit it, unless it has a fixed size. The helpers of this package do
 // it where they need to. Call it before looking inside a renderer that a test
 // already holds, as a change shows there from the next frame on.
 //

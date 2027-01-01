@@ -102,6 +102,7 @@ func (w *window) SetContent(obj core.CanvasObject) {
 
 func (w *window) SetFixedSize(fixed bool) {
 	w.fixedSize = fixed
+	w.canvas.FixedSize = fixed
 }
 
 func (w *window) SetIcon(_ bellui.Resource) {
