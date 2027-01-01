@@ -1617,19 +1617,8 @@ func (p *Pipeline) decodeAhead(stop <-chan struct{}) {
 
 		// Before the end: the Decode that ends a source may deliver a frame
 		// too (#2324).
-		if p.framePending && p.pendingFrame != nil {
-			p.framesDecoded.Add(1)
-			// Blocks if buffer is full (back-pressure from display rate).
-			select {
-			case p.pool.Load().queue <- timedFrame{img: p.pendingFrame, pts: p.pendingPTS, gen: gen}:
-			case <-stop:
-				// The frame never reached the queue, so halt's drain cannot
-				// return it. Losing it would leave the decoder one frame short
-				// for good: with the display holding one and the queue full,
-				// every decode then finds the pool empty and drops its frame.
-				p.RecycleFrame(p.pendingFrame)
-				return
-			}
+		if !p.queueFrame(stop, gen) {
+			return
 		}
 
 		if ended {
@@ -1670,6 +1659,27 @@ func (p *Pipeline) decodeAhead(stop <-chan struct{}) {
 			p.reportEnd()
 			return
 		}
+	}
+}
+
+// queueFrame queues the frame the last Decode delivered, if it did. It returns false
+// if the pipeline stopped meanwhile.
+func (p *Pipeline) queueFrame(stop <-chan struct{}, gen uint64) bool {
+	if !p.framePending || p.pendingFrame == nil {
+		return true
+	}
+	p.framesDecoded.Add(1)
+	// Blocks if buffer is full (back-pressure from display rate).
+	select {
+	case p.pool.Load().queue <- timedFrame{img: p.pendingFrame, pts: p.pendingPTS, gen: gen}:
+		return true
+	case <-stop:
+		// The frame never reached the queue, so halt's drain cannot
+		// return it. Losing it would leave the decoder one frame short
+		// for good: with the display holding one and the queue full,
+		// every decode then finds the pool empty and drops its frame.
+		p.RecycleFrame(p.pendingFrame)
+		return false
 	}
 }
 
