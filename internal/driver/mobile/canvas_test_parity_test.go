@@ -20,13 +20,11 @@ import (
 
 // places are the size and position of each object that is shown, from the root on.
 func places(root core.CanvasObject) (all [][2]any) {
-	intdriver.WalkVisibleObjectTree(root, func(o core.CanvasObject, pos, _ geo.Position, _ geo.Size) bool {
-		if o == root {
-			pos = geo.Position{} // the status bar is above it on one of the two
-		}
+	intdriver.WalkVisibleObjectTree(root, func(o core.CanvasObject, _, _ geo.Position, _ geo.Size) bool {
 		all = append(all, [2]any{o.Size(), o.Position()})
 		return false
 	}, nil)
+	// The status bar is above the root on one of the two.
 	all[0][1] = geo.Position{}
 	return all
 }
