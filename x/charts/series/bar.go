@@ -206,14 +206,7 @@ func (r *barRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		}
 
 		fill := ctx.Items.Color(float64(i), v, fillColor)
-		var rect *canvas.Rectangle
-		if ctx.Pool != nil {
-			rect = ctx.Pool.Rect(geo.NewPos(bar.X, bar.Y), geo.NewSize(bar.W, bar.H), fill)
-		} else {
-			rect = canvas.NewRectangle(fill)
-			rect.Move(geo.NewPos(bar.X, bar.Y))
-			rect.Resize(geo.NewSize(bar.W, bar.H))
-		}
+		rect := ctx.Pool.Rect(geo.NewPos(bar.X, bar.Y), geo.NewSize(bar.W, bar.H), fill)
 		rect.SetCornerRadius(bs.CornerRadius)
 		if bs.BorderColor != nil {
 			rect.SetStrokeColor(bs.BorderColor)

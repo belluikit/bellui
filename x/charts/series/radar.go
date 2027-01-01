@@ -5,7 +5,6 @@ import (
 	"math"
 
 	"github.com/belluikit/bellui/v2"
-	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 
@@ -95,11 +94,7 @@ func (r *radarRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			y1 := centerY + float32(math.Sin(a1))*maxR*frac
 			x2 := centerX + float32(math.Cos(a2))*maxR*frac
 			y2 := centerY + float32(math.Sin(a2))*maxR*frac
-			ring := bellui.With(canvas.NewLine(gridColor), func(l *canvas.Line) {
-				l.SetPosition1(geo.NewPos(x1, y1))
-				l.SetPosition2(geo.NewPos(x2, y2))
-				l.SetStrokeWidth(0.5)
-			})
+			ring := ctx.Pool.Line(geo.NewPos(x1, y1), geo.NewPos(x2, y2), gridColor, 0.5)
 			objects = append(objects, ring)
 		}
 	}
@@ -110,18 +105,13 @@ func (r *radarRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		ex := centerX + float32(math.Cos(angle))*maxR
 		ey := centerY + float32(math.Sin(angle))*maxR
 
-		spoke := bellui.With(canvas.NewLine(gridColor), func(l *canvas.Line) {
-			l.SetPosition1(geo.NewPos(centerX, centerY))
-			l.SetPosition2(geo.NewPos(ex, ey))
-			l.SetStrokeWidth(0.5)
-		})
+		spoke := ctx.Pool.Line(geo.NewPos(centerX, centerY), geo.NewPos(ex, ey), gridColor, 0.5)
 		objects = append(objects, spoke)
 
 		// Label
 		lx := centerX + float32(math.Cos(angle))*maxR*1.08
 		ly := centerY + float32(math.Sin(angle))*maxR*1.08
-		label := canvas.NewText(ind.Name, labelColor)
-		label.SetTextSize(10)
+		label := ctx.Pool.Text(ind.Name, labelColor, 10)
 		labelW := float32(len(ind.Name))*6 + 4
 		if lx < centerX {
 			label.SetAlignment(bellui.TextAlignTrailing)
@@ -175,19 +165,13 @@ func (r *radarRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		// Outline
 		for i := 0; i < nAxes; i++ {
 			next := (i + 1) % nAxes
-			line := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
-				l.SetPosition1(pts[i])
-				l.SetPosition2(pts[next])
-				l.SetStrokeWidth(2)
-			})
+			line := ctx.Pool.Line(pts[i], pts[next], c, 2)
 			objects = append(objects, line)
 		}
 
 		// Dots at vertices
 		for _, pt := range pts {
-			dot := canvas.NewCircle(c)
-			dot.SetPosition1(geo.NewPos(pt.X-3, pt.Y-3))
-			dot.SetPosition2(geo.NewPos(pt.X+3, pt.Y+3))
+			dot := ctx.Pool.Circle(geo.NewPos(pt.X, pt.Y), 3, c)
 			objects = append(objects, dot)
 		}
 	}

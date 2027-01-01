@@ -171,25 +171,18 @@ func (r *gaugeRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	needleX := centerX + float32(math.Cos(needleAngle))*needleLen
 	needleY := centerY + float32(math.Sin(needleAngle))*needleLen
 
-	needle := bellui.With(canvas.NewLine(valueColor), func(l *canvas.Line) {
-		l.SetPosition1(geo.NewPos(centerX, centerY))
-		l.SetPosition2(geo.NewPos(needleX, needleY))
-		l.SetStrokeWidth(2.5)
-	})
+	needle := ctx.Pool.Line(geo.NewPos(centerX, centerY), geo.NewPos(needleX, needleY), valueColor, 2.5)
 	objects = append(objects, needle)
 
 	// Center dot
 	dotR := float32(5)
-	dot := canvas.NewCircle(valueColor)
-	dot.SetPosition1(geo.NewPos(centerX-dotR, centerY-dotR))
-	dot.SetPosition2(geo.NewPos(centerX+dotR, centerY+dotR))
+	dot := ctx.Pool.Circle(geo.NewPos(centerX, centerY), dotR, valueColor)
 	objects = append(objects, dot)
 
 	// Value text
 	if gs.ShowValue {
 		valText := fmt.Sprintf("%.1f", gs.Value)
-		label := canvas.NewText(valText, backgroundLabelColor(ctx, color.NRGBA{R: 230, G: 230, B: 230, A: 255}))
-		label.SetTextSize(20)
+		label := ctx.Pool.Text(valText, backgroundLabelColor(ctx, color.NRGBA{R: 230, G: 230, B: 230, A: 255}), 20)
 		label.SetTextStyle(bellui.TextStyle{Bold: true})
 		label.SetAlignment(bellui.TextAlignCenter)
 		labelW := float32(len(valText))*12 + 10
@@ -199,8 +192,7 @@ func (r *gaugeRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 		// Name below value
 		if gs.SeriesName != "" {
-			nameLabel := canvas.NewText(gs.SeriesName, color.NRGBA{R: 150, G: 150, B: 150, A: 255})
-			nameLabel.SetTextSize(12)
+			nameLabel := ctx.Pool.Text(gs.SeriesName, color.NRGBA{R: 150, G: 150, B: 150, A: 255}, 12)
 			nameLabel.SetAlignment(bellui.TextAlignCenter)
 			nameW := float32(len(gs.SeriesName))*7 + 10
 			nameLabel.Move(geo.NewPos(centerX-nameW/2, centerY+outerR*0.3+26))

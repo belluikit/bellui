@@ -4,14 +4,12 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/v2"
-
-	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 
 	"github.com/belluikit/bellui/x/charts/v2/coord"
 	"github.com/belluikit/bellui/x/charts/v2/internal/mathutil"
+	"github.com/belluikit/bellui/x/charts/v2/internal/pool"
 )
 
 // GeoLine represents a directional line between two geographic points.
@@ -81,7 +79,7 @@ func (r *geoLinesRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		to := gc.DataToPixel(gl.To[0], gl.To[1])
 
 		if gs.Curved {
-			objects = append(objects, r.curvedLine(from, to, c, lineWidth, clipMinX, clipMinY, clipMaxX, clipMaxY)...)
+			objects = append(objects, r.curvedLine(ctx.Pool, from, to, c, lineWidth, clipMinX, clipMinY, clipMaxX, clipMaxY)...)
 		} else {
 			// Clip straight line to viewport
 			cx1, cy1, cx2, cy2, vis := mathutil.ClipLineToRect(
@@ -89,18 +87,14 @@ func (r *geoLinesRenderer) Render(ctx RenderContext) []core.CanvasObject {
 				clipMinX, clipMinY, clipMaxX, clipMaxY,
 			)
 			if vis {
-				line := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
-					l.SetPosition1(geo.NewPos(cx1, cy1))
-					l.SetPosition2(geo.NewPos(cx2, cy2))
-					l.SetStrokeWidth(lineWidth)
-				})
+				line := ctx.Pool.Line(geo.NewPos(cx1, cy1), geo.NewPos(cx2, cy2), c, lineWidth)
 				objects = append(objects, line)
 			}
 		}
 
 		// Arrow head at destination (only if inside viewport)
 		if to.X >= clipMinX && to.X <= clipMaxX && to.Y >= clipMinY && to.Y <= clipMaxY {
-			objects = append(objects, r.arrowHead(to, from, c, lineWidth)...)
+			objects = append(objects, r.arrowHead(ctx.Pool, to, from, c, lineWidth)...)
 		}
 	}
 
@@ -108,7 +102,7 @@ func (r *geoLinesRenderer) Render(ctx RenderContext) []core.CanvasObject {
 }
 
 // curvedLine draws a curved line from p1 to p2 via a control point above the midpoint.
-func (r *geoLinesRenderer) curvedLine(p1, p2 geo.Position, c color.Color, w, clipMinX, clipMinY, clipMaxX, clipMaxY float32) []core.CanvasObject {
+func (r *geoLinesRenderer) curvedLine(objs *pool.ObjectPool, p1, p2 geo.Position, c color.Color, w, clipMinX, clipMinY, clipMaxX, clipMaxY float32) []core.CanvasObject {
 	// Control point: midpoint raised by distance/4
 	mx := (p1.X + p2.X) / 2
 	my := (p1.Y + p2.Y) / 2
@@ -135,11 +129,7 @@ func (r *geoLinesRenderer) curvedLine(p1, p2 geo.Position, c color.Color, w, cli
 			clipMinX, clipMinY, clipMaxX, clipMaxY,
 		)
 		if vis {
-			seg := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
-				l.SetPosition1(geo.NewPos(cx1, cy1))
-				l.SetPosition2(geo.NewPos(cx2, cy2))
-				l.SetStrokeWidth(w)
-			})
+			seg := objs.Line(geo.NewPos(cx1, cy1), geo.NewPos(cx2, cy2), c, w)
 			objects = append(objects, seg)
 		}
 		prev = cur
@@ -148,7 +138,7 @@ func (r *geoLinesRenderer) curvedLine(p1, p2 geo.Position, c color.Color, w, cli
 }
 
 // arrowHead draws a small arrow at the destination point.
-func (r *geoLinesRenderer) arrowHead(tip, from geo.Position, c color.Color, w float32) []core.CanvasObject {
+func (r *geoLinesRenderer) arrowHead(objs *pool.ObjectPool, tip, from geo.Position, c color.Color, w float32) []core.CanvasObject {
 	dx := tip.X - from.X
 	dy := tip.Y - from.Y
 	length := float32(math.Sqrt(float64(dx*dx + dy*dy)))
@@ -165,15 +155,7 @@ func (r *geoLinesRenderer) arrowHead(tip, from geo.Position, c color.Color, w fl
 	wing1 := geo.NewPos(tip.X-ux*arrowLen+uy*arrowLen/2, tip.Y-uy*arrowLen-ux*arrowLen/2)
 	wing2 := geo.NewPos(tip.X-ux*arrowLen-uy*arrowLen/2, tip.Y-uy*arrowLen+ux*arrowLen/2)
 
-	l1 := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
-		l.SetPosition1(tip)
-		l.SetPosition2(wing1)
-		l.SetStrokeWidth(w)
-	})
-	l2 := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
-		l.SetPosition1(tip)
-		l.SetPosition2(wing2)
-		l.SetStrokeWidth(w)
-	})
+	l1 := objs.Line(tip, wing1, c, w)
+	l2 := objs.Line(tip, wing2, c, w)
 	return []core.CanvasObject{l1, l2}
 }

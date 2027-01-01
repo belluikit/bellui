@@ -5,7 +5,6 @@ import (
 	"math"
 
 	"github.com/belluikit/bellui/v2"
-	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 )
@@ -98,11 +97,7 @@ func (r *graphRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		if e.Value > 0 {
 			w = float32(math.Log2(e.Value+1)) + 1
 		}
-		line := bellui.With(canvas.NewLine(edgeColor), func(l *canvas.Line) {
-			l.SetPosition1(geo.NewPos(positions[e.Source][0], positions[e.Source][1]))
-			l.SetPosition2(geo.NewPos(positions[e.Target][0], positions[e.Target][1]))
-			l.SetStrokeWidth(w)
-		})
+		line := ctx.Pool.Line(geo.NewPos(positions[e.Source][0], positions[e.Source][1]), geo.NewPos(positions[e.Target][0], positions[e.Target][1]), edgeColor, w)
 		objects = append(objects, line)
 	}
 
@@ -119,15 +114,12 @@ func (r *graphRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			c = n.Color
 		}
 
-		circle := canvas.NewCircle(c)
-		circle.SetPosition1(geo.NewPos(px-r, py-r))
-		circle.SetPosition2(geo.NewPos(px+r, py+r))
+		circle := ctx.Pool.Circle(geo.NewPos(px, py), r, c)
 		objects = append(objects, circle)
 
 		// Label
 		if n.Name != "" {
-			label := canvas.NewText(n.Name, backgroundLabelColor(ctx, color.NRGBA{R: 220, G: 220, B: 220, A: 255}))
-			label.SetTextSize(10)
+			label := ctx.Pool.Text(n.Name, backgroundLabelColor(ctx, color.NRGBA{R: 220, G: 220, B: 220, A: 255}), 10)
 			labelW := float32(len(n.Name))*6 + 4
 			label.SetAlignment(bellui.TextAlignCenter)
 			label.Move(geo.NewPos(px-labelW/2, py+r+2))

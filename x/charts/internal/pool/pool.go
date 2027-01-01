@@ -11,7 +11,8 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 )
 
-// ObjectPool manages reusable canvas objects.
+// ObjectPool manages reusable canvas objects. A nil pool has none, and makes a new
+// object each time.
 type ObjectPool struct {
 	lines     []*canvas.Line
 	rects     []*canvas.Rectangle
@@ -44,6 +45,9 @@ func (p *ObjectPool) Reset() {
 
 // Line returns a reusable Line object.
 func (p *ObjectPool) Line(p1, p2 geo.Position, c color.Color, width float32) *canvas.Line {
+	if p == nil {
+		return New().Line(p1, p2, c, width)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
@@ -69,6 +73,9 @@ func (p *ObjectPool) Line(p1, p2 geo.Position, c color.Color, width float32) *ca
 
 // Rect returns a reusable Rectangle object.
 func (p *ObjectPool) Rect(pos geo.Position, size geo.Size, fill color.Color) *canvas.Rectangle {
+	if p == nil {
+		return New().Rect(pos, size, fill)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
@@ -95,6 +102,9 @@ func (p *ObjectPool) Rect(pos geo.Position, size geo.Size, fill color.Color) *ca
 
 // Circle returns a reusable Circle object.
 func (p *ObjectPool) Circle(center geo.Position, radius float32, fill color.Color) *canvas.Circle {
+	if p == nil {
+		return New().Circle(center, radius, fill)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
@@ -122,6 +132,9 @@ func (p *ObjectPool) Circle(center geo.Position, radius float32, fill color.Colo
 // sides, filling the square box of the given size centred on center. Its
 // first vertex points up.
 func (p *ObjectPool) Polygon(center geo.Position, size float32, sides uint, fill color.Color) *canvas.Polygon {
+	if p == nil {
+		return New().Polygon(center, size, sides, fill)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
@@ -147,6 +160,9 @@ func (p *ObjectPool) Polygon(center geo.Position, size float32, sides uint, fill
 
 // Text returns a reusable Text object.
 func (p *ObjectPool) Text(text string, c color.Color, size float32) *canvas.Text {
+	if p == nil {
+		return New().Text(text, c, size)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
@@ -162,6 +178,8 @@ func (p *ObjectPool) Text(text string, c color.Color, size float32) *canvas.Text
 		// left, #1758) does not carry over to a use that does not set it.
 		t.SetAlignment(bellui.TextAlignLeading)
 		t.SetTextStyle(bellui.TextStyle{})
+		t.Move(geo.Position{})
+		t.Resize(geo.Size{})
 		return t
 	}
 

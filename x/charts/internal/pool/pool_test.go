@@ -206,3 +206,38 @@ func TestText_ReuseClearsStyle(t *testing.T) {
 		t.Errorf("reused text kept alignment %v and style %+v", again.Alignment(), again.TextStyle())
 	}
 }
+
+// What a use sets beyond the arguments is gone at the next use.
+func TestPool_AReusedObjectIsAsANewOne(t *testing.T) {
+	p, at, size := New(), geo.NewPos(3, 4), geo.NewSize(5, 6)
+	rect, circle, text := p.Rect(at, size, color.White), p.Circle(at, 5, color.White), p.Text("a", color.White, 9)
+	rect.SetStrokeColor(color.Black)
+	rect.SetStrokeWidth(3)
+	rect.SetCornerRadius(4)
+	circle.SetStrokeColor(color.Black)
+	circle.SetStrokeWidth(3)
+	text.Move(at)
+	text.Resize(size)
+	text.SetAlignment(bellui.TextAlignCenter)
+	text.SetTextStyle(bellui.TextStyle{Bold: true})
+	rect.Hide()
+	circle.Hide()
+	text.Hide()
+	p.Reset()
+
+	r, newR := p.Rect(at, size, color.Black), (*ObjectPool)(nil).Rect(at, size, color.Black)
+	if r != rect || r == newR {
+		t.Fatal("the pool did not reuse its rectangle, or a nil one did")
+	}
+	if r.StrokeColor() != newR.StrokeColor() || r.StrokeWidth() != newR.StrokeWidth() || r.CornerRadius() != newR.CornerRadius() || !r.Visible() {
+		t.Errorf("a reused rectangle has the stroke or the corners of its last use, or is hidden")
+	}
+	c, newC := p.Circle(at, 2, color.Black), (*ObjectPool)(nil).Circle(at, 2, color.Black)
+	if c != circle || c.StrokeColor() != newC.StrokeColor() || c.StrokeWidth() != newC.StrokeWidth() || !c.Visible() {
+		t.Errorf("a reused circle has the stroke of its last use, or is hidden")
+	}
+	x, newX := p.Text("b", color.Black, 9), (*ObjectPool)(nil).Text("b", color.Black, 9)
+	if x != text || x.Position() != newX.Position() || x.Size() != newX.Size() || x.Alignment() != newX.Alignment() || x.TextStyle() != newX.TextStyle() || !x.Visible() {
+		t.Errorf("a reused text has the place or the style of its last use, or is hidden")
+	}
+}

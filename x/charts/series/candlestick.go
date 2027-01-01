@@ -5,9 +5,6 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/v2"
-
-	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 
@@ -158,9 +155,7 @@ func (r *candlestickRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			bodyH = 1
 		}
 
-		body := canvas.NewRectangle(c)
-		body.Move(place.pos(cx-bw/2, bodyLo))
-		body.Resize(place.size(bw, bodyH))
+		body := ctx.Pool.Rect(place.pos(cx-bw/2, bodyLo), place.size(bw, bodyH), c)
 		objects = append(objects, body)
 
 		// Wicks run from the high and from the low to the body edge nearest
@@ -174,11 +169,7 @@ func (r *candlestickRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			if wick[0] >= bodyLo && wick[0] <= bodyHi {
 				continue
 			}
-			objects = append(objects, bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
-				l.SetPosition1(place.pos(cx, wick[0]))
-				l.SetPosition2(place.pos(cx, wick[1]))
-				l.SetStrokeWidth(wickWidth)
-			}))
+			objects = append(objects, ctx.Pool.Line(place.pos(cx, wick[0]), place.pos(cx, wick[1]), c, wickWidth))
 		}
 
 		// Animation
