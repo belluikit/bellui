@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"image"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -67,5 +68,42 @@ func TestAfterTheEndTheTimeStaysAtTheDuration(t *testing.T) {
 	p.followAudio() // the decoder's, landing after the end
 	if now := p.CurrentTime(); now != p.Duration() {
 		t.Errorf("time %v after following the audio at the end; want it to stay at %v", now, p.Duration())
+	}
+}
+
+// TestTheFrameOfTheEndingDecodeIsShown pins #2324: clipSource ends with the
+// Decode that delivers its last frame, as the Source interface allows. The
+// decoder went straight to the end then, so that frame was never shown, and
+// never went back to the pool.
+func TestTheFrameOfTheEndingDecodeIsShown(t *testing.T) {
+	p := newTestPipeline(t, &clipSource{frames: 3})
+	defer p.Close()
+	var mu sync.Mutex
+	var shown []int
+	p.SetOnFrame(func(img *image.RGBA) {
+		mu.Lock()
+		shown = append(shown, frameIndex(img))
+		mu.Unlock()
+	})
+	ended := make(chan struct{})
+	p.SetOnEnd(func() { close(ended) })
+
+	pool := p.pool.Load()
+	whole := len(pool.recycle)
+	p.Play()
+	select {
+	case <-ended:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the stream did not end")
+	}
+	p.Stop() // waits for the decoder and the display, which hand their frames back
+
+	mu.Lock()
+	defer mu.Unlock()
+	if want := []int{0, 1, 2}; !slices.Equal(shown, want) {
+		t.Errorf("frames %v shown; want %v", shown, want)
+	}
+	if got := len(pool.recycle); got != whole {
+		t.Errorf("%d of %d frames back in the pool after the end", got, whole)
 	}
 }

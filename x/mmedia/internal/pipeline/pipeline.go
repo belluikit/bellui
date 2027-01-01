@@ -1605,11 +1605,32 @@ func (p *Pipeline) decodeAhead(stop <-chan struct{}) {
 		}
 
 		// Decode one step — back-pressure above throttles the pace.
+		// A source that has ended already, as after a seek that failed, has
+		// nothing to give: a frame from it would wait for a clock that is held.
 		p.framePending = false
-		p.src.Decode(step)
+		if !p.src.HasEnded() {
+			p.src.Decode(step)
+		}
 		gen := p.srcGen.Load()
 		ended := p.src.HasEnded()
 		p.ended.Store(ended)
+
+		// Before the end: the Decode that ends a source may deliver a frame
+		// too (#2324).
+		if p.framePending && p.pendingFrame != nil {
+			p.framesDecoded.Add(1)
+			// Blocks if buffer is full (back-pressure from display rate).
+			select {
+			case p.pool.Load().queue <- timedFrame{img: p.pendingFrame, pts: p.pendingPTS, gen: gen}:
+			case <-stop:
+				// The frame never reached the queue, so halt's drain cannot
+				// return it. Losing it would leave the decoder one frame short
+				// for good: with the display holding one and the queue full,
+				// every decode then finds the pool empty and drops its frame.
+				p.RecycleFrame(p.pendingFrame)
+				return
+			}
+		}
 
 		if ended {
 			p.audioEnded()
@@ -1648,21 +1669,6 @@ func (p *Pipeline) decodeAhead(stop <-chan struct{}) {
 			}
 			p.reportEnd()
 			return
-		}
-
-		if p.framePending && p.pendingFrame != nil {
-			p.framesDecoded.Add(1)
-			// Blocks if buffer is full (back-pressure from display rate).
-			select {
-			case p.pool.Load().queue <- timedFrame{img: p.pendingFrame, pts: p.pendingPTS, gen: gen}:
-			case <-stop:
-				// The frame never reached the queue, so halt's drain cannot
-				// return it. Losing it would leave the decoder one frame short
-				// for good: with the display holding one and the queue full,
-				// every decode then finds the pool empty and drops its frame.
-				p.RecycleFrame(p.pendingFrame)
-				return
-			}
 		}
 	}
 }
