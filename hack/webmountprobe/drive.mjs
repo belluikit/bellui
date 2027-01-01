@@ -1,8 +1,9 @@
-// drive.mjs <probe.wasm> [-software] [-gl] [-ratio n] [-shots dir] [input|page|removed|lost|frames|popups ...]
+// drive.mjs <probe.wasm> [-software] [-gl] [-ratio n] [-slow n] [-shots dir] [input|page|removed|lost|frames|popups ...]
 //
 // Uses the page as a reader would and checks what the widgets and the page do.
 // Each part has a browser of its own. -software is for a machine with no
-// GPU, -gl for an app built with -tags gl.
+// GPU, -gl for an app built with -tags gl. -slow n gives the page an n-th of the
+// processor's speed, as a busy CI machine does.
 import path from 'node:path'
 import {open, sleep} from './browser.mjs'
 
@@ -15,6 +16,7 @@ while (args.length) {
   if (a === '-software') options.software = true
   else if (a === '-gl') options.gl = true
   else if (a === '-ratio') options.ratio = +args.shift()
+  else if (a === '-slow') options.slow = +args.shift()
   else if (a === '-shots') shots = args.shift()
   else parts.push(a)
 }

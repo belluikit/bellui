@@ -19,7 +19,7 @@ function findChrome() {
 }
 
 // open serves page.html with the app in wasm, opens it, and calls use(page).
-export async function open(wasm, use, {page = 'page.html', software = false, ratio = 1} = {}) {
+export async function open(wasm, use, {page = 'page.html', software = false, ratio = 1, slow = 1} = {}) {
   const goroot = execSync('go env GOROOT').toString().trim()
   const files = {
     '/': [path.join(import.meta.dirname, page), 'text/html'],
@@ -64,6 +64,7 @@ export async function open(wasm, use, {page = 'page.html', software = false, rat
       await sleep(100)
     }
     await sleep(700)
+    if (slow > 1) await p.send('Emulation.setCPUThrottlingRate', {rate: slow})
     await use(p)
   } finally {
     chrome.kill()
