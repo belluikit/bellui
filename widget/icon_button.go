@@ -120,6 +120,9 @@ type IconButton struct {
 	// notFocusable keeps a button that is a part of another widget from taking
 	// the keyboard focus.
 	notFocusable bool
+
+	// row is the row of buttons of a bar this one is in, or nil.
+	row *buttonRow
 }
 
 // NewIconButton creates a standard icon button.
@@ -290,6 +293,9 @@ func (b *IconButton) activate(ev *event.PointEvent) {
 //
 // Since: 2.0
 func (b *IconButton) FocusGained() {
+	if b.row != nil {
+		b.row.last = b
+	}
 	b.focused = true
 	b.Refresh()
 }
@@ -308,12 +314,15 @@ func (b *IconButton) FocusLost() {
 func (b *IconButton) TypedRune(rune) {}
 
 // TypedKey presses the button on Space. The button keeps the focus, so Space can
-// press it again.
+// press it again. In an app bar the arrow keys, Home and End move the focus between
+// the buttons.
 //
 // Since: 2.0
 func (b *IconButton) TypedKey(ev *event.KeyEvent) {
 	if ev.Name == event.KeySpace {
 		b.activate(nil)
+	} else if b.row != nil {
+		b.row.typedKey(b, ev.Name)
 	}
 }
 
@@ -330,11 +339,18 @@ func (b *IconButton) ActivatedByKey(ev *event.KeyEvent) bool {
 // Since: 2.0
 func (b *IconButton) NoSoftKeyboard() bool { return true }
 
-// NotFocusable reports whether the button is a part of another widget, such as an
-// app bar or a tree's row, and takes no keyboard focus.
+// NotFocusable reports whether the button is a part of another widget, such as a
+// tree's row, and takes no keyboard focus.
 //
 // Since: 2.0
 func (b *IconButton) NotFocusable() bool { return b.notFocusable }
+
+// SkippedByTab reports whether Tab passes the button although it can have the
+// keyboard focus: an app bar is one stop, and the arrow keys move the focus to its
+// other buttons.
+//
+// Since: 2.0
+func (b *IconButton) SkippedByTab() bool { return b.row != nil && b.row.stop() != b }
 
 func (b *IconButton) HoverIn(*event.HoverEvent)    { b.hovered = true; b.Refresh() }
 func (b *IconButton) HoverMoved(*event.HoverEvent) {}

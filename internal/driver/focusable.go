@@ -16,3 +16,13 @@ func TakesFocus(obj core.CanvasObject) bool {
 	n, ok := obj.(interface{ NotFocusable() bool })
 	return !ok || !n.NotFocusable()
 }
+
+// TabStop reports whether Tab stops at obj. A focusable can say that it is skipped,
+// as the buttons of an app bar are but for one: the arrow keys reach them (#2136).
+func TabStop(obj core.CanvasObject) bool {
+	if !TakesFocus(obj) {
+		return false
+	}
+	s, ok := obj.(interface{ SkippedByTab() bool })
+	return !ok || !s.SkippedByTab()
+}
