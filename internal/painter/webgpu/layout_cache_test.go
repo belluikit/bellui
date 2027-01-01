@@ -113,6 +113,7 @@ func TestLayoutTextFollowsFontChanges(t *testing.T) {
 // is released by the sweep and parsed again on its next use (#446).
 func TestLayoutTextKeepsFacesAcrossSweeps(t *testing.T) {
 	test.NewTempApp(t)
+	paint.ReleaseFonts() // the test app's: only the layouts may keep them here
 	p := layoutPainter()
 	static := canvas.NewText("Now playing \U0001F3B5", color.White)
 	static.SetTextSize(16)

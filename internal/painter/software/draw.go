@@ -45,7 +45,7 @@ func drawArc(c core.Canvas, arc *canvas.Arc, pos geo.Position, base *image.NRGBA
 		return float32(math.Round(float64(in) * float64(c.Scale())))
 	})
 
-	drawClipped(base, bounds, raw, scaledX, scaledY)
+	painter.DrawOver(base, bounds, raw, bounds.Min.Sub(image.Pt(scaledX, scaledY)))
 }
 
 func drawCircle(c core.Canvas, circle *canvas.Circle, pos geo.Position, base *image.NRGBA, clip image.Rectangle) {
@@ -59,7 +59,7 @@ func drawCircle(c core.Canvas, circle *canvas.Circle, pos geo.Position, base *im
 		return float32(math.Round(float64(in) * float64(c.Scale())))
 	})
 
-	drawClipped(base, bounds, raw, scaledX, scaledY)
+	painter.DrawOver(base, bounds, raw, bounds.Min.Sub(image.Pt(scaledX, scaledY)))
 }
 
 func drawGradient(c core.Canvas, g gradient, pos geo.Position, base *image.NRGBA, clip image.Rectangle) {
@@ -165,7 +165,7 @@ func drawLine(c core.Canvas, line *canvas.Line, pos geo.Position, base *image.NR
 		return float32(math.Round(float64(in) * float64(c.Scale())))
 	})
 
-	drawClipped(base, bounds, raw, scaledX, scaledY)
+	painter.DrawOver(base, bounds, raw, bounds.Min.Sub(image.Pt(scaledX, scaledY)))
 }
 
 func drawTex(x, y, width, height int, base *image.NRGBA, tex image.Image, clip image.Rectangle, alpha float64) {
@@ -211,7 +211,7 @@ func drawText(c core.Canvas, text *canvas.Text, pos geo.Position, base *image.NR
 	imgBounds := image.Rect(scaledX, scaledY, scaledX+width, scaledY+height)
 	clippedBounds := clip.Intersect(imgBounds)
 	srcPt := image.Point{X: clippedBounds.Min.X - imgBounds.Min.X, Y: clippedBounds.Min.Y - imgBounds.Min.Y}
-	draw.Draw(base, clippedBounds, txtImg, srcPt, draw.Over)
+	painter.DrawOver(base, clippedBounds, txtImg, srcPt)
 }
 
 func drawStyledText(c core.Canvas, st *canvas.StyledText, pos geo.Position, base *image.NRGBA, clip image.Rectangle) {
@@ -247,7 +247,7 @@ func drawStyledText(c core.Canvas, st *canvas.StyledText, pos geo.Position, base
 	imgBounds := image.Rect(scaledX, scaledY, scaledX+width, scaledY+height)
 	clippedBounds := clip.Intersect(imgBounds)
 	srcPt := image.Point{X: clippedBounds.Min.X - imgBounds.Min.X, Y: clippedBounds.Min.Y - imgBounds.Min.Y}
-	draw.Draw(base, clippedBounds, txtImg, srcPt, draw.Over)
+	painter.DrawOver(base, clippedBounds, txtImg, srcPt)
 }
 
 func drawTextOnPath(c core.Canvas, top *canvas.TextOnPath, pos geo.Position, base *image.NRGBA, clip image.Rectangle) {
@@ -298,7 +298,7 @@ func drawOblongStroke(c core.Canvas, obj core.CanvasObject, width, height float3
 		return float32(math.Round(float64(in) * float64(c.Scale())))
 	})
 
-	drawClipped(base, bounds, raw, scaledX, scaledY)
+	painter.DrawOver(base, bounds, raw, bounds.Min.Sub(image.Pt(scaledX, scaledY)))
 }
 
 func drawPolygon(c core.Canvas, polygon *canvas.Polygon, pos geo.Position, base *image.NRGBA, clip image.Rectangle) {
@@ -312,7 +312,7 @@ func drawPolygon(c core.Canvas, polygon *canvas.Polygon, pos geo.Position, base 
 		return float32(math.Round(float64(in) * float64(c.Scale())))
 	})
 
-	drawClipped(base, bounds, raw, scaledX, scaledY)
+	painter.DrawOver(base, bounds, raw, bounds.Min.Sub(image.Pt(scaledX, scaledY)))
 }
 
 func drawPath(c core.Canvas, path *canvas.Path, pos geo.Position, base *image.NRGBA, clip image.Rectangle) {

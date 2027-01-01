@@ -491,36 +491,18 @@ func (t *boundTree[T]) Set(ids map[string][]string, v map[string]T) error {
 }
 
 func (t *boundTree[T]) doReload() (fire bool, retErr error) {
-	updated := []string{}
 	for id := range *t.val {
-		found := false
-		for child := range t.items {
-			if child == id { // update existing
-				updated = append(updated, id)
-				found = true
-				break
-			}
-		}
-		if found {
-			continue
+		if _, found := t.items[id]; found {
+			continue // updated below
 		}
 
 		// append new
 		t.appendItem(bindTreeItem(t.val, id, t.updateExternal, t.comparator), id, parentIDFor(id, t.ids))
-		updated = append(updated, id)
 		fire = true
 	}
 
 	for id := range t.items {
-		remove := true
-		for _, done := range updated {
-			if done == id {
-				remove = false
-				break
-			}
-		}
-
-		if remove { // remove item no longer present
+		if _, kept := (*t.val)[id]; !kept { // remove item no longer present
 			fire = true
 			t.deleteItem(id, parentIDFor(id, t.ids))
 		}

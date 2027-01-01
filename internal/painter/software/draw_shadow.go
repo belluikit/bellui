@@ -6,9 +6,6 @@ import (
 	"math"
 
 	"github.com/belluikit/bellui/v2"
-
-	"golang.org/x/image/draw"
-
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
@@ -70,12 +67,15 @@ func drawBoxShadow(c core.Canvas, shadow *canvas.BoxShadow, pos geo.Position, ba
 		p[0], p[1], p[2] = nr, ng, nb
 		p[3] = uint8(min(v*alpha, 1)*0xff + 0.5)
 	}
-	draw.Draw(base, out, img, out.Min.Sub(image.Pt(x, y)), draw.Over)
+	painter.DrawOver(base, out, img, out.Min.Sub(image.Pt(x, y)))
 }
 
 // gaussianBlur blurs a w×h plane in place by a Gaussian of sigma pixels: once
 // along each axis, with the kernel cut at 3 sigma and renormalised, and the
-// plane taken as zero outside its bounds.
+// plane taken as zero outside its bounds. The race detector would make up most of
+// its time, and the plane is the caller's alone.
+//
+//go:norace
 func gaussianBlur(plane []float32, w, h int, sigma float64) {
 	if sigma <= 0 {
 		return
@@ -93,26 +93,31 @@ func gaussianBlur(plane []float32, w, h int, sigma float64) {
 		kernel[i] /= float32(sum)
 	}
 
-	tmp := make([]float32, max(w, h))
-	blurLine := func(get func(int) float32, set func(int, float32), n int) {
-		for i := 0; i < n; i++ {
-			var acc float32
-			for k, kv := range kernel {
-				if j := i + k - radius; j >= 0 && j < n {
-					acc += get(j) * kv
-				}
+	// blurLines blurs count lines of n samples, step apart, next lines beginning
+	// stride further on. A line is copied between zeros, so that no sum has to look
+	// for its edges.
+	blurLines := func(count, stride, n, step int) {
+		padded := make([]float32, n+2*radius)
+		line := padded[radius : radius+n]
+		for l := 0; l < count; l++ {
+			empty := true
+			for i := range line {
+				v := plane[l*stride+i*step]
+				line[i] = v
+				empty = empty && v == 0
 			}
-			tmp[i] = acc
+			if empty {
+				continue // and so is its blur
+			}
+			for i := range line {
+				var acc float32
+				for k, v := range padded[i : i+len(kernel)] {
+					acc += v * kernel[k]
+				}
+				plane[l*stride+i*step] = acc
+			}
 		}
-		for i := 0; i < n; i++ {
-			set(i, tmp[i])
-		}
 	}
-	for row := 0; row < h; row++ {
-		line := plane[row*w : row*w+w]
-		blurLine(func(i int) float32 { return line[i] }, func(i int, v float32) { line[i] = v }, w)
-	}
-	for col := 0; col < w; col++ {
-		blurLine(func(i int) float32 { return plane[i*w+col] }, func(i int, v float32) { plane[i*w+col] = v }, h)
-	}
+	blurLines(h, w, w, 1)
+	blurLines(w, 1, h, w)
 }

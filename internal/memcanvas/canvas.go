@@ -22,6 +22,7 @@ import (
 	intapp "github.com/belluikit/bellui/v2/internal/app"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/uidir"
@@ -158,7 +159,7 @@ func (c *Canvas) Capture() image.Image {
 	}
 
 	if painter != nil {
-		draw.Draw(img, bounds, painter.Paint(c), image.Point{}, draw.Over)
+		paint.DrawOver(img, bounds, painter.Paint(c), image.Point{})
 	}
 	tree.Settle()
 

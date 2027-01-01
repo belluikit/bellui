@@ -343,11 +343,37 @@ func CachedFontFace(style bellui.TextStyle, source bellui.Resource, o core.Canva
 	return val
 }
 
+// heldFonts is what HoldFonts parsed.
+var heldFonts atomic.Pointer[map[parsedFontKey]*font.Face]
+
+// HoldFonts parses fonts and keeps them until ReleaseFonts, also when the font
+// cache is cleared. It is for the test app, which clears it for every test.
+func HoldFonts(fonts ...bellui.Resource) {
+	held := make(map[parsedFontKey]*font.Face, len(fonts))
+	for _, f := range fonts {
+		if f == nil {
+			continue
+		}
+		if face, content := loadMeasureFont(f), f.Content(); face != nil {
+			held[parsedFontKey{data: &content[0], size: len(content)}] = face
+		}
+	}
+	heldFonts.Store(&held)
+}
+
+// ReleaseFonts drops what HoldFonts keeps, for a test of what else keeps a font.
+func ReleaseFonts() { heldFonts.Store(nil) }
+
 // ClearFontCache is used to remove cached fonts in the case that we wish to re-load Font faces
 func ClearFontCache() {
 	fontCache.Clear()
 	fontCustomCache.Clear()
 	parsedFonts.Clear()
+	if held := heldFonts.Load(); held != nil {
+		for key, face := range *held {
+			parsedFonts.Store(key, weak.Make(face))
+		}
+	}
 	weightedMu.Lock()
 	clear(weightedFaces) // its keys are fonts the caches above no longer hold (#1831)
 	weightedMu.Unlock()

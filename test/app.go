@@ -198,6 +198,11 @@ func NewApp() bellui.App {
 	root, _ := store.docRootURI()
 	store.Docs = &internal.Docs{RootDocURI: root}
 	painter.ClearFontCache()
+	// Parsing these again was most of what a small test cost (#2270).
+	painter.HoldFonts(
+		theme.DefaultTextFont(), theme.DefaultTextBoldFont(), theme.DefaultTextItalicFont(), theme.DefaultTextBoldItalicFont(),
+		theme.DefaultTextMonospaceFont(), theme.DefaultSymbolFont(), theme.DefaultEmojiFont(),
+	)
 	cache.ResetThemeCaches()
 	bellui.SetCurrentApp(test)
 	own.SetRule(ownsWidgets)

@@ -110,9 +110,10 @@ func TestRichText_BreakSpaceAlignedInEitherDirection(t *testing.T) {
 
 					textSize := split.Theme().Size(theme.SizeNameText)
 					pad := split.Theme().Size(theme.SizeNameInnerPadding)
+					sOffset, wOffset := split.selection.alignOffsetX(0), whole.selection.alignOffsetX(0)
 					for col := 0; col < len([]rune(trimmed)); col++ {
-						sx := split.lineSizeToColumn(col, 0, textSize, pad, true).Width + split.selection.alignOffsetX(0)
-						wx := whole.lineSizeToColumn(col, 0, textSize, pad, true).Width + whole.selection.alignOffsetX(0)
+						sx := split.lineSizeToColumn(col, 0, textSize, pad, true).Width + sOffset
+						wx := whole.lineSizeToColumn(col, 0, textSize, pad, true).Width + wOffset
 						if !assert.InDelta(t, wx, sx, 0.05, "%s: caret x of column %d", where(width), col) {
 							break
 						}

@@ -20,6 +20,7 @@ import (
 // includes the bundled emoji font, which was parsed again for each of them.
 func TestFontChainsShareParsedFonts(t *testing.T) {
 	skipWithoutBundledEmoji(t)
+	ReleaseFonts() // of a test app before this
 	ClearFontCache()
 	t.Cleanup(ClearFontCache)
 
@@ -38,10 +39,31 @@ func TestFontChainsShareParsedFonts(t *testing.T) {
 	}
 }
 
+// TestHoldFonts pins what spares every test that draws a parse of the bundled
+// fonts (#2270): a new test app clears the font cache.
+func TestHoldFonts(t *testing.T) {
+	skipWithoutBundledEmoji(t)
+	t.Cleanup(ClearFontCache)
+	t.Cleanup(ReleaseFonts)
+	HoldFonts(theme.DefaultTextFont(), nil, theme.DefaultEmojiFont())
+	CachedFontFace(bellui.TextStyle{}, nil, nil) // the symbol fonts are kept for good
+	draw := func() int64 {
+		ClearFontCache()
+		runtime.GC()
+		parses := FontParses()
+		CachedFontFace(bellui.TextStyle{}, nil, nil)
+		return int64(FontParses() - parses)
+	}
+	assert.Zero(t, draw(), "a font still held was parsed again")
+	ReleaseFonts()
+	assert.EqualValues(t, 2, draw(), "nothing holds them any more")
+}
+
 // TestSweepReleasesUnusedParsedFonts checks parsed fonts live as long as
 // something uses them, so an idle app still releases them.
 func TestSweepReleasesUnusedParsedFonts(t *testing.T) {
 	skipWithoutBundledEmoji(t)
+	ReleaseFonts() // of a test app before this
 	// The first chain also loads fonts the package keeps for good. Load them
 	// before the clear, or they count below when this test runs first.
 	CachedFontFace(bellui.TextStyle{}, nil, nil)

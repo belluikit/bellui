@@ -2,6 +2,7 @@ package widget
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -70,31 +71,40 @@ func TestRichText_WrapThreeWaySplitMatchesOneSegment(t *testing.T) {
 	w := test.NewWindow(whole)
 	defer w.Close()
 	runes := []rune(text)
-	bad, total := 0, 0
+	type unsplit struct {
+		width float32
+		rows  []string
+	}
+	var wants []unsplit
 	for width := float32(80); width <= 240; width += 8 {
 		w.Resize(geo.NewSize(width+20, 600))
 		whole.Resize(geo.NewSize(width, 500))
-		want := trimRows(richRowStrings(whole))
-		for a := 1; a < len(runes)-1; a++ {
-			for b := a + 1; b < len(runes); b++ {
-				split := NewRichText(
-					seg(string(runes[:a]), theme.ColorNameWarning),
-					seg(string(runes[a:b]), theme.ColorNamePrimary),
-					seg(string(runes[b:]), theme.ColorNameForeground),
-				)
-				split.wrapping = bellui.TextWrapWord
-				split.Resize(geo.NewSize(width, 500))
+		wants = append(wants, unsplit{width, trimRows(richRowStrings(whole))})
+	}
+	bad, total := 0, 0
+	for a := 1; a < len(runes)-1; a++ {
+		for b := a + 1; b < len(runes); b++ {
+			// One text for all the widths: a new one for each took most of the time.
+			split := NewRichText(
+				seg(string(runes[:a]), theme.ColorNameWarning),
+				seg(string(runes[a:b]), theme.ColorNamePrimary),
+				seg(string(runes[b:]), theme.ColorNameForeground),
+			)
+			split.wrapping = bellui.TextWrapWord
+			for _, want := range wants {
+				split.Resize(geo.NewSize(want.width, 500))
 				got := trimRows(richRowStrings(split))
 				total++
-				if fmt.Sprint(got) != fmt.Sprint(want) {
+				if !slices.Equal(got, want.rows) {
 					bad++
 					if bad <= 6 {
-						t.Errorf("width %v, split %q | %q | %q: rows %q, unsplit %q", width, string(runes[:a]), string(runes[a:b]), string(runes[b:]), got, want)
+						t.Errorf("width %v, split %q | %q | %q: rows %q, unsplit %q", want.width, string(runes[:a]), string(runes[a:b]), string(runes[b:]), got, want.rows)
 					}
 				}
 			}
 		}
 	}
+	require.Equal(t, 21*1326, total)
 	assert.Zero(t, bad, "%d of %d three-way splits differ from the unsplit rows", bad, total)
 }
 
@@ -159,7 +169,7 @@ func TestRichText_BlockLazy_SplitWordMatchesOneSegment(t *testing.T) {
 	build := func(split bool) *RichText {
 		segs := make([]RichTextSegment, 0, 2*paras)
 		for i := 0; i < paras; i++ {
-			line := fmt.Sprintf("Twinkle %d twinkle little star how I wonder what you are", i)
+			line := fmt.Sprintf("Twinkle %d twinkle little star how I wonder what you are", repeating(i))
 			if !split {
 				segs = append(segs, &TextSegment{Style: RichTextStyleParagraph, Text: line})
 				continue

@@ -16,19 +16,26 @@ import (
 	"github.com/belluikit/bellui/v2/theme"
 )
 
+// repeating returns a number for paragraph i of a long document: of one to four
+// digits, and the same again after 100 paragraphs. Measuring text is most of what
+// such a test costs, and a text seen before is not measured again. The segments
+// are still objects of their own, by which the tests tell the paragraphs apart.
+func repeating(i int) int { return i % 100 * 22 }
+
 // mixedBlockSegments builds a multi-segment document mixing wrapping paragraphs,
 // inline-composed runs (bold/emphasis sharing a row), headings, separators and a
 // volatile HeightForWidth block — exercising every shapeBlock branch.
 func mixedBlockSegments(paras int) []RichTextSegment {
 	segs := make([]RichTextSegment, 0, paras*3)
-	for i := 0; i < paras; i++ {
+	for para := 0; para < paras; para++ {
+		i := repeating(para)
 		segs = append(
 			segs,
 			&TextSegment{Text: fmt.Sprintf("paragraph number %d wraps across several visual rows when laid out narrow enough to force word wrapping here", i)},
 			&TextSegment{Style: RichTextStyleStrong, Text: fmt.Sprintf("strong %d ", i)},
 			&TextSegment{Style: RichTextStyleEmphasis, Text: fmt.Sprintf("and emphasis %d on the same row", i)},
 		)
-		switch i % 50 {
+		switch para % 50 {
 		case 10:
 			segs = append(segs, &SeparatorSegment{})
 		case 20:
@@ -79,14 +86,21 @@ func TestRichText_BlockLazy_ShapeMatchesDense(t *testing.T) {
 			// Segment instances differ across the two documents, so identity is checked
 			// positionally: the j-th segment of row i must be the same index in each
 			// document's flat segment list.
-			indexOf := func(segs []RichTextSegment, target RichTextSegment) int {
+			indices := func(segs []RichTextSegment) map[RichTextSegment]int {
+				at := make(map[RichTextSegment]int, len(segs))
 				for k, s := range segs {
-					if s == target {
-						return k
-					}
+					at[s] = k
+				}
+				require.Len(t, at, len(segs), "each segment is an object of its own")
+				return at
+			}
+			indexOf := func(at map[RichTextSegment]int, target RichTextSegment) int {
+				if k, ok := at[target]; ok {
+					return k
 				}
 				return -1
 			}
+			denseAt, lazyAt := indices(dense.segments), indices(gotSegs)
 			for i := range dense.rowBounds {
 				d, g := dense.rowBounds[i], got[i]
 				assert.Equal(t, d.begin, g.begin, "row %d begin", i)
@@ -95,7 +109,7 @@ func TestRichText_BlockLazy_ShapeMatchesDense(t *testing.T) {
 				assert.Equal(t, d.firstSegmentReuse, g.firstSegmentReuse, "row %d reuse", i)
 				require.Equal(t, len(d.segments), len(g.segments), "row %d segment count", i)
 				for j := range d.segments {
-					assert.Equal(t, indexOf(dense.segments, d.segments[j]), indexOf(gotSegs, g.segments[j]),
+					assert.Equal(t, indexOf(denseAt, d.segments[j]), indexOf(lazyAt, g.segments[j]),
 						"row %d segment %d must map to the same flat-list index", i, j)
 				}
 			}

@@ -3,6 +3,7 @@ package widget
 import (
 	"fmt"
 	"image/color"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -25,6 +26,8 @@ import (
 // TestButton_RefreshKeepsTextRenderer pins #446: refreshing a button whose
 // text has not changed keeps its label's renderer and parses no font.
 func TestButton_RefreshKeepsTextRenderer(t *testing.T) {
+	painter.ReleaseFonts() // the test app's, so that a font nothing else keeps is parsed again
+	runtime.GC()
 	painter.ClearFontCache()
 	cache.ResetThemeCaches()
 	parses := painter.FontParses()
