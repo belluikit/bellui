@@ -425,9 +425,15 @@ func (b *Button) TouchCancel(*mobile.TouchEvent) {
 func (b *Button) Tapped(ev *event.PointEvent) {
 	impl := b.super()
 	if c := bellui.CurrentApp().Driver().CanvasForObject(impl); c != nil {
-		c.Focus(nil) // the focus manager won't get this Tap and we are not focusable
+		// The desktop driver leaves the focus alone for a click on a focusable.
+		c.Focus(nil)
 	}
+	b.activate(ev)
+}
 
+// activate shows a press and calls the handler and the listeners, unless the
+// button is disabled. ev is nil for a press of a key.
+func (b *Button) activate(ev *event.PointEvent) {
 	if b.Disabled() {
 		return
 	}
@@ -441,12 +447,19 @@ func (b *Button) Tapped(ev *event.PointEvent) {
 func (b *Button) TypedRune(rune) {
 }
 
-// TypedKey is a hook called by the input handling logic on key events if this object is focused.
+// TypedKey presses the button on Space. The button keeps the focus, so Space can
+// press it again.
 func (b *Button) TypedKey(ev *event.KeyEvent) {
 	if ev.Name == event.KeySpace {
-		b.Tapped(nil)
+		b.activate(nil)
 	}
 }
+
+// NoSoftKeyboard reports true: the button takes keys but never text, so a phone
+// shows no on-screen keyboard for it.
+//
+// Since: 2.0
+func (b *Button) NoSoftKeyboard() bool { return true }
 
 // ActivatedByKey reports that Space activates the button, so the driver fires the
 // keyboard-activation signal in parity with a pointer tap (pre-rebrand tracker #700).
