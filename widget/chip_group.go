@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
@@ -55,6 +56,10 @@ const (
 // filter chip: a leading cross, an error-coloured outline and the label
 // struck through. A screen reader hears "Rock, excluded" (#1383).
 //
+// The group is one stop for Tab. Left, Right, Home and End move the focus between the
+// chips, Up and Down to the nearest chip of the row above or below, and Space does what
+// a tap does.
+//
 // [ChipGroup.SetAlignment] places each row of chips at the start, the center or
 // the end of the group's width.
 //
@@ -75,6 +80,7 @@ type ChipGroup struct {
 	stateChangedListeners listen.List[func(option string, state ChipState)]
 
 	chips []*Chip
+	row   focusRow[*Chip]
 }
 
 // NewChipGroup creates a chip group with the options, picking one at a
@@ -83,6 +89,7 @@ type ChipGroup struct {
 // Since: 1.3
 func NewChipGroup(options []string, multiple bool, changed func([]string)) *ChipGroup {
 	g := &ChipGroup{options: removeDuplicates(options), multiple: multiple, onChanged: changed}
+	g.row.shown = func() []*Chip { return g.chips }
 	g.ExtendBaseWidget(g)
 	return g
 }
@@ -423,6 +430,20 @@ func (g *ChipGroup) chipTapped(c *Chip) {
 	g.SetSelected(sel)
 }
 
+// passFocus moves the keyboard focus from a chip whose option is gone to the last one
+// left. The chip would keep it, and Space would select the option that is gone.
+func (g *ChipGroup) passFocus(from *Chip) {
+	c := bellui.CurrentApp().Driver().CanvasForObject(g.super())
+	if c == nil || c.Focused() != event.Focusable(from) {
+		return
+	}
+	if len(g.chips) == 0 {
+		c.Unfocus()
+		return
+	}
+	c.Focus(g.chips[len(g.chips)-1])
+}
+
 // cycle moves opt one state on, off → selected → excluded → off, and reports it
 // once both lists are updated. A Required group's last selected chip stays
 // selected.
@@ -522,13 +543,17 @@ func (r *chipGroupRenderer) sync() {
 	g := r.group
 	chips := g.chips
 	for len(chips) < len(g.options) {
-		c := &Chip{style: ChipStyleFilter}
+		c := &Chip{style: ChipStyleFilter, row: &g.row}
 		c.tapHook = func() { g.chipTapped(c) }
 		c.ExtendBaseWidget(c)
 		chips = append(chips, c)
 	}
+	gone := chips[len(g.options):]
 	chips = chips[:len(g.options)]
 	g.chips = chips
+	for _, c := range gone {
+		g.passFocus(c)
+	}
 
 	objects := make([]core.CanvasObject, len(chips))
 	for i, c := range chips {
