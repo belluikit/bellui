@@ -605,3 +605,71 @@ func (l tallAs) MinSize([]core.CanvasObject) geo.Size { return geo.NewSize(10, *
 func (l tallAs) HeightForWidth([]core.CanvasObject, float32) float32 { return *l.h }
 
 func (l tallAs) Layout([]core.CanvasObject, geo.Size) {}
+
+// holder is a widget that refreshes without a word to what it holds.
+type holder struct {
+	widget.BaseWidget
+	held []core.CanvasObject
+}
+
+func (h *holder) CreateRenderer() core.WidgetRenderer { return &holderRenderer{h} }
+
+type holderRenderer struct{ h *holder }
+
+func (r *holderRenderer) Destroy()                     {}
+func (r *holderRenderer) Layout(geo.Size)              {}
+func (r *holderRenderer) MinSize() geo.Size            { return geo.NewSize(10, 10) }
+func (r *holderRenderer) Objects() []core.CanvasObject { return r.h.held }
+func (r *holderRenderer) Refresh()                     {}
+
+// A refresh drops the answers of all that the object holds, however deep and however
+// they came there. It looks for them only where some may be kept (#2179).
+func TestHeights_ARefreshDropsThoseUnderIt(t *testing.T) {
+	test.NewTempApp(t)
+	takeKept(t)
+
+	seen := newProbe()
+	deep := container.NewVBox(container.NewStack(seen))
+	h := &holder{held: []core.CanvasObject{deep}}
+	h.ExtendBaseWidget(h)
+	w := test.NewTempWindow(t, container.NewStack(h))
+	test.Frame(w.Canvas())
+
+	// dropped asks of's height twice, which keeps it, refreshes h, and asks again.
+	dropped := func(of core.CanvasObject, step string) {
+		t.Helper()
+		of.HeightForWidth(50)
+		was := seen.asked
+		of.HeightForWidth(50)
+		require.Equal(t, was, seen.asked, "%s: the answer was not kept", step)
+		h.Refresh()
+		test.Frame(w.Canvas())
+		was = seen.asked
+		of.HeightForWidth(50)
+		assert.Greater(t, seen.asked, was, "%s: a refresh of what holds it kept the answer", step)
+	}
+	dropped(deep, "first")
+	dropped(deep, "kept again after it was dropped")
+	dropped(deep.Objects()[0], "only what is deepest asked")
+
+	// Asked while it was held by nothing, and added after: what is added, or a part.
+	// In no window, as a window's theme would drop them.
+	whole, part := container.NewStack(seen), container.NewStack(seen)
+	for _, late := range []struct{ added, asked core.CanvasObject }{
+		{whole, whole}, {container.NewStack(part), part},
+	} {
+		h := &holder{}
+		h.ExtendBaseWidget(h)
+		h.Refresh()
+		tree.Flush()
+		late.asked.HeightForWidth(50)
+		h.held = []core.CanvasObject{late.added}
+		tree.Mark(h)
+		was := seen.asked
+		late.asked.HeightForWidth(50)
+		require.Equal(t, was, seen.asked, "adding it dropped the answer, so this tests nothing")
+		h.Refresh()
+		late.asked.HeightForWidth(50)
+		assert.Greater(t, seen.asked, was, "an answer from before it was added was kept")
+	}
+}
