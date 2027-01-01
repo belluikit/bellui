@@ -43,6 +43,7 @@ import (
 
 func init() {
 	bellui.RegisterTextMeasure(RenderedTextSize)
+	cache.RegisterMeasureIn(renderedTextSizeIn)
 	cache.CleanHooks = append(cache.CleanHooks, func() {
 		SweepFontCache(cache.ValidDuration)
 	})
@@ -644,9 +645,9 @@ func StyledTextAlign(st *canvas.StyledText) bellui.TextAlign {
 // DrawStyledRuns draws multiple styled text runs into a single image.
 // Each run is rendered at successive x positions with its own color, size,
 // style, and font. The runs share a common baseline derived from the
-// tallest run's ascent.
+// tallest run's ascent. o is what is drawn, whose theme has the font.
 func DrawStyledRuns(dst draw.Image, runs []canvas.TextRun, defaultColor color.Color,
-	defaultSize float32, scale float32,
+	defaultSize float32, scale float32, o core.CanvasObject,
 ) {
 	runs = resolveRunsFirstStrong(runs)
 	// First pass: find max ascent across all runs for shared baseline.
@@ -661,7 +662,7 @@ func DrawStyledRuns(dst draw.Image, runs []canvas.TextRun, defaultColor color.Co
 		if sz == 0 {
 			sz = defaultSize
 		}
-		face := CachedFontFace(run.TextStyle, run.FontSource, nil)
+		face := CachedFontFace(run.TextStyle, run.FontSource, o)
 		// Shape a single space to get line metrics for this font/size.
 		in := shaping.Input{
 			Text:      []rune{' '},
@@ -700,7 +701,7 @@ func DrawStyledRuns(dst draw.Image, runs []canvas.TextRun, defaultColor color.Co
 	y := int(math.Ceil(float64(maxAscent)))
 	for _, gi := range styledRunVisualOrder(groupRuns) {
 		g := groups[gi]
-		face := CachedFontFace(g.style, g.font, nil)
+		face := CachedFontFace(g.style, g.font, o)
 		r := render.Renderer{FontSize: g.size, PixScale: scale}
 
 		advance := float32(0)
@@ -887,6 +888,18 @@ func fixed266ToFloat32(i fixed.Int26_6) float32 {
 
 func float32ToFixed266(f float32) fixed.Int26_6 {
 	return fixed.Int26_6(float64(f) * (1 << 6))
+}
+
+// renderedTextSizeIn is RenderedTextSize in the font of the theme o is in.
+func renderedTextSizeIn(o core.CanvasObject, text string, fontSize float32, style bellui.TextStyle) (size geo.Size, baseline float32) {
+	scope := cache.WidgetScopeID(o)
+	size, base := cache.GetFontMetricsIn(scope, text, fontSize, style, nil)
+	if base != 0 {
+		return size, base
+	}
+	size, base = MeasureString(CachedFontFace(style, nil, o).Fonts, text, fontSize, style)
+	cache.SetFontMetricsIn(scope, text, fontSize, style, nil, size, base)
+	return size, base
 }
 
 func measureText(text string, fontSize float32, style bellui.TextStyle, source bellui.Resource) (geo.Size, float32) {
@@ -1695,6 +1708,7 @@ type StyledRun struct {
 	TextSize   float32
 	Style      bellui.TextStyle
 	FontSource bellui.Resource
+	In         core.CanvasObject // what it is part of, whose theme has the font; nil for the app's
 
 	// Box marks this run as an opaque inline box (a non-text RichText segment such
 	// as a HyperlinkSegment or image) of width BoxWidth. It occupies one slot in
@@ -1824,7 +1838,7 @@ func (lb *lineFragBuilder) appendRun(frags []lineFragment, lineRuns []LineRun, i
 		return frags, lineRuns
 	}
 	style := run.Style
-	faces := CachedFontFace(style, run.FontSource, nil).Fonts
+	faces := CachedFontFace(style, run.FontSource, run.In).Fonts
 	letterSpacing := style.ResolvedLetterSpacing()
 	if style.Monospace {
 		letterSpacing = 0

@@ -293,7 +293,7 @@ func (r *fabRenderer) MinSize() geo.Size {
 	if r.fab.text != "" {
 		// Extended FAB: icon + padding + text + padding
 		labelSize := th.Size(theme.SizeNameLabelLarge)
-		textWidth := bellui.MeasureText(r.fab.text, labelSize, bellui.TextStyle{Bold: true}).Width
+		textWidth := measureText(r.fab, r.fab.text, labelSize, bellui.TextStyle{Bold: true}).Width
 		return geo.NewSize(fabExtendedPadLeading+iconSize+fabExtendedIconTextGap+textWidth+fabExtendedPadTrailing, fabSize)
 	}
 	return geo.NewSize(fabSize, fabSize) // Standard FAB

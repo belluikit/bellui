@@ -57,13 +57,13 @@ func TestDrawStyledRunsCrossRunJoining(t *testing.T) {
 	black := color.NRGBA{A: 255}
 
 	whole := image.NewRGBA(image.Rect(0, 0, 200, 40))
-	DrawStyledRuns(whole, []canvas.TextRun{{Text: joinWord, Color: black}}, color.Black, 20, 1)
+	DrawStyledRuns(whole, []canvas.TextRun{{Text: joinWord, Color: black}}, color.Black, 20, 1, nil)
 
 	split := image.NewRGBA(image.Rect(0, 0, 200, 40))
 	DrawStyledRuns(split, []canvas.TextRun{
 		{Text: string(rs[:1]), Color: black},
 		{Text: string(rs[1:]), Color: black},
-	}, color.Black, 20, 1)
+	}, color.Black, 20, 1, nil)
 
 	if imageEmpty(whole) {
 		t.Skip("font lacks Arabic glyph coverage on this platform; skipping pixel assertion")

@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/same"
 	"github.com/belluikit/bellui/v2/theme"
@@ -134,7 +135,7 @@ func (t *TextOnPath) MinSize() geo.Size {
 		return geo.Size{}
 	}
 
-	textSize, _ := bellui.MeasureTextFull(t.text, t.textSize, t.textStyle, t.fontSource)
+	textSize, _ := cache.MeasureText(t, t.text, t.textSize, t.textStyle, t.fontSource)
 	pad := textSize.Height // glyphs can rotate, extending beyond path bounds
 
 	minX, minY := t.bounds[0], t.bounds[1]

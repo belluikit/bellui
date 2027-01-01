@@ -788,7 +788,7 @@ func (p *CompletionPopup) metrics() popupMetrics {
 	pad := th.Size(theme.SizeNameInnerPadding)
 	gap := th.Size(theme.SizeNamePadding)
 	textSize := th.Size(theme.SizeNameText)
-	textH := bellui.MeasureText("Ag", textSize, bellui.TextStyle{}).Height
+	textH := measureText(p, "Ag", textSize, bellui.TextStyle{}).Height
 
 	m := popupMetrics{
 		pad:       pad,
@@ -798,7 +798,7 @@ func (p *CompletionPopup) metrics() popupMetrics {
 		rowHeight: textH + gap,
 	}
 	if p.title != "" {
-		m.titleH = bellui.MeasureText("Ag", textSize, bellui.TextStyle{}).Height + gap
+		m.titleH = measureText(p, "Ag", textSize, bellui.TextStyle{}).Height + gap
 		m.dividerH = 1
 	}
 	m.contentTop = pad + m.titleH + m.dividerH
@@ -807,7 +807,7 @@ func (p *CompletionPopup) metrics() popupMetrics {
 }
 
 func (p *CompletionPopup) rowWidth(item CompletionItem, m popupMetrics) float32 {
-	w := bellui.MeasureText(item.Text, m.textSize, bellui.TextStyle{}).Width
+	w := measureText(p, item.Text, m.textSize, bellui.TextStyle{}).Width
 	if item.Icon != nil {
 		w += m.iconSize + m.gap
 	}
@@ -932,7 +932,7 @@ func (r *completionPopupRenderer) Layout(size geo.Size) {
 		r.divider.Move(geo.NewPos(0, m.pad+m.titleH))
 	}
 
-	textH := bellui.MeasureText("Ag", m.textSize, bellui.TextStyle{}).Height
+	textH := measureText(p, "Ag", m.textSize, bellui.TextStyle{}).Height
 	listX0, listW := m.listArea(size.Width, rtl)
 	top, visible := p.top, p.visibleRows()
 	for i, row := range r.rows {
@@ -975,7 +975,7 @@ func (r *completionPopupRenderer) Layout(size geo.Size) {
 			row.icon.Move(geo.NewPos(leadX, iconY))
 		}
 		if rtl {
-			tw := bellui.MeasureText(row.text.Text(), m.textSize, bellui.TextStyle{}).Width
+			tw := measureText(p, row.text.Text(), m.textSize, bellui.TextStyle{}).Width
 			tx := listX0 + listW - m.pad - tw
 			if row.icon != nil {
 				tx = leadX - m.gap - tw
@@ -1085,7 +1085,7 @@ func (r *completionPopupRenderer) MinSize() geo.Size {
 		}
 	}
 	if r.title != nil {
-		if w := bellui.MeasureText(p.title, m.textSize, bellui.TextStyle{}).Width; w > widest {
+		if w := measureText(p, p.title, m.textSize, bellui.TextStyle{}).Width; w > widest {
 			widest = w
 		}
 	}

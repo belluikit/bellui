@@ -88,6 +88,7 @@ type fontSizeEntry struct {
 	letterSpacing   float32
 	language        string
 	direction       bellui.TextDirection
+	scope           string // the theme override it is measured in: see MeasureText
 }
 
 // newFontSizeEntry's direction holds the style's own direction and, above
@@ -135,11 +136,18 @@ func NewFontCacheEntry(text string, fontSize float32, style bellui.TextStyle, so
 
 // GetFontMetrics looks up a calculated size and baseline required for the specified text parameters.
 func GetFontMetrics(text string, fontSize float32, style bellui.TextStyle, source bellui.Resource) (size geo.Size, base float32) {
+	return GetFontMetricsIn("", text, fontSize, style, source)
+}
+
+// GetFontMetricsIn is GetFontMetrics for text in the theme override with the given
+// scope ID, whose font can be another: see WidgetScopeID.
+func GetFontMetricsIn(scope, text string, fontSize float32, style bellui.TextStyle, source bellui.Resource) (size geo.Size, base float32) {
 	name := ""
 	if source != nil {
 		name = source.Name()
 	}
 	ent := newFontSizeEntry(text, fontSize, style, name)
+	ent.scope = scope
 	ret, ok := fontSizeCache.Load(ent)
 	if !ok {
 		return geo.Size{Width: 0, Height: 0}, 0
@@ -150,11 +158,17 @@ func GetFontMetrics(text string, fontSize float32, style bellui.TextStyle, sourc
 
 // SetFontMetrics stores a calculated font size and baseline for parameters that were missing from the cache.
 func SetFontMetrics(text string, fontSize float32, style bellui.TextStyle, source bellui.Resource, size geo.Size, base float32) {
+	SetFontMetricsIn("", text, fontSize, style, source, size, base)
+}
+
+// SetFontMetricsIn is SetFontMetrics for what GetFontMetricsIn gets.
+func SetFontMetricsIn(scope, text string, fontSize float32, style bellui.TextStyle, source bellui.Resource, size geo.Size, base float32) {
 	name := ""
 	if source != nil {
 		name = source.Name()
 	}
 	ent := newFontSizeEntry(text, fontSize, style, name)
+	ent.scope = scope
 	metric := &fontMetric{size: size, baseLine: base}
 	metric.setAlive()
 	fontSizeCache.Store(ent, metric)
@@ -163,4 +177,22 @@ func SetFontMetrics(text string, fontSize float32, style bellui.TextStyle, sourc
 // destroyExpiredFontMetrics destroys expired fontSizeCache entries
 func destroyExpiredFontMetrics(now time.Time) {
 	fontSizeCache.deleteExpired(now)
+}
+
+var measureIn func(o core.CanvasObject, text string, size float32, style bellui.TextStyle) (geo.Size, float32)
+
+// RegisterMeasureIn sets how text is measured in the theme override o is in. The
+// painter package does, as it has the fonts.
+func RegisterMeasureIn(f func(o core.CanvasObject, text string, size float32, style bellui.TextStyle) (geo.Size, float32)) {
+	measureIn = f
+}
+
+// MeasureText is bellui.MeasureTextFull for text that o draws: in the font of the
+// theme o is in, as it is painted. bellui.MeasureTextFull knows of no object, so it
+// takes the app's font (#2174).
+func MeasureText(o core.CanvasObject, text string, size float32, style bellui.TextStyle, source bellui.Resource) (geo.Size, float32) {
+	if source == nil && measureIn != nil && WidgetScopeID(o) != "" {
+		return measureIn(o, text, size, style)
+	}
+	return bellui.MeasureTextFull(text, size, style, source)
 }

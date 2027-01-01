@@ -279,7 +279,7 @@ func (p *painter) newGlStyledTextTexture(obj core.CanvasObject) Texture {
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 
-	paint.DrawStyledRuns(img, shapes.List[canvas.TextRun](st), clr, st.TextSize(), p.pixScale)
+	paint.DrawStyledRuns(img, shapes.List[canvas.TextRun](st), clr, st.TextSize(), p.pixScale, st)
 	return p.imgToTexture(img, canvas.ImageScaleSmooth)
 }
 

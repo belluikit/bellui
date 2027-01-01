@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/textdir"
 
 	"github.com/belluikit/bellui/v2"
@@ -166,7 +167,7 @@ func (t *RichText) computeEstCharsPerRow(seg *TextSegment, maxWidth float32) flo
 		}
 		txt = string(sample)
 	}
-	m, _ := bellui.MeasureTextFull(txt, seg.size(), seg.Style.TextStyle, seg.Style.FontSource)
+	m, _ := cache.MeasureText(t, txt, seg.size(), seg.Style.TextStyle, seg.Style.FontSource)
 	w := m.Width
 	if w <= 0 {
 		return 1
@@ -288,7 +289,7 @@ func (t *RichText) ensureLineMeasured(line int) {
 		size := seg.size()
 		source := seg.Style.FontSource
 		measurer := func(text []rune) geo.Size {
-			m, _ := bellui.MeasureTextFull(string(text), size, style, source)
+			m, _ := cache.MeasureText(t, string(text), size, style, source)
 			return m
 		}
 		t.lineScratch = t.buf.AppendRunes(t.lineScratch[:0], low, high)
@@ -482,7 +483,7 @@ func (t *RichText) lazyVirtualWidth() float32 {
 	if seg.Style.concealed {
 		txt = strings.Repeat(passwordChar, end-begin)
 	}
-	m, _ := bellui.MeasureTextFull(txt, seg.size(), seg.Style.TextStyle, seg.Style.FontSource)
+	m, _ := cache.MeasureText(t, txt, seg.size(), seg.Style.TextStyle, seg.Style.FontSource)
 	return m.Width + t.lazyIndent // drawn in by a blockquote's indent (#1441)
 }
 

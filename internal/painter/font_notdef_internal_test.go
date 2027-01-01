@@ -148,7 +148,7 @@ func TestDrawStyledRuns_MissingGlyphsDrawInsideTheirAdvance(t *testing.T) {
 		at += advances[i]
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, 500, 80))
-	DrawStyledRuns(img, runs, color.Black, 40, 1)
+	DrawStyledRuns(img, runs, color.Black, 40, 1, nil)
 	assertInkInSlots(t, inkCols(img), slots, "styled runs")
 }
 

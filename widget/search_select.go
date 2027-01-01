@@ -611,7 +611,7 @@ func (r *searchSelectRenderer) MinSize() geo.Size {
 	if placeholder == "" {
 		placeholder = defaultPlaceHolder
 	}
-	minW := bellui.MeasureText(placeholder, th.Size(theme.SizeNameText), bellui.TextStyle{}).Width
+	minW := measureText(r.combo, placeholder, th.Size(theme.SizeNameText), bellui.TextStyle{}).Width
 	min := r.label.MinSize()
 	min.Width = minW
 	min = min.Add(geo.NewSize(innerPad*3, innerPad))

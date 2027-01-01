@@ -250,7 +250,7 @@ func (l *entryLoupe) place(row, col int, lineHeight float32, caretTop geo.Positi
 			l.text.Refresh()
 		}
 		l.styled.Hide()
-		l.text.Resize(bellui.MeasureText(rowText, zoomedSize, style))
+		l.text.Resize(measureText(l.text, rowText, zoomedSize, style))
 		l.text.Move(geo.NewPos(textX, pad))
 		l.text.Show()
 	}

@@ -395,7 +395,7 @@ func TestDrawStyledRuns_NoPanic(t *testing.T) {
 		{Text: " World"},
 	}
 	assert.NotPanics(t, func() {
-		painter.DrawStyledRuns(img, runs, color.Black, 20, 1)
+		painter.DrawStyledRuns(img, runs, color.Black, 20, 1, nil)
 	})
 }
 
@@ -404,7 +404,7 @@ func TestDrawStyledRuns_WritesPixels(t *testing.T) {
 	runs := []canvas.TextRun{
 		{Text: "Hello World"},
 	}
-	painter.DrawStyledRuns(img, runs, color.Black, 20, 1)
+	painter.DrawStyledRuns(img, runs, color.Black, 20, 1, nil)
 
 	// At least some pixels should be non-zero (text was drawn).
 	hasContent := false
@@ -429,7 +429,7 @@ func TestDrawStyledRuns_EmptyRuns(t *testing.T) {
 	runs := []canvas.TextRun{{Text: ""}}
 	// Should not panic or write anything.
 	assert.NotPanics(t, func() {
-		painter.DrawStyledRuns(img, runs, color.Black, 20, 1)
+		painter.DrawStyledRuns(img, runs, color.Black, 20, 1, nil)
 	})
 }
 
@@ -440,7 +440,7 @@ func TestDrawStyledRuns_ColorFallback(t *testing.T) {
 		{Text: "Red", Color: color.NRGBA{R: 255, A: 255}}, // explicit
 	}
 	assert.NotPanics(t, func() {
-		painter.DrawStyledRuns(img, runs, color.White, 20, 1)
+		painter.DrawStyledRuns(img, runs, color.White, 20, 1, nil)
 	})
 }
 

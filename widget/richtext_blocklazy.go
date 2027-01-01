@@ -6,6 +6,7 @@ import (
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/textdir"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -97,7 +98,7 @@ func (t *RichText) shapeBlock(segs []RichTextSegment, maxWidth, innerPadding flo
 			carry = wordCarry(segs, i) // as the dense build does (#1536)
 		}
 		retBounds, _ := lineBoundsCarry(textSeg, t.wrapping, bellui.TextTruncateOff, wrapWidth-leftPad, rowSize, func(text []rune) geo.Size {
-			m, _ := bellui.MeasureTextFull(string(text), textSize, textStyle, textSource)
+			m, _ := cache.MeasureText(t, string(text), textSize, textStyle, textSource)
 			return m
 		}, currentBound != nil, carry)
 		if currentBound != nil {
@@ -125,7 +126,7 @@ func (t *RichText) shapeBlock(segs []RichTextSegment, maxWidth, innerPadding flo
 				end = len(runes)
 			}
 			text := string(runes[begin:end])
-			lastWidthSize, _ := bellui.MeasureTextFull(text, textSeg.size(), textSeg.Style.TextStyle, textSeg.Style.FontSource)
+			lastWidthSize, _ := cache.MeasureText(t, text, textSeg.size(), textSeg.Style.TextStyle, textSeg.Style.FontSource)
 			lastWidth := lastWidthSize.Width
 			if len(retBounds) == 1 {
 				wrapWidth -= lastWidth
@@ -270,7 +271,7 @@ func (t *RichText) computeBlockEstCharsPerRow(maxWidth float32) float32 {
 		}
 	}
 	size := t.Theme().Size(theme.SizeNameText)
-	w := bellui.MeasureText(string(runes), size, bellui.TextStyle{}).Width
+	w := measureText(t, string(runes), size, bellui.TextStyle{}).Width
 	if w <= 0 {
 		return 1
 	}

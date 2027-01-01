@@ -38,7 +38,7 @@ func (p *infProgressRenderer) MinSize() geo.Size {
 	th := p.progress.Theme()
 	innerPad2 := th.Size(theme.SizeNameInnerPadding) * 2
 	// this is to create the same size infinite progress bar as regular progress bar
-	text := bellui.MeasureText("100%", th.Size(theme.SizeNameText), bellui.TextStyle{})
+	text := measureText(p.progress, "100%", th.Size(theme.SizeNameText), bellui.TextStyle{})
 
 	return geo.NewSize(text.Width+innerPad2, text.Height+innerPad2)
 }

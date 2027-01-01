@@ -98,7 +98,7 @@ func (r *richCodeBlockRenderer) buildObjects() {
 	r.objects = nil
 	lines := splitTokensIntoLines(r.block.tokens)
 
-	lineHeight := bellui.MeasureText("Mg", textSize, monoStyle).Height
+	lineHeight := measureText(r.block, "Mg", textSize, monoStyle).Height
 	maxWidth := float32(0)
 	y := float32(0)
 
@@ -112,7 +112,7 @@ func (r *richCodeBlockRenderer) buildObjects() {
 			txt := canvas.NewText(tok.text, col)
 			txt.SetTextSize(textSize)
 			txt.SetTextStyle(monoStyle)
-			sz := bellui.MeasureText(tok.text, textSize, monoStyle)
+			sz := measureText(r.block, tok.text, textSize, monoStyle)
 			txt.Move(geo.NewPos(x, y))
 			txt.Resize(sz)
 			r.objects = append(r.objects, txt)

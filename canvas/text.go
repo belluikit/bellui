@@ -50,6 +50,7 @@ type textMeasureMemo struct {
 	style    bellui.TextStyle
 	source   bellui.Resource
 	gen      uint64
+	scope    string
 	size     geo.Size
 	baseline float32
 	seq      uint64 // counts the measurements taken
@@ -91,17 +92,17 @@ func (t *Text) HeightForWidth(float32) float32 { return t.MinSize().Height }
 // Since: 1.0
 func (t *Text) MinSizeWithBaseline() (geo.Size, float32) {
 	own.Check()
-	gen := cache.ThemeCacheGeneration()
-	if m := &t.measureMemo; t.measured && m.gen == gen &&
+	gen, scope := cache.ThemeCacheGeneration(), cache.WidgetScopeID(t)
+	if m := &t.measureMemo; t.measured && m.gen == gen && m.scope == scope &&
 		m.text == t.text && m.textSize == t.textSize &&
 		m.style == t.textStyle && m.source == t.fontSource {
 		return m.size, m.baseline
 	}
 
-	size, base := bellui.MeasureTextFull(t.text, t.textSize, t.textStyle, t.fontSource)
+	size, base := cache.MeasureText(t, t.text, t.textSize, t.textStyle, t.fontSource)
 	t.measureMemo = textMeasureMemo{
 		text: t.text, textSize: t.textSize, style: t.textStyle, source: t.fontSource,
-		gen: gen, size: size, baseline: base, seq: t.measureMemo.seq + 1,
+		gen: gen, scope: scope, size: size, baseline: base, seq: t.measureMemo.seq + 1,
 	}
 	t.measured = true
 	return size, base

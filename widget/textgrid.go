@@ -710,7 +710,7 @@ func (t *textGridContentRenderer) addRowsIfRequired() {
 
 func (t *textGridContentRenderer) updateCellSize() {
 	th := t.text.Theme()
-	size := bellui.MeasureText("M", th.Size(theme.SizeNameText), bellui.TextStyle{Monospace: true})
+	size := measureText(t.text, "M", th.Size(theme.SizeNameText), bellui.TextStyle{Monospace: true})
 
 	// round it for seamless background
 	size.Width = float32(math.Round(float64(size.Width)))

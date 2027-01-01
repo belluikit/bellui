@@ -264,7 +264,7 @@ func placeBidiRow(objs []core.CanvasObject, styled []paint.StyledRun) bidiPlacem
 		// in the row's order; a full stop the row moves away from its words
 		// splits the segment (#1444).
 		if anchor >= 0 {
-			if own, ok := drawnRuneLeft(objs[i], run.Runes, anchor); ok {
+			if own, ok := drawnRuneLeft(run.In, objs[i], run.Runes, anchor); ok {
 				rowLeft, _, _ := layout.RuneExtent(textOff + anchor)
 				x = rowLeft - own
 			}
@@ -337,12 +337,12 @@ func leftmostExtent(layout paint.LineLayout, lo, hi int) float32 {
 
 // drawnRuneLeft returns the x, from obj's left edge, at which obj draws rune k
 // of runes, when obj is the text object that draws exactly them.
-func drawnRuneLeft(obj core.CanvasObject, runes []rune, k int) (float32, bool) {
+func drawnRuneLeft(in, obj core.CanvasObject, runes []rune, k int) (float32, bool) {
 	txt, ok := obj.(*canvas.Text)
 	if !ok || txt.Text() != string(runes) {
 		return 0, false
 	}
-	face := paint.CachedFontFace(txt.TextStyle(), txt.FontSource(), nil)
+	face := paint.CachedFontFace(txt.TextStyle(), txt.FontSource(), in)
 	own := paint.LineVisualLayout(face.Fonts, runes, txt.TextSize(), txt.TextStyle())
 	l, _, ok := own.RuneExtent(k)
 	return l, ok

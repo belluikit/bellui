@@ -500,7 +500,7 @@ func (s *SpinBox) fieldMinWidth() float32 {
 		if math.IsInf(v, 0) || math.IsNaN(v) {
 			continue
 		}
-		widest = geo.Max(widest, bellui.MeasureText(s.format(v), textSize, s.entry.textStyle).Width)
+		widest = geo.Max(widest, measureText(s, s.format(v), textSize, s.entry.textStyle).Width)
 	}
 	if widest == 0 {
 		return 0

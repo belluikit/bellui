@@ -788,7 +788,7 @@ func (e *Entry) caretRect(row, col int, downstream bool) geo.Rectangle {
 	align := provider.rowResolveAlign(row, e.alignment)
 	if align != bellui.TextAlignLeading && e.content != nil {
 		rowText := provider.row(row)
-		textWidth := bellui.MeasureText(string(rowText), textSize, e.textStyle).Width + 2*innerPad
+		textWidth := measureText(e, string(rowText), textSize, e.textStyle).Width + 2*innerPad
 		containerWidth := e.content.Size().Width
 		if containerWidth > textWidth {
 			switch align {
@@ -4455,7 +4455,7 @@ func (r *entryContentRenderer) ensureCursorVisible() {
 	th := r.content.entry.Theme()
 	lineSpace := th.Size(theme.SizeNameLineSpacing)
 
-	letter := bellui.MeasureText("e", th.Size(theme.SizeNameText), r.content.entry.textStyle)
+	letter := measureText(r.content.entry, "e", th.Size(theme.SizeNameText), r.content.entry.textStyle)
 	padX := letter.Width*2 + lineSpace
 	padY := letter.Height - lineSpace
 	cx := r.cursor.Position().X

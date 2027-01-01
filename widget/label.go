@@ -542,7 +542,7 @@ func (l *Label) isTruncated() bool {
 	if sizeName == "" {
 		sizeName = theme.SizeNameText
 	}
-	textSize := bellui.MeasureText(l.text, th.Size(sizeName), l.textStyle)
+	textSize := measureText(l, l.text, th.Size(sizeName), l.textStyle)
 	innerPad := th.Size(theme.SizeNameInnerPadding)
 	return textSize.Width+innerPad*2 > l.Size().Width
 }

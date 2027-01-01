@@ -400,7 +400,7 @@ func (r *topAppBarRenderer) layoutTitle(x, room, height float32) {
 		runes := []rune(r.bar.title)
 		keep := 0
 		if room > 0 {
-			keep, _ = truncateLimit(r.bar.title, r.title, room, []rune{'…'})
+			keep, _ = truncateLimit(r.bar, r.bar.title, r.title, room, []rune{'…'})
 			keep = min(keep, len(runes))
 		}
 		// The shaper's measure and MinSize can disagree by a fraction of a

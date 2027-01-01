@@ -169,7 +169,7 @@ func (r *badgeRenderer) Layout(size geo.Size) {
 		r.dot.Hide()
 
 		pillH := iconBtnSize * badgePillHeightRatio
-		textSize := bellui.MeasureText(text, labelSmall, bellui.TextStyle{Bold: true})
+		textSize := measureText(r.badge, text, labelSmall, bellui.TextStyle{Bold: true})
 		badgeW := geo.Max(pillH, textSize.Width+badgeTextPadH)
 		badgeH := pillH
 
