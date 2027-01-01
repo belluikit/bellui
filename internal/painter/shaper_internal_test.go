@@ -89,6 +89,7 @@ func TestShaperKeepsWeightsOfAVariableFontApart(t *testing.T) {
 // or a font nothing uses any more would never be freed (#446, #1066).
 func TestSweepDropsIdleShapers(t *testing.T) {
 	skipWithoutBundledEmoji(t)
+	ReleaseFonts() // of a test app before this
 	ClearFontCache()
 	t.Cleanup(ClearFontCache)
 
