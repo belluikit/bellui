@@ -916,6 +916,36 @@ func float32ToFixed266(f float32) fixed.Int26_6 {
 	return fixed.Int26_6(float64(f) * (1 << 6))
 }
 
+// LineReach is how tall a line of text is, in parts: how far it reaches above the
+// baseline and below it, and the gap its font asks for between lines. A line that
+// holds the text of two others has the larger of each part, which their heights
+// alone don't tell.
+type LineReach struct{ Above, Below, Gap float32 }
+
+// Height returns the height of the line, at a line height scale of 1.
+func (r LineReach) Height() float32 { return r.Above + r.Below + r.Gap }
+
+// Union returns the reach of a line that holds the text of both.
+func (r LineReach) Union(o LineReach) LineReach {
+	return LineReach{Above: max(r.Above, o.Above), Below: max(r.Below, o.Below), Gap: max(r.Gap, o.Gap)}
+}
+
+// MeasureLineReach measures how tall text is as o draws it, like cache.MeasureText.
+// It remembers nothing.
+func MeasureLineReach(o core.CanvasObject, text string, fontSize float32, style bellui.TextStyle, source bellui.Resource) LineReach {
+	if source != nil || cache.WidgetScopeID(o) == "" {
+		o = nil // the app's font, or the one that was named
+	}
+	var advance float32
+	b := walkRuns(CachedFontFace(style, source, o).Fonts, text, float32ToFixed266(fontSize), style, &advance, 1,
+		func(shaping.Output, float32) {})
+	return LineReach{
+		Above: fixed266ToFloat32(b.Ascent),
+		Below: fixed266ToFloat32(-b.Descent),
+		Gap:   fixed266ToFloat32(b.Gap),
+	}
+}
+
 // renderedTextSizeIn is RenderedTextSize in the font of the theme o is in.
 func renderedTextSizeIn(o core.CanvasObject, text string, fontSize float32, style bellui.TextStyle) (size geo.Size, baseline float32) {
 	scope := cache.WidgetScopeID(o)
@@ -981,6 +1011,15 @@ func resolveLanguage(style bellui.TextStyle) language.Language {
 func walkString(faces shaping.Fontmap, s string, textSize fixed.Int26_6, style bellui.TextStyle, advance *float32, scale float32,
 	cb func(run shaping.Output, x float32),
 ) (size geo.Size, base float32) {
+	lineBounds := walkRuns(faces, s, textSize, style, advance, scale, cb)
+	lineHeight := fixed266ToFloat32(lineBounds.LineThickness()) * style.ResolvedLineHeightScale()
+	return geo.NewSize(*advance, lineHeight), fixed266ToFloat32(lineBounds.Ascent)
+}
+
+// walkRuns is walkString, returning the bounds of the line.
+func walkRuns(faces shaping.Fontmap, s string, textSize fixed.Int26_6, style bellui.TextStyle, advance *float32, scale float32,
+	cb func(run shaping.Output, x float32),
+) shaping.Bounds {
 	s = strings.ReplaceAll(s, "\r", "")
 	// walkString shapes a single visual line; multi-line widgets split on '\n'
 	// before calling it (see splitLines). Any '\n' that reaches here belongs to a
@@ -1078,13 +1117,7 @@ func walkString(faces shaping.Fontmap, s string, textSize fixed.Int26_6, style b
 	}
 
 	*advance = x
-
-	lineHeight := fixed266ToFloat32(lineBounds.LineThickness())
-	if lhs := style.ResolvedLineHeightScale(); lhs != 1.0 {
-		lineHeight *= lhs
-	}
-	return geo.NewSize(*advance, lineHeight),
-		fixed266ToFloat32(lineBounds.Ascent)
+	return lineBounds
 }
 
 // tabPieces splits a run at its tabs into the runs between them, in logical
