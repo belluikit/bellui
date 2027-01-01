@@ -60,10 +60,37 @@ func singleInstanceBind(id string, deliver func(args []string)) (primary bool, c
 	go serveWindows(l, deliver)
 
 	closer = func() {
-		_ = l.Close()
+		closePipe(l)
 		windows.CloseHandle(handle)
 	}
 	return true, closer, nil
+}
+
+// How long closePipe waits before it closes the listener again, and how often it
+// does before it gives up, so that an app can always quit.
+const (
+	closePipeAgain = 100 * time.Millisecond
+	closePipeTries = 20
+)
+
+// closePipe closes l, again if it has to. A Close of go-winio's sends its listener
+// one signal and waits for it to end. If a launch connects and leaves at that
+// moment, the listener can take the signal and go on, and that Close never returns
+// (#19). The next signal ends it, and then every Close returns.
+func closePipe(l net.Listener) {
+	closed := make(chan struct{}, closePipeTries)
+	for range closePipeTries {
+		go func() {
+			_ = l.Close()
+			closed <- struct{}{}
+		}()
+		select {
+		case <-closed:
+			return
+		case <-time.After(closePipeAgain):
+		}
+	}
+	bellui.LogError("The single-instance pipe did not close", nil)
 }
 
 // serveWindows accepts forwarding connections and delivers their arguments.

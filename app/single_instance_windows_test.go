@@ -3,7 +3,10 @@
 package app
 
 import (
+	"net"
+	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -113,6 +116,73 @@ func TestSingleInstance_RaceConvergence(t *testing.T) {
 	for _, c := range closers {
 		if c != nil {
 			c()
+		}
+	}
+}
+
+// The app quits while other launches connect and leave. Closing go-winio's listener
+// once hung in some of these rounds (#19).
+func TestSingleInstance_ClosesWhileLaunchesConnect(t *testing.T) {
+	const launches = 250
+	for end, round := time.Now().Add(10*time.Second), 0; time.Now().Before(end); round++ {
+		id := "com.example.si-close-" + strconv.Itoa(round)
+		primary, closer, err := singleInstanceBind(id, func([]string) {})
+		require.NoError(t, err)
+		require.True(t, primary)
+
+		var stop atomic.Bool
+		var wg sync.WaitGroup
+		for range launches {
+			wg.Go(func() {
+				for !stop.Load() {
+					timeout := 50 * time.Millisecond
+					if conn, err := winio.DialPipe(pipeNameFor(id), &timeout); err == nil {
+						conn.Close()
+					}
+				}
+			})
+		}
+		time.Sleep(time.Duration(round%7) * 300 * time.Microsecond)
+
+		closed := make(chan struct{})
+		go func() {
+			closer()
+			close(closed)
+		}()
+		select {
+		case <-closed:
+		case <-time.After(5 * time.Second):
+			stop.Store(true)
+			t.Fatalf("the app hung while it quit, in round %d", round)
+		}
+		stop.Store(true)
+		wg.Wait()
+	}
+}
+
+// stubbornListener takes as many closes as need says before one returns.
+type stubbornListener struct {
+	net.Listener
+	need, got atomic.Int32
+	done      chan struct{}
+}
+
+func (l *stubbornListener) Close() error {
+	if l.got.Add(1) == l.need.Load() {
+		close(l.done)
+	}
+	<-l.done
+	return nil
+}
+
+func TestClosePipe(t *testing.T) {
+	for need, want := range map[int32]int32{1: 1, 2: 2, closePipeTries + 1: closePipeTries} {
+		l := &stubbornListener{done: make(chan struct{})}
+		l.need.Store(need)
+		closePipe(l) // returns, whatever the listener does
+		assert.Equal(t, want, l.got.Load(), "closes, for a listener that needs %d", need)
+		if need > closePipeTries {
+			close(l.done)
 		}
 	}
 }
