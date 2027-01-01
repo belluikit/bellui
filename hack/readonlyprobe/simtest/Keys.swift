@@ -1,7 +1,7 @@
 import XCTest
 
 // Presses the keys of a hardware keyboard in hack/readonlyprobe, which must be
-// in front. KEYS is a list separated by ";", one step each:
+// in front, or in the app APP names. KEYS is a list separated by ";", one step each:
 //
 //	tap:X:Y  hold:X:Y      touch a point, in points
 //	text:abc               type letters, one key at a time
@@ -13,7 +13,8 @@ import XCTest
 // Each step prints "KEYS <time> done <step>", for run.sh to put beside the
 // probe's own log.
 final class Keys: XCTestCase {
-    let app = XCUIApplication(bundleIdentifier: "io.bellui.readonlyprobe")
+    let app = XCUIApplication(
+        bundleIdentifier: ProcessInfo.processInfo.environment["APP"] ?? "io.bellui.readonlyprobe")
     let named: [String: XCUIKeyboardKey] = [
         "tab": .tab, "left": .leftArrow, "right": .rightArrow, "up": .upArrow, "down": .downArrow,
     ]

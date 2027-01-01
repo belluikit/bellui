@@ -1079,9 +1079,26 @@ static UIResponder *belluiFoundResponder;
 }
 @end
 
+// belluiHoldsFirstResponder reports whether view or a view inside it is first
+// responder.
+static BOOL belluiHoldsFirstResponder(UIView *view) {
+    if (view.isFirstResponder) {
+        return YES;
+    }
+    for (UIView *sub in view.subviews) {
+        if (belluiHoldsFirstResponder(sub)) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 // belluiClaimKeys makes the key view first responder if nothing is: a field's
-// input view or a web view that has the native focus keeps it. With none, the
-// action below reaches the window or the app, which are not first responder.
+// input view or a web view that has the native focus keeps it. The action below
+// goes to the first responder, or up from it if it refuses, as the view inside a
+// WKWebView does. So one that answers may only hold the first responder: with
+// that missed, a page's field lost the keyboard as soon as it was tapped (#2302).
+// With no first responder it reaches the window or the app.
 static void belluiClaimKeys(void) {
     GoAppAppDelegate *appDelegate = (GoAppAppDelegate *)[[UIApplication sharedApplication] delegate];
     UIView *keys = appDelegate.controller.keyView;
@@ -1092,7 +1109,8 @@ static void belluiClaimKeys(void) {
     [[UIApplication sharedApplication] sendAction:@selector(belluiFindFirstResponder:) to:nil from:nil forEvent:nil];
     UIResponder *current = belluiFoundResponder;
     belluiFoundResponder = nil;
-    if (current != nil && current.isFirstResponder) {
+    if (current.isFirstResponder ||
+        ([current isKindOfClass:[UIView class]] && belluiHoldsFirstResponder((UIView *)current))) {
         return;
     }
     [keys becomeFirstResponder];
