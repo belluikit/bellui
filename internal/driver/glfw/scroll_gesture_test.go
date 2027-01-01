@@ -58,6 +58,9 @@ func phases(scrolls []event.ScrollEvent) []event.ScrollPhase {
 // beginning. A ScrollEnder is told when the fingers lift, once, before the
 // coast (#391).
 func TestWindow_ScrollGesturePhases(t *testing.T) {
+	if onLoop(t, TestWindow_ScrollGesturePhases) {
+		return
+	}
 	target := &enderTarget{gestureTarget: newGestureTarget()}
 	w := keyWindow(target)
 	w.mousePos = geo.NewPos(50, 50)
@@ -98,6 +101,9 @@ func TestWindow_ScrollGesturePhases(t *testing.T) {
 // A Scrollable that is not a ScrollEnder sees the same scrolls and nothing
 // else: no scroll without movement.
 func TestWindow_ScrollGestureLeavesPlainScrollablesAlone(t *testing.T) {
+	if onLoop(t, TestWindow_ScrollGestureLeavesPlainScrollablesAlone) {
+		return
+	}
 	target := newGestureTarget()
 	w := keyWindow(target)
 	w.mousePos = geo.NewPos(50, 50)
@@ -112,6 +118,9 @@ func TestWindow_ScrollGestureLeavesPlainScrollablesAlone(t *testing.T) {
 // A trackpad pinch goes to the Pinchable under the pointer when it began,
 // each step at the pointer, and ends there (#391).
 func TestWindow_TrackpadPinch(t *testing.T) {
+	if onLoop(t, TestWindow_TrackpadPinch) {
+		return
+	}
 	target := newGestureTarget()
 	w := keyWindow(target)
 	w.mousePos = geo.NewPos(50, 60)
@@ -139,10 +148,13 @@ func TestWindow_TrackpadPinch(t *testing.T) {
 // ctrl+wheel over a Pinchable pinches it instead of scrolling, a notch zooming
 // by a tenth, and the pinch ends a moment after the last step (#391).
 func TestWindow_CtrlWheelPinches(t *testing.T) {
+	if onLoop(t, TestWindow_CtrlWheelPinches) {
+		return
+	}
 	var ends []func()
 	old := afterWheelPinchStep
 	afterWheelPinchStep = func(f func()) { ends = append(ends, f) }
-	t.Cleanup(func() { afterWheelPinchStep = old })
+	afterTest(t, func() { afterWheelPinchStep = old })
 
 	target := newGestureTarget()
 	w := keyWindow(target)
@@ -176,6 +188,9 @@ func TestWindow_CtrlWheelPinches(t *testing.T) {
 
 // ctrl+wheel over something that does not pinch still scrolls it.
 func TestWindow_CtrlWheelScrollsWhereNothingPinches(t *testing.T) {
+	if onLoop(t, TestWindow_CtrlWheelScrollsWhereNothingPinches) {
+		return
+	}
 	target := &scrollOnly{gestureTarget: newGestureTarget()}
 	w := keyWindow(target)
 	w.mousePos = geo.NewPos(50, 50)

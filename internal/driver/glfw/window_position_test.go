@@ -14,9 +14,12 @@ import (
 )
 
 func TestWindow_RequestPosition(t *testing.T) {
+	if onLoop(t, TestWindow_RequestPosition) {
+		return
+	}
 	w := createWindow("Test")
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.RequestPosition(120, 130)
 
 		x, y := w.Position()
@@ -26,8 +29,11 @@ func TestWindow_RequestPosition(t *testing.T) {
 }
 
 func TestWindow_RequestPosition_BeforeCreate(t *testing.T) {
+	if onLoop(t, TestWindow_RequestPosition_BeforeCreate) {
+		return
+	}
 	var w *window
-	runOnMain(func() {
+	inLoop(func() {
 		w = d.CreateWindow("TestPos").(*window)
 		w.RequestPosition(140, 160) // no view yet — stored and applied at create
 		w.create()
@@ -39,10 +45,13 @@ func TestWindow_RequestPosition_BeforeCreate(t *testing.T) {
 }
 
 func TestWindow_OnMoved(t *testing.T) {
+	if onLoop(t, TestWindow_OnMoved) {
+		return
+	}
 	w := createWindow("Test")
 
 	var gotX, gotY, calls int
-	runOnMain(func() {
+	inLoop(func() {
 		w.SetOnMoved(func(x, y int) {
 			gotX, gotY = x, y
 			calls++
@@ -73,8 +82,11 @@ func TestWindow_OnMoved(t *testing.T) {
 }
 
 func TestWindow_RequestAlwaysOnTop(t *testing.T) {
+	if onLoop(t, TestWindow_RequestAlwaysOnTop) {
+		return
+	}
 	var w *window
-	runOnMain(func() {
+	inLoop(func() {
 		w = d.CreateWindow("TestOnTop").(*window)
 		w.RequestAlwaysOnTop() // before create/Show, as documented
 		w.create()
@@ -85,8 +97,11 @@ func TestWindow_RequestAlwaysOnTop(t *testing.T) {
 }
 
 func TestWindow_SetParent(t *testing.T) {
+	if onLoop(t, TestWindow_SetParent) {
+		return
+	}
 	var parent, child *window
-	runOnMain(func() {
+	inLoop(func() {
 		parent = d.CreateWindow("TestParent").(*window)
 		parent.create()
 		parent.viewport.Show()
@@ -108,8 +123,11 @@ func TestWindow_SetParent(t *testing.T) {
 }
 
 func TestWindow_SetModal(t *testing.T) {
+	if onLoop(t, TestWindow_SetModal) {
+		return
+	}
 	var parent, child *window
-	runOnMain(func() {
+	inLoop(func() {
 		parent = d.CreateWindow("TestModalParent").(*window)
 		parent.create()
 		parent.viewport.Show()
@@ -138,8 +156,11 @@ func TestWindow_SetModal(t *testing.T) {
 }
 
 func TestWindow_ModalRefCount(t *testing.T) {
+	if onLoop(t, TestWindow_ModalRefCount) {
+		return
+	}
 	var parent, c1, c2 *window
-	runOnMain(func() {
+	inLoop(func() {
 		parent = d.CreateWindow("RefParent").(*window)
 		c1 = d.CreateWindow("RefChild1").(*window)
 		c2 = d.CreateWindow("RefChild2").(*window)
@@ -169,12 +190,15 @@ func TestWindow_ModalRefCount(t *testing.T) {
 }
 
 func TestGLDriver_Screens(t *testing.T) {
+	if onLoop(t, TestGLDriver_Screens) {
+		return
+	}
 	// Verify that the glfw driver implements the desktop extensions.
 	var driver bellui.Driver = d
 	sd, ok := driver.(desktop.ScreensDriver)
 	assert.True(t, ok)
 
-	runOnMain(func() {
+	inLoop(func() {
 		screens := sd.Screens()
 		if !assert.NotEmpty(t, screens) {
 			return

@@ -18,13 +18,16 @@ import (
 // while a real key press never reaches the window. This one sends the key
 // through the application.
 func TestWindow_CtrlTabArrivesThroughAppKit(t *testing.T) {
+	if onLoop(t, TestWindow_CtrlTabArrivesThroughAppKit) {
+		return
+	}
 	w := createWindow("Test")
 	before, entry, after := widget.NewButton("before", nil), widget.NewMultiLineEntry(), widget.NewButton("after", nil)
 	w.SetContent(container.NewVBox(before, entry, after))
 	repaintWindow(w)
 
 	send := func(shift bool) (focused event.Focusable) {
-		runOnMain(func() {
+		inLoop(func() {
 			w.window.canvas.Focus(entry)
 			testSendCtrlTab(w.window.viewport.GetCocoaWindow(), shift)
 			focused = w.window.canvas.Focused()
@@ -39,21 +42,24 @@ func TestWindow_CtrlTabArrivesThroughAppKit(t *testing.T) {
 // A menu item with the shortcut gets it, except from a widget that keeps Tab,
 // which would trap the keyboard (#340).
 func TestWindow_CtrlTabMenuItem(t *testing.T) {
+	if onLoop(t, TestWindow_CtrlTabMenuItem) {
+		return
+	}
 	w := createWindow("Test")
 	entry, button := widget.NewMultiLineEntry(), widget.NewButton("after", nil)
 	w.SetContent(container.NewVBox(entry, button))
 	chosen := 0
 	item := bellui.NewMenuItem("Next", func() { chosen++ })
 	item.Shortcut = &desktop.CustomShortcut{KeyName: event.KeyTab, Modifier: event.KeyModifierControl}
-	runOnMain(func() { w.window.SetMainMenu(bellui.NewMainMenu(bellui.NewMenu("Go", item))) })
+	inLoop(func() { w.window.SetMainMenu(bellui.NewMainMenu(bellui.NewMenu("Go", item))) })
 	repaintWindow(w)
 
 	send := func(from event.Focusable) {
-		runOnMain(func() {
+		inLoop(func() {
 			w.window.canvas.Focus(from)
 			testSendCtrlTab(w.window.viewport.GetCocoaWindow(), false)
 		})
-		runOnMain(func() {}) // the menu may queue its action
+		inLoop(func() {}) // the menu may queue its action
 	}
 	send(button)
 	assert.Equal(t, 1, chosen, "the menu item gets it")

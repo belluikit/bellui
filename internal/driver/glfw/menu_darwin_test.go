@@ -23,16 +23,19 @@ import (
 // is what keeps the app menu (and its Quit ⌘Q) present now that GLFW's
 // createMenuBar() is suppressed via GLFW_COCOA_MENUBAR=false.
 func TestDarwinMenu_belluiOwnsMainMenu(t *testing.T) {
+	if onLoop(t, TestDarwinMenu_belluiOwnsMainMenu) {
+		return
+	}
 	setExceptionCallback(func(msg string) { t.Error("Obj-C exception:", msg) })
 	defer setExceptionCallback(nil)
 
-	runOnMain(func() {
+	inLoop(func() {
 		resetMainMenu()
 	})
 	w := createWindow("Test")
 
 	menu := bellui.NewMenu("File", bellui.NewMenuItem("New", func() {}))
-	runOnMain(func() {
+	inLoop(func() {
 		setupNativeMenu(w.window, bellui.NewMainMenu(menu))
 	})
 
@@ -66,10 +69,13 @@ func TestDarwinMenu_belluiOwnsMainMenu(t *testing.T) {
 }
 
 func TestDarwinMenu(t *testing.T) {
+	if onLoop(t, TestDarwinMenu) {
+		return
+	}
 	setExceptionCallback(func(msg string) { t.Error("Obj-C exception:", msg) })
 	defer setExceptionCallback(nil)
 
-	runOnMain(func() {
+	inLoop(func() {
 		resetMainMenu()
 	})
 
@@ -113,7 +119,7 @@ func TestDarwinMenu(t *testing.T) {
 	menuSettings := bellui.NewMenu("Settings", itemSettings, bellui.NewMenuItemSeparator(), itemMoreSetings)
 
 	mainMenu := bellui.NewMainMenu(menuFile, menuHelp, menuMore, menuSettings)
-	runOnMain(func() {
+	inLoop(func() {
 		setupNativeMenu(w.window, mainMenu)
 	})
 
@@ -187,10 +193,13 @@ func TestDarwinMenu(t *testing.T) {
 // ChildMenu is empty (or separators-only) must not get a native NSMenu attached —
 // a stray empty submenu is one of the concrete triggers of the use-after-free.
 func TestDarwinMenu_emptySubmenuNotAttached(t *testing.T) {
+	if onLoop(t, TestDarwinMenu_emptySubmenuNotAttached) {
+		return
+	}
 	setExceptionCallback(func(msg string) { t.Error("Obj-C exception:", msg) })
 	defer setExceptionCallback(nil)
 
-	runOnMain(func() {
+	inLoop(func() {
 		resetMainMenu()
 	})
 	w := createWindow("Test")
@@ -204,7 +213,7 @@ func TestDarwinMenu_emptySubmenuNotAttached(t *testing.T) {
 	itemFilled.ChildMenu = bellui.NewMenu("", bellui.NewMenuItem("Child", func() {}))
 
 	menu := bellui.NewMenu("File", itemReal, itemEmpty, itemSepOnly, itemFilled)
-	runOnMain(func() {
+	inLoop(func() {
 		setupNativeMenu(w.window, bellui.NewMainMenu(menu))
 	})
 
@@ -223,10 +232,13 @@ func TestDarwinMenu_emptySubmenuNotAttached(t *testing.T) {
 // retain-then-deferred-release lifecycle to catch any imbalance (double free / leak
 // surfacing as an Obj-C exception) in menu teardown.
 func TestDarwinMenu_rebuildRetainsObjects(t *testing.T) {
+	if onLoop(t, TestDarwinMenu_rebuildRetainsObjects) {
+		return
+	}
 	setExceptionCallback(func(msg string) { t.Error("Obj-C exception:", msg) })
 	defer setExceptionCallback(nil)
 
-	runOnMain(func() {
+	inLoop(func() {
 		resetMainMenu()
 	})
 	w := createWindow("Test")
@@ -240,7 +252,7 @@ func TestDarwinMenu_rebuildRetainsObjects(t *testing.T) {
 
 	for i := 0; i < 5; i++ {
 		mainMenu := build(fmt.Sprintf("%d", i))
-		runOnMain(func() {
+		inLoop(func() {
 			setupNativeMenu(w.window, mainMenu)
 		})
 		mm := testDarwinMainMenu()
@@ -250,6 +262,9 @@ func TestDarwinMenu_rebuildRetainsObjects(t *testing.T) {
 }
 
 func TestDarwinMenu_specialKeyShortcuts(t *testing.T) {
+	if onLoop(t, TestDarwinMenu_specialKeyShortcuts) {
+		return
+	}
 	setExceptionCallback(func(msg string) { t.Error("Obj-C exception:", msg) })
 	defer setExceptionCallback(nil)
 
@@ -370,8 +385,8 @@ func TestDarwinMenu_specialKeyShortcuts(t *testing.T) {
 			wantKey: "\uf700", // NSUpArrowFunctionKey
 		},
 	} {
-		t.Run(name, func(t *testing.T) {
-			runOnMain(func() {
+		runOnLoop(t, name, func(t *testing.T) {
+			inLoop(func() {
 				resetMainMenu()
 			})
 			w := createWindow("Test")
@@ -379,7 +394,7 @@ func TestDarwinMenu_specialKeyShortcuts(t *testing.T) {
 			item.Shortcut = &desktop.CustomShortcut{KeyName: tt.key, Modifier: event.KeyModifierShortcutDefault}
 			menu := bellui.NewMenu("Special", item)
 			mainMenu := bellui.NewMainMenu(menu)
-			runOnMain(func() {
+			inLoop(func() {
 				setupNativeMenu(w.window, mainMenu)
 			})
 
@@ -459,10 +474,13 @@ func resetMainMenu() {
 // menu generation to appear, which is why an app only hits it when it replaces
 // its main menu (belluikit/studio#5).
 func TestDarwinMenu_separatorOwnedLikeOtherItems(t *testing.T) {
+	if onLoop(t, TestDarwinMenu_separatorOwnedLikeOtherItems) {
+		return
+	}
 	setExceptionCallback(func(msg string) { t.Error("Obj-C exception:", msg) })
 	defer setExceptionCallback(nil)
 
-	runOnMain(func() {
+	inLoop(func() {
 		resetMainMenu()
 	})
 	w := createWindow("Test")
@@ -475,7 +493,7 @@ func TestDarwinMenu_separatorOwnedLikeOtherItems(t *testing.T) {
 	))
 	// Bracketed by a pool so the separator's own pending autorelease is
 	// settled before the counts are read.
-	runOnMain(func() {
+	inLoop(func() {
 		testPushAutoreleasePool()
 		setupNativeMenu(w.window, mainMenu)
 		testPopAutoreleasePool()

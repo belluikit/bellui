@@ -44,6 +44,9 @@ func TestCursors_EveryStandardShapeResolves(t *testing.T) {
 // corner is drawn last. The corner is deliberately not Hoverable itself (#263
 // keeps it drag-only), so nothing else pins this down.
 func TestWindow_CursorInnerWindowCorner(t *testing.T) {
+	if onLoop(t, TestWindow_CursorInnerWindowCorner) {
+		return
+	}
 	w := createWindow("Test")
 	// The entry fills the inner window's content area, corner included, and
 	// carries a cursor of its own — so the corner has to win to be seen.

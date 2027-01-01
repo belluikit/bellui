@@ -56,6 +56,9 @@ func (w *window) press(key event.KeyName, mods event.KeyModifier) {
 }
 
 func TestWindow_EscapeThenTabLeavesWidgetThatKeepsTab(t *testing.T) {
+	if onLoop(t, TestWindow_EscapeThenTabLeavesWidgetThatKeepsTab) {
+		return
+	}
 	before, after := &escFocusable{name: "before"}, &escFocusable{name: "after"}
 	field := &escKeepsTab{}
 	w := keyWindow(before, field, after)
@@ -92,6 +95,9 @@ func TestWindow_EscapeThenTabLeavesWidgetThatKeepsTab(t *testing.T) {
 // field that keeps Tab inside the dialog: the Escape that closes the dialog
 // must not also free the next Tab in the field underneath it.
 func TestWindow_EscapeClosesAPopUpBeforeItFreesTab(t *testing.T) {
+	if onLoop(t, TestWindow_EscapeClosesAPopUpBeforeItFreesTab) {
+		return
+	}
 	field := &escKeepsTab{}
 	after := &escFocusable{name: "after"}
 	w := keyWindow(field, after)
@@ -120,6 +126,9 @@ func TestWindow_EscapeClosesAPopUpBeforeItFreesTab(t *testing.T) {
 // an unnamed modifier has; the character that follows is what cancels the way
 // out. And a held Escape's repeats do not undo the press.
 func TestWindow_EscapeThenTabEdges(t *testing.T) {
+	if onLoop(t, TestWindow_EscapeThenTabEdges) {
+		return
+	}
 	field := &escKeepsTab{}
 	after := &escFocusable{name: "after"}
 	w := keyWindow(field, after)
@@ -151,6 +160,9 @@ func TestWindow_EscapeThenTabEdges(t *testing.T) {
 
 // Leaving the window, or the browser tab, between Escape and Tab cancels it.
 func TestWindow_EscapeThenFocusLossKeepsTab(t *testing.T) {
+	if onLoop(t, TestWindow_EscapeThenFocusLossKeepsTab) {
+		return
+	}
 	field := &escKeepsTab{}
 	after := &escFocusable{name: "after"}
 	w := keyWindow(field, after)

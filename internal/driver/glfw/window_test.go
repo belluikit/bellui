@@ -17,6 +17,7 @@ import (
 	"github.com/belluikit/bellui/v2/driver/desktop"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/driver/common"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	internalTest "github.com/belluikit/bellui/v2/internal/test"
@@ -53,7 +54,7 @@ func TestMain(m *testing.M) {
 		<-waitForStart
 		time.Sleep(time.Millisecond * 100)
 
-		initMainMenu()
+		runOnMain(initMainMenu)
 		os.Exit(m.Run())
 	}()
 
@@ -67,6 +68,9 @@ func TestMain(m *testing.M) {
 }
 
 func TestGLDriver_CreateWindow(t *testing.T) {
+	if onLoop(t, TestGLDriver_CreateWindow) {
+		return
+	}
 	w := createWindow("Test")
 
 	assert.Equal(t, 1, w.viewport.GetAttrib(glfw.Decorated))
@@ -75,13 +79,19 @@ func TestGLDriver_CreateWindow(t *testing.T) {
 }
 
 func TestGLDriver_CreateWindow_EmptyTitle(t *testing.T) {
+	if onLoop(t, TestGLDriver_CreateWindow_EmptyTitle) {
+		return
+	}
 	w := createWindow("")
 	assert.Equal(t, w.Title(), "Bellui Application")
 }
 
 func TestGLDriver_CreateSplashWindow(t *testing.T) {
+	if onLoop(t, TestGLDriver_CreateSplashWindow) {
+		return
+	}
 	var w *window
-	runOnMain(func() { // tests launch in a different context
+	inLoop(func() { // tests launch in a different context
 		w = d.CreateSplashWindow().(*window)
 		w.create()
 	})
@@ -97,6 +107,9 @@ func TestGLDriver_CreateSplashWindow(t *testing.T) {
 }
 
 func TestWindow_MinSize_Fixed(t *testing.T) {
+	if onLoop(t, TestWindow_MinSize_Fixed) {
+		return
+	}
 	w := createWindow("Test")
 	r := canvas.NewRectangle(color.White)
 	minSize := geo.NewSize(100, 100)
@@ -107,7 +120,7 @@ func TestWindow_MinSize_Fixed(t *testing.T) {
 	assertCanvasSize(t, w, minSizePlusPadding)
 
 	w = createWindow("Test")
-	runOnMain(func() {
+	inLoop(func() {
 		r.SetMinSize(geo.NewSize(100, 100))
 	})
 	w.SetFixedSize(true)
@@ -116,6 +129,9 @@ func TestWindow_MinSize_Fixed(t *testing.T) {
 }
 
 func TestWindow_ToggleMainMenuByKeyboard(t *testing.T) {
+	if onLoop(t, TestWindow_ToggleMainMenuByKeyboard) {
+		return
+	}
 	w := createWindow("Test")
 	c := w.Canvas()
 	m := bellui.NewMainMenu(bellui.NewMenu("File"), bellui.NewMenu("Edit"), bellui.NewMenu("Help"))
@@ -132,7 +148,7 @@ func TestWindow_ToggleMainMenuByKeyboard(t *testing.T) {
 	}
 
 	require.False(t, menuBar.IsActive())
-	t.Run("toggle via left Alt", func(t *testing.T) {
+	runOnLoop(t, "toggle via left Alt", func(t *testing.T) {
 		w.keyPressed(w.viewport, glfw.KeyLeftAlt, 0, glfw.Press, altPressingMod)
 		assert.False(t, menuBar.IsActive())
 		w.keyPressed(w.viewport, glfw.KeyLeftAlt, 0, glfw.Release, altReleasingMod)
@@ -145,7 +161,7 @@ func TestWindow_ToggleMainMenuByKeyboard(t *testing.T) {
 	})
 
 	require.False(t, menuBar.IsActive())
-	t.Run("toggle via right Alt", func(t *testing.T) {
+	runOnLoop(t, "toggle via right Alt", func(t *testing.T) {
 		w.keyPressed(w.viewport, glfw.KeyRightAlt, 0, glfw.Press, altPressingMod)
 		assert.False(t, menuBar.IsActive())
 		w.keyPressed(w.viewport, glfw.KeyRightAlt, 0, glfw.Release, altReleasingMod)
@@ -158,7 +174,7 @@ func TestWindow_ToggleMainMenuByKeyboard(t *testing.T) {
 	})
 
 	require.False(t, menuBar.IsActive())
-	t.Run("press non-special key after pressing Alt and release it before releasing Alt", func(t *testing.T) {
+	runOnLoop(t, "press non-special key after pressing Alt and release it before releasing Alt", func(t *testing.T) {
 		w.keyPressed(w.viewport, glfw.KeyLeftAlt, 0, glfw.Press, altPressingMod)
 		assert.False(t, menuBar.IsActive())
 		w.keyPressed(w.viewport, glfw.KeyA, 0, glfw.Press, glfw.ModAlt)
@@ -179,7 +195,7 @@ func TestWindow_ToggleMainMenuByKeyboard(t *testing.T) {
 		"right super":   {key: glfw.KeyRightSuper, mod: glfw.ModSuper},
 	} {
 		require.False(t, menuBar.IsActive())
-		t.Run("press and release "+name+" after pressing Alt and before releasing it", func(t *testing.T) {
+		runOnLoop(t, "press and release "+name+" after pressing Alt and before releasing it", func(t *testing.T) {
 			w.keyPressed(w.viewport, glfw.KeyLeftAlt, 0, glfw.Press, altPressingMod)
 			assert.False(t, menuBar.IsActive())
 			w.keyPressed(w.viewport, tt.key, 0, glfw.Press, glfw.ModAlt|tt.mod)
@@ -189,7 +205,7 @@ func TestWindow_ToggleMainMenuByKeyboard(t *testing.T) {
 		})
 
 		require.False(t, menuBar.IsActive())
-		t.Run("press "+name+" before pressing Alt and release it before releasing Alt", func(t *testing.T) {
+		runOnLoop(t, "press "+name+" before pressing Alt and release it before releasing Alt", func(t *testing.T) {
 			w.keyPressed(w.viewport, tt.key, 0, glfw.Press, tt.mod)
 			w.keyPressed(w.viewport, glfw.KeyLeftAlt, 0, glfw.Press, tt.mod|altPressingMod)
 			assert.False(t, menuBar.IsActive())
@@ -199,7 +215,7 @@ func TestWindow_ToggleMainMenuByKeyboard(t *testing.T) {
 		})
 
 		require.False(t, menuBar.IsActive())
-		t.Run("press "+name+" after pressing Alt and release it after releasing Alt", func(t *testing.T) {
+		runOnLoop(t, "press "+name+" after pressing Alt and release it after releasing Alt", func(t *testing.T) {
 			w.keyPressed(w.viewport, glfw.KeyLeftAlt, 0, glfw.Press, altPressingMod)
 			assert.False(t, menuBar.IsActive())
 			w.keyPressed(w.viewport, tt.key, 0, glfw.Press, glfw.ModAlt|tt.mod)
@@ -209,7 +225,7 @@ func TestWindow_ToggleMainMenuByKeyboard(t *testing.T) {
 		})
 
 		require.False(t, menuBar.IsActive())
-		t.Run("press "+name+" before pressing Alt and release it after releasing Alt", func(t *testing.T) {
+		runOnLoop(t, "press "+name+" before pressing Alt and release it after releasing Alt", func(t *testing.T) {
 			w.keyPressed(w.viewport, tt.key, 0, glfw.Press, tt.mod)
 			w.keyPressed(w.viewport, glfw.KeyLeftAlt, 0, glfw.Press, tt.mod|altPressingMod)
 			assert.False(t, menuBar.IsActive())
@@ -220,7 +236,7 @@ func TestWindow_ToggleMainMenuByKeyboard(t *testing.T) {
 	}
 
 	require.False(t, menuBar.IsActive())
-	t.Run("toggle via Escape", func(t *testing.T) {
+	runOnLoop(t, "toggle via Escape", func(t *testing.T) {
 		w.keyPressed(w.viewport, glfw.KeyEscape, 0, glfw.Press, 0)
 		assert.False(t, menuBar.IsActive())
 		w.keyPressed(w.viewport, glfw.KeyEscape, 0, glfw.Release, 0)
@@ -235,7 +251,7 @@ func TestWindow_ToggleMainMenuByKeyboard(t *testing.T) {
 		assert.False(t, menuBar.IsActive())
 	})
 
-	t.Run("when canvas has no menu", func(t *testing.T) {
+	runOnLoop(t, "when canvas has no menu", func(t *testing.T) {
 		w = createWindow("Test")
 		w.SetContent(canvas.NewRectangle(color.Black))
 
@@ -246,6 +262,9 @@ func TestWindow_ToggleMainMenuByKeyboard(t *testing.T) {
 }
 
 func TestWindow_Cursor(t *testing.T) {
+	if onLoop(t, TestWindow_Cursor) {
+		return
+	}
 	w := createWindow("Test")
 	e := widget.NewEntry()
 	u, _ := url.Parse("https://testing.bellui")
@@ -274,6 +293,9 @@ func TestWindow_Cursor(t *testing.T) {
 }
 
 func TestWindow_HandleHoverable(t *testing.T) {
+	if onLoop(t, TestWindow_HandleHoverable) {
+		return
+	}
 	w := createWindow("Test")
 	h1 := &hoverableObject{Rectangle: canvas.NewRectangle(color.White)}
 	h1.SetMinSize(geo.NewSize(10, 10))
@@ -283,12 +305,12 @@ func TestWindow_HandleHoverable(t *testing.T) {
 	w.Resize(geo.NewSize(30, 20))
 
 	repaintWindow(w)
-	runOnMain(func() {
+	inLoop(func() {
 		require.Equal(t, geo.NewPos(0, 0), h1.Position())
 		require.Equal(t, geo.NewPos(14, 0), h2.Position())
 	})
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 9, 9)
 		assert.Equal(t, &event.HoverEvent{PointEvent: event.PointEvent{
 			Position:         geo.NewPos(5, 5),
@@ -327,8 +349,11 @@ func TestWindow_HandleHoverable(t *testing.T) {
 }
 
 func TestWindow_HandleOutsideHoverableObject(t *testing.T) {
+	if onLoop(t, TestWindow_HandleOutsideHoverableObject) {
+		return
+	}
 	w := createWindow("Test")
-	test.ApplyTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
+	useTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
 	l := widget.NewList(
 		func() int { return 2 },
 		func() core.CanvasObject { return widget.NewEntry() },
@@ -343,21 +368,21 @@ func TestWindow_HandleOutsideHoverableObject(t *testing.T) {
 	ensureCanvasSize(t, w, geo.NewSize(200, 300))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 15, 66)
 	})
 	repaintWindow(w)
 	assert.NotNil(t, w.mouseOver)
 	test.AssertRendersToMarkup(t, "windows_hover_object.xml", w.Canvas())
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 42, 66)
 	})
 	repaintWindow(w)
 	assert.NotNil(t, w.mouseOver)
 	test.AssertRendersToMarkup(t, "windows_hover_object.xml", w.Canvas())
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 42, 100)
 	})
 	repaintWindow(w)
@@ -366,6 +391,9 @@ func TestWindow_HandleOutsideHoverableObject(t *testing.T) {
 }
 
 func TestWindow_HandleDragging(t *testing.T) {
+	if onLoop(t, TestWindow_HandleDragging) {
+		return
+	}
 	w := createWindow("Test")
 	d1 := &draggableObject{Rectangle: canvas.NewRectangle(color.White)}
 	d1.SetMinSize(geo.NewSize(10, 10))
@@ -374,7 +402,7 @@ func TestWindow_HandleDragging(t *testing.T) {
 	w.SetContent(container.NewHBox(d1, d2))
 
 	repaintWindow(w)
-	runOnMain(func() {
+	inLoop(func() {
 		require.Equal(t, geo.NewPos(0, 0), d1.Position())
 		require.Equal(t, geo.NewPos(14, 0), d2.Position())
 
@@ -514,13 +542,16 @@ func TestWindow_HandleDragging(t *testing.T) {
 }
 
 func TestWindow_DragObjectThatMoves(t *testing.T) {
+	if onLoop(t, TestWindow_DragObjectThatMoves) {
+		return
+	}
 	w := createWindow("Test")
 	d1 := &draggableObject{Rectangle: canvas.NewRectangle(color.White)}
 	d1.SetMinSize(geo.NewSize(20, 20))
 	w.SetContent(container.NewHBox(d1))
 
 	repaintWindow(w)
-	runOnMain(func() {
+	inLoop(func() {
 		require.Equal(t, geo.NewPos(0, 0), d1.Position())
 
 		// drag -1,-1
@@ -560,6 +591,9 @@ func TestWindow_DragObjectThatMoves(t *testing.T) {
 }
 
 func TestWindow_DragIntoNewObjectKeepingFocus(t *testing.T) {
+	if onLoop(t, TestWindow_DragIntoNewObjectKeepingFocus) {
+		return
+	}
 	w := createWindow("Test")
 	d1 := &draggableMouseableObject{Rectangle: canvas.NewRectangle(color.White)}
 	d1.SetMinSize(geo.NewSize(20, 20))
@@ -568,7 +602,7 @@ func TestWindow_DragIntoNewObjectKeepingFocus(t *testing.T) {
 	w.SetContent(container.NewHBox(d1, d2))
 
 	repaintWindow(w)
-	runOnMain(func() {
+	inLoop(func() {
 		require.Equal(t, geo.NewPos(0, 0), d1.Position())
 
 		// drag from d1 into d2
@@ -602,6 +636,9 @@ func TestWindow_DragIntoNewObjectKeepingFocus(t *testing.T) {
 }
 
 func TestWindow_NoDragEndWithoutDraggedEvent(t *testing.T) {
+	if onLoop(t, TestWindow_NoDragEndWithoutDraggedEvent) {
+		return
+	}
 	w := createWindow("Test")
 	do := &draggableMouseableObject{Rectangle: canvas.NewRectangle(color.White)}
 	do.SetMinSize(geo.NewSize(10, 10))
@@ -609,7 +646,7 @@ func TestWindow_NoDragEndWithoutDraggedEvent(t *testing.T) {
 
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		require.Equal(t, geo.NewPos(4, 4), do.Position())
 
 		w.mouseMoved(w.viewport, 9, 9)
@@ -624,6 +661,9 @@ func TestWindow_NoDragEndWithoutDraggedEvent(t *testing.T) {
 }
 
 func TestWindow_HoverableOnDragging(t *testing.T) {
+	if onLoop(t, TestWindow_HoverableOnDragging) {
+		return
+	}
 	w := createWindow("Test")
 	dh := &draggableHoverableObject{Rectangle: canvas.NewRectangle(color.White)}
 	c := container.NewWithoutLayout(dh)
@@ -632,7 +672,7 @@ func TestWindow_HoverableOnDragging(t *testing.T) {
 
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 10, 10)
 		assert.Equal(
 			t,
@@ -704,6 +744,9 @@ func TestWindow_HoverableOnDragging(t *testing.T) {
 }
 
 func TestWindow_HoverableUnderDraggable(t *testing.T) {
+	if onLoop(t, TestWindow_HoverableUnderDraggable) {
+		return
+	}
 	w := createWindow("Test")
 	h := &hoverableObject{Rectangle: canvas.NewRectangle(color.White)}
 	d := &draggableObject{Rectangle: canvas.NewRectangle(color.White)}
@@ -725,7 +768,7 @@ func TestWindow_HoverableUnderDraggable(t *testing.T) {
 	//  - mouseIn received by hoverableObject
 	//  - no events by draggableObject
 	//  - no events by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 7, 7)
 		assert.Equal(t, &event.HoverEvent{PointEvent: event.PointEvent{
 			Position:         geo.NewPos(3, 3),
@@ -746,7 +789,7 @@ func TestWindow_HoverableUnderDraggable(t *testing.T) {
 	//  - move in hoverableObject
 	//  - no events by draggableObject
 	//  - no events by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseMoved(w.viewport, 8, 8)
 		assert.Nil(t, h.popMouseInEvent())
@@ -769,7 +812,7 @@ func TestWindow_HoverableUnderDraggable(t *testing.T) {
 	//  - mouseMoved by hoverableObject
 	//  - no events by draggableObject
 	//  - no events by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 16, 16)
 		assert.Nil(t, h.popMouseInEvent())
 		assert.Equal(t, &event.HoverEvent{PointEvent: event.PointEvent{
@@ -790,7 +833,7 @@ func TestWindow_HoverableUnderDraggable(t *testing.T) {
 	//  - move in hoverableObject
 	//  - drag begin by draggableObject
 	//  - no events by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseMoved(w.viewport, 18, 18)
 		assert.Nil(t, h.popMouseInEvent())
@@ -815,7 +858,7 @@ func TestWindow_HoverableUnderDraggable(t *testing.T) {
 	//  - no events by hoverableObject
 	//  - drag end by draggableObject
 	//  - no events by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 		assert.Nil(t, h.popMouseInEvent())
 		assert.Nil(t, h.popMouseMovedEvent())
@@ -833,7 +876,7 @@ func TestWindow_HoverableUnderDraggable(t *testing.T) {
 	// - mouseOut received by hoverableObject
 	// - no events by draggableObject
 	// - mouseIn by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 27, 27)
 		assert.Nil(t, h.popMouseInEvent())
 		assert.Nil(t, h.popMouseMovedEvent())
@@ -854,7 +897,7 @@ func TestWindow_HoverableUnderDraggable(t *testing.T) {
 	// - mouseIn received by hoverableObject
 	// - no events by draggableObject
 	// - mouseOut by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 37, 37)
 		assert.Equal(t, &event.HoverEvent{PointEvent: event.PointEvent{
 			Position:         geo.NewPos(33, 33),
@@ -875,7 +918,7 @@ func TestWindow_HoverableUnderDraggable(t *testing.T) {
 	//  - mouseMoved by hoverableObject
 	//  - no events by draggableObject
 	//  - no events by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 47, 47)
 		assert.Nil(t, h.popMouseInEvent())
 		assert.Equal(t, &event.HoverEvent{PointEvent: event.PointEvent{
@@ -895,7 +938,7 @@ func TestWindow_HoverableUnderDraggable(t *testing.T) {
 	//  - mouseOut by hoverableObject
 	//  - no events by draggableObject
 	//  - no events by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 57, 57)
 		assert.Nil(t, h.popMouseInEvent())
 		assert.Nil(t, h.popMouseMovedEvent())
@@ -911,6 +954,9 @@ func TestWindow_HoverableUnderDraggable(t *testing.T) {
 }
 
 func TestWindow_HoverableUnderDraggable_DragAcross(t *testing.T) {
+	if onLoop(t, TestWindow_HoverableUnderDraggable_DragAcross) {
+		return
+	}
 	w := createWindow("Test")
 	h := &hoverableObject{Rectangle: canvas.NewRectangle(color.White)}
 	d := &draggableObject{Rectangle: canvas.NewRectangle(color.White)}
@@ -931,7 +977,7 @@ func TestWindow_HoverableUnderDraggable_DragAcross(t *testing.T) {
 	//  - mouseIn by hoverableObject
 	//  - no events by draggableObject
 	//  - no events by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 16, 16)
 		assert.Equal(t, &event.HoverEvent{PointEvent: event.PointEvent{
 			Position:         geo.NewPos(12, 12),
@@ -952,7 +998,7 @@ func TestWindow_HoverableUnderDraggable_DragAcross(t *testing.T) {
 	//  - move in hoverableObject
 	//  - drag begin by draggableObject
 	//  - no events by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseMoved(w.viewport, 18, 18)
 		assert.Nil(t, h.popMouseInEvent())
@@ -977,7 +1023,7 @@ func TestWindow_HoverableUnderDraggable_DragAcross(t *testing.T) {
 	//  - moveOut hoverableObject
 	//  - drag events by draggableObject
 	//  - moveIn by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 27, 27)
 		assert.Nil(t, h.popMouseInEvent())
 		assert.Nil(t, h.popMouseMovedEvent())
@@ -1001,7 +1047,7 @@ func TestWindow_HoverableUnderDraggable_DragAcross(t *testing.T) {
 	// - mouseIn received by hoverableObject
 	// - drag event by draggableObject
 	// - mouseOut by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 37, 37)
 		assert.Equal(t, &event.HoverEvent{PointEvent: event.PointEvent{
 			Position:         geo.NewPos(33, 33),
@@ -1025,7 +1071,7 @@ func TestWindow_HoverableUnderDraggable_DragAcross(t *testing.T) {
 	//  - no events by hoverableObject
 	//  - drag end by draggableObject
 	//  - no events by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 		assert.Nil(t, h.popMouseInEvent())
 		assert.Nil(t, h.popMouseMovedEvent())
@@ -1041,6 +1087,9 @@ func TestWindow_HoverableUnderDraggable_DragAcross(t *testing.T) {
 }
 
 func TestWindow_HoverableUnderDraggable_Drag_draggableHoverable(t *testing.T) {
+	if onLoop(t, TestWindow_HoverableUnderDraggable_Drag_draggableHoverable) {
+		return
+	}
 	w := createWindow("Test")
 	h := &hoverableObject{Rectangle: canvas.NewRectangle(color.White)}
 	d := &draggableObject{Rectangle: canvas.NewRectangle(color.White)}
@@ -1061,7 +1110,7 @@ func TestWindow_HoverableUnderDraggable_Drag_draggableHoverable(t *testing.T) {
 	//  - no event by hoverableObject
 	//  - no event by draggableObject
 	//  - moveIn event by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 28, 28)
 		assert.Nil(t, h.popMouseInEvent())
 		assert.Nil(t, h.popMouseMovedEvent())
@@ -1082,7 +1131,7 @@ func TestWindow_HoverableUnderDraggable_Drag_draggableHoverable(t *testing.T) {
 	//  - no events by hoverableObject
 	//  - no events by draggableObject
 	//  - drag begin by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseMoved(w.viewport, 30, 30)
 		assert.Nil(t, h.popMouseInEvent())
@@ -1104,7 +1153,7 @@ func TestWindow_HoverableUnderDraggable_Drag_draggableHoverable(t *testing.T) {
 	//  - moveIn by hoverableObject
 	//  - no events by draggableObject
 	//  - drag and moveOut by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 47, 47)
 		assert.Equal(t, &event.HoverEvent{PointEvent: event.PointEvent{
 			Position:         geo.NewPos(43, 43),
@@ -1128,7 +1177,7 @@ func TestWindow_HoverableUnderDraggable_Drag_draggableHoverable(t *testing.T) {
 	//  - no events by hoverableObject
 	//  - no events by draggableObject
 	//  - drag end by draggableHoverableObject
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 		assert.Nil(t, h.popMouseInEvent())
 		assert.Nil(t, h.popMouseMovedEvent())
@@ -1144,17 +1193,20 @@ func TestWindow_HoverableUnderDraggable_Drag_draggableHoverable(t *testing.T) {
 }
 
 func TestWindow_DragEndWithoutTappedEvent(t *testing.T) {
+	if onLoop(t, TestWindow_DragEndWithoutTappedEvent) {
+		return
+	}
 	w := createWindow("Test")
 	do := &draggableTappableObject{Rectangle: canvas.NewRectangle(color.White)}
 	do.SetMinSize(geo.NewSize(14, 14))
 	w.SetContent(do)
 
 	repaintWindow(w)
-	runOnMain(func() {
+	inLoop(func() {
 		require.Equal(t, geo.NewPos(4, 4), do.Position())
 	})
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 11, 11)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseMoved(w.viewport, 10, 10) // Less than drag threshold
@@ -1170,6 +1222,9 @@ func TestWindow_DragEndWithoutTappedEvent(t *testing.T) {
 }
 
 func TestWindow_Scrolled(t *testing.T) {
+	if onLoop(t, TestWindow_Scrolled) {
+		return
+	}
 	w := createWindow("Test")
 	o := &scrollable{Rectangle: canvas.NewRectangle(color.White)}
 	minSize := geo.NewSize(100, 100)
@@ -1187,6 +1242,9 @@ func TestWindow_Scrolled(t *testing.T) {
 }
 
 func TestWindow_Tapped(t *testing.T) {
+	if onLoop(t, TestWindow_Tapped) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -1194,7 +1252,7 @@ func TestWindow_Tapped(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w) // settle layout before clicking — SetContent work is queued
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mousePos = geo.NewPos(50, 60)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
@@ -1212,6 +1270,9 @@ func TestWindow_Tapped(t *testing.T) {
 // press is not a tap (#266) — the desktop mirror of the touch drivers'
 // hold-fire dispatch (pre-rebrand tracker #758), minus the lift-secondary.
 func TestWindow_LongPress_FiresWhileHeld(t *testing.T) {
+	if onLoop(t, TestWindow_LongPress_FiresWhileHeld) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -1219,20 +1280,17 @@ func TestWindow_LongPress_FiresWhileHeld(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w) // settle layout before clicking — SetContent work is queued
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mousePos = geo.NewPos(50, 60)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 	})
 
-	select {
-	case ev := <-o.longPresses:
-		assert.Equal(t, geo.NewPos(50, 60), ev.AbsolutePosition)
-		assert.Equal(t, geo.NewPos(46, 56), ev.Position)
-	case <-time.After(4 * common.TapSecondaryDelay):
-		t.Fatal("no LongPressed while the press was held")
-	}
+	ev, pressed := arrives(o.longPresses, 4*common.TapSecondaryDelay)
+	require.True(t, pressed, "no LongPressed while the press was held")
+	assert.Equal(t, geo.NewPos(50, 60), ev.AbsolutePosition)
+	assert.Equal(t, geo.NewPos(46, 56), ev.Position)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 		assert.Nil(t, o.popTapEvent(), "release of a hold-fired press is not a tap")
 		assert.Nil(t, o.popSecondaryTapEvent(), "and not a secondary tap — right-click owns that on desktop")
@@ -1247,6 +1305,9 @@ func TestWindow_LongPress_FiresWhileHeld(t *testing.T) {
 
 // A click released before the hold delay taps as before and never long-presses.
 func TestWindow_LongPress_QuickClickStillTaps(t *testing.T) {
+	if onLoop(t, TestWindow_LongPress_QuickClickStillTaps) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -1254,22 +1315,22 @@ func TestWindow_LongPress_QuickClickStillTaps(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mousePos = geo.NewPos(50, 60)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 		assert.NotNil(t, o.popTapEvent(), "quick click taps")
 	})
 
-	select {
-	case <-o.longPresses:
-		t.Fatal("a released press must not hold-fire")
-	case <-time.After(2 * common.TapSecondaryDelay):
-	}
+	_, pressed := arrives(o.longPresses, 2*common.TapSecondaryDelay)
+	assert.False(t, pressed, "a released press must not hold-fire")
 }
 
 // Movement past the drag threshold before the delay cancels the pending fire.
 func TestWindow_LongPress_MoveCancels(t *testing.T) {
+	if onLoop(t, TestWindow_LongPress_MoveCancels) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -1277,19 +1338,16 @@ func TestWindow_LongPress_MoveCancels(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mousePos = geo.NewPos(50, 60)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseMoved(w.viewport, 58, 68) // past dragMoveThreshold: a drag, not a hold
 	})
 
-	select {
-	case <-o.longPresses:
-		t.Fatal("a moved press must not hold-fire")
-	case <-time.After(2 * common.TapSecondaryDelay):
-	}
+	_, pressed := arrives(o.longPresses, 2*common.TapSecondaryDelay)
+	assert.False(t, pressed, "a moved press must not hold-fire")
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 	})
 }
@@ -1297,6 +1355,9 @@ func TestWindow_LongPress_MoveCancels(t *testing.T) {
 // Only a lone primary press arms the hold: secondary presses and chords never
 // dispatch LongPressed.
 func TestWindow_LongPress_SecondaryButtonDoesNot(t *testing.T) {
+	if onLoop(t, TestWindow_LongPress_SecondaryButtonDoesNot) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -1304,18 +1365,15 @@ func TestWindow_LongPress_SecondaryButtonDoesNot(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mousePos = geo.NewPos(50, 60)
 		w.mouseClicked(w.viewport, glfw.MouseButton2, glfw.Press, 0)
 	})
 
-	select {
-	case <-o.longPresses:
-		t.Fatal("a secondary press must not hold-fire")
-	case <-time.After(2 * common.TapSecondaryDelay):
-	}
+	_, pressed := arrives(o.longPresses, 2*common.TapSecondaryDelay)
+	assert.False(t, pressed, "a secondary press must not hold-fire")
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseClicked(w.viewport, glfw.MouseButton2, glfw.Release, 0)
 	})
 }
@@ -1324,6 +1382,9 @@ func TestWindow_LongPress_SecondaryButtonDoesNot(t *testing.T) {
 // only a primary press starts a fresh gesture, so the suppression survives
 // until the held button is released.
 func TestWindow_LongPress_ChordAfterFireKeepsTapSuppressed(t *testing.T) {
+	if onLoop(t, TestWindow_LongPress_ChordAfterFireKeepsTapSuppressed) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -1331,18 +1392,15 @@ func TestWindow_LongPress_ChordAfterFireKeepsTapSuppressed(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mousePos = geo.NewPos(50, 60)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 	})
 
-	select {
-	case <-o.longPresses:
-	case <-time.After(4 * common.TapSecondaryDelay):
-		t.Fatal("no LongPressed while the press was held")
-	}
+	_, pressed := arrives(o.longPresses, 4*common.TapSecondaryDelay)
+	require.True(t, pressed, "no LongPressed while the press was held")
 
-	runOnMain(func() {
+	inLoop(func() {
 		// Right-click without lifting the primary button, then release both.
 		w.mouseClicked(w.viewport, glfw.MouseButton2, glfw.Press, 0)
 		w.mouseClicked(w.viewport, glfw.MouseButton2, glfw.Release, 0)
@@ -1352,6 +1410,9 @@ func TestWindow_LongPress_ChordAfterFireKeepsTapSuppressed(t *testing.T) {
 }
 
 func TestWindow_TappedSecondary(t *testing.T) {
+	if onLoop(t, TestWindow_TappedSecondary) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -1359,7 +1420,7 @@ func TestWindow_TappedSecondary(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w) // settle layout before clicking — SetContent work is queued
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mousePos = geo.NewPos(50, 60)
 		w.mouseClicked(w.viewport, glfw.MouseButton2, glfw.Press, 0)
 		w.mouseClicked(w.viewport, glfw.MouseButton2, glfw.Release, 0)
@@ -1373,10 +1434,13 @@ func TestWindow_TappedSecondary(t *testing.T) {
 }
 
 func TestWindow_TappedSecondary_OnPrimaryOnlyTarget(t *testing.T) {
+	if onLoop(t, TestWindow_TappedSecondary_OnPrimaryOnlyTarget) {
+		return
+	}
 	w := createWindow("Test")
 	// Pin the theme: the expected canvas size below depends on it, and other
 	// tests in the package may leave a different theme applied.
-	test.ApplyTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
+	useTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
 	tapped := false
 	o := widget.NewButton("Test", func() {
 		tapped = true
@@ -1384,7 +1448,7 @@ func TestWindow_TappedSecondary_OnPrimaryOnlyTarget(t *testing.T) {
 	w.SetContent(o)
 	ensureCanvasSize(t, w, geo.NewSize(60, 52))
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mousePos = geo.NewPos(10, 25)
 		w.mouseClicked(w.viewport, glfw.MouseButton2, glfw.Press, 0)
 		w.mouseClicked(w.viewport, glfw.MouseButton2, glfw.Release, 0)
@@ -1399,8 +1463,11 @@ func TestWindow_TappedSecondary_OnPrimaryOnlyTarget(t *testing.T) {
 }
 
 func TestWindow_TappedIgnoresScrollerClip(t *testing.T) {
+	if onLoop(t, TestWindow_TappedIgnoresScrollerClip) {
+		return
+	}
 	w := createWindow("Test")
-	test.ApplyTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
+	useTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
 	rect := canvas.NewRectangle(color.White)
 	rect.SetMinSize(geo.NewSize(100, 100))
 	tapped := false
@@ -1415,13 +1482,13 @@ func TestWindow_TappedIgnoresScrollerClip(t *testing.T) {
 
 	base := container.New(layout.NewGridLayout(1), rect, scroll)
 	w.SetContent(base)
-	runOnMain(func() {
+	inLoop(func() {
 		refreshWindow(w.window) // ensure any async resize is done
 	})
 
 	ensureCanvasSize(t, w, geo.NewSize(112, 218))
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mousePos = geo.NewPos(10, 80)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
@@ -1437,6 +1504,9 @@ func TestWindow_TappedIgnoresScrollerClip(t *testing.T) {
 }
 
 func TestWindow_TappedAndDoubleTapped(t *testing.T) {
+	if onLoop(t, TestWindow_TappedAndDoubleTapped) {
+		return
+	}
 	w := createWindow("Test")
 	waitSingleTapped := make(chan struct{}, 1)
 	waitDoubleTapped := make(chan struct{}, 1)
@@ -1449,18 +1519,19 @@ func TestWindow_TappedAndDoubleTapped(t *testing.T) {
 	}
 	w.SetContent(but)
 
-	runOnMain(func() {
+	inLoop(func() {
 		but.Resize(geo.NewSquareSize(50))
 
 		w.mouseMoved(w.viewport, 15, 25)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 	})
-	<-waitSingleTapped
+	_, tapped := arrives(waitSingleTapped, 5*time.Second)
+	require.True(t, tapped, "the click is a tap")
 
-	time.Sleep(d.DoubleTapDelay()) // reset
+	pause(d.DoubleTapDelay()) // reset
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 		time.Sleep(time.Millisecond * 100)
@@ -1468,15 +1539,14 @@ func TestWindow_TappedAndDoubleTapped(t *testing.T) {
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 	})
 
-	mustBeBefore := time.NewTimer(d.DoubleTapDelay())
-	select {
-	case <-waitDoubleTapped:
-	case <-mustBeBefore.C:
-		t.Error("Double tap took too long")
-	}
+	_, tapped = arrives(waitDoubleTapped, d.DoubleTapDelay())
+	assert.True(t, tapped, "Double tap took too long")
 }
 
 func TestWindow_MouseEventContainsModifierKeys(t *testing.T) {
+	if onLoop(t, TestWindow_MouseEventContainsModifierKeys) {
+		return
+	}
 	w := createWindow("Test")
 	m := &mouseableObject{Rectangle: canvas.NewRectangle(color.White)}
 	minSize := geo.NewSize(20, 20)
@@ -1568,7 +1638,7 @@ func TestWindow_MouseEventContainsModifierKeys(t *testing.T) {
 		},
 	}
 	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
+		runOnLoop(t, name, func(t *testing.T) {
 			require.Nil(t, m.popMouseEvent(), "no initial mouse event")
 			w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, tt.modifier)
 
@@ -1581,10 +1651,13 @@ func TestWindow_MouseEventContainsModifierKeys(t *testing.T) {
 }
 
 func TestWindow_SetTitle(t *testing.T) {
+	if onLoop(t, TestWindow_SetTitle) {
+		return
+	}
 	w := createWindow("Test")
 
 	title := "My title"
-	runOnMain(func() {
+	inLoop(func() {
 		w.SetTitle(title)
 	})
 
@@ -1592,6 +1665,9 @@ func TestWindow_SetTitle(t *testing.T) {
 }
 
 func TestWindow_SetIcon(t *testing.T) {
+	if onLoop(t, TestWindow_SetIcon) {
+		return
+	}
 	w := createWindow("Test")
 	assert.Equal(t, bellui.CurrentApp().Icon(), w.Icon())
 
@@ -1601,6 +1677,9 @@ func TestWindow_SetIcon(t *testing.T) {
 }
 
 func TestWindow_PixelSize(t *testing.T) {
+	if onLoop(t, TestWindow_PixelSize) {
+		return
+	}
 	w := createWindow("Test")
 	w.SetPadded(false)
 
@@ -1638,11 +1717,14 @@ func TestWindow_calculateScale(t *testing.T) {
 }
 
 func TestWindow_Padded(t *testing.T) {
+	if onLoop(t, TestWindow_Padded) {
+		return
+	}
 	w := createWindow("Test")
 	content := canvas.NewRectangle(color.White)
 	w.SetContent(content)
 
-	runOnMain(func() {
+	inLoop(func() {
 		width, _ := w.minSizeOnScreen()
 		assert.Equal(t, int(theme.Padding()*2+content.MinSize().Width), width)
 		assert.Equal(t, theme.Padding(), content.Position().X)
@@ -1650,7 +1732,10 @@ func TestWindow_Padded(t *testing.T) {
 }
 
 func TestWindow_SetPadded(t *testing.T) {
-	test.ApplyTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
+	if onLoop(t, TestWindow_SetPadded) {
+		return
+	}
+	useTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
 	tests := []struct {
 		name        string
 		padding     bool
@@ -1663,10 +1748,10 @@ func TestWindow_SetPadded(t *testing.T) {
 		{"window with menu and padding", true, true, theme.Padding()},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
+		runOnLoop(t, tt.name, func(t *testing.T) {
 			w := createWindow("Test")
 			w.SetPadded(tt.padding)
-			runOnMain(func() {
+			inLoop(func() {
 				if tt.menu {
 					w.SetMainMenu(bellui.NewMainMenu(bellui.NewMenu("Test", bellui.NewMenuItem("Test", func() {}))))
 				}
@@ -1684,7 +1769,7 @@ func TestWindow_SetPadded(t *testing.T) {
 			// canvas actually built (zero with a native menu).
 			var menuHeight float32
 			var contentSize, expectedCanvasSize geo.Size
-			runOnMain(func() {
+			inLoop(func() {
 				if tt.menu && w.window.canvas.menu != nil {
 					menuHeight = w.window.canvas.menu.MinSize().Height
 				}
@@ -1698,7 +1783,7 @@ func TestWindow_SetPadded(t *testing.T) {
 			repaintWindow(w)
 
 			canvas := w.Canvas()
-			runOnMain(func() {
+			inLoop(func() {
 				assert.Equal(t, contentSize, content.Size())
 				assert.Equal(t, geo.NewPos(tt.expectedPad, tt.expectedPad+menuHeight), content.Position())
 				assert.Equal(t, expectedCanvasSize, canvas.Size())
@@ -1708,6 +1793,9 @@ func TestWindow_SetPadded(t *testing.T) {
 }
 
 func TestWindow_Focus(t *testing.T) {
+	if onLoop(t, TestWindow_Focus) {
+		return
+	}
 	w := createWindow("Test")
 
 	e1 := widget.NewEntry()
@@ -1742,6 +1830,9 @@ func (c *composeRecorderEntry) ComposeCancel()              { c.cancels++ }
 func (c *composeRecorderEntry) ComposeCommit(string)        { c.commits++ }
 
 func TestWindow_PreeditInput_DropsRedundantEmptyPreedits(t *testing.T) {
+	if onLoop(t, TestWindow_PreeditInput_DropsRedundantEmptyPreedits) {
+		return
+	}
 	w := createWindow("Test")
 	e := &composeRecorderEntry{}
 	e.ExtendBaseWidget(e)
@@ -1750,13 +1841,13 @@ func TestWindow_PreeditInput_DropsRedundantEmptyPreedits(t *testing.T) {
 
 	// Idle empty preedits (e.g. the Wayland done-event echo, pre-rebrand tracker #414) must not
 	// reach the widget as ComposeCancel.
-	runOnMain(func() {
+	inLoop(func() {
 		w.preeditInput(w.viewport, nil, nil, 0, 0)
 		w.preeditInput(w.viewport, nil, nil, 0, 0)
 	})
 	assert.Zero(t, e.cancels)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.preeditInput(w.viewport, []rune("に"), nil, 0, 1)
 		w.preeditInput(w.viewport, nil, nil, 0, 0) // ends the composition
 		w.preeditInput(w.viewport, nil, nil, 0, 0) // redundant echo
@@ -1767,6 +1858,9 @@ func TestWindow_PreeditInput_DropsRedundantEmptyPreedits(t *testing.T) {
 }
 
 func TestWindow_CaptureTypedShortcut(t *testing.T) {
+	if onLoop(t, TestWindow_CaptureTypedShortcut) {
+		return
+	}
 	w := createWindow("Test")
 	content := &typedShortcutable{}
 	content.SetMinSize(geo.NewSize(10, 10))
@@ -1787,6 +1881,9 @@ func TestWindow_CaptureTypedShortcut(t *testing.T) {
 }
 
 func TestWindow_TabConsultsAcceptsTab(t *testing.T) {
+	if onLoop(t, TestWindow_TabConsultsAcceptsTab) {
+		return
+	}
 	w := createWindow("Test")
 	content := &tabbable{}
 	content.SetMinSize(geo.NewSize(10, 10))
@@ -1821,6 +1918,9 @@ func TestWindow_TabConsultsAcceptsTab(t *testing.T) {
 // Ctrl+Tab and Ctrl+Shift+Tab move focus out of it, while plain Tab stays with
 // the widget (#340).
 func TestWindow_CtrlTabLeavesWidgetThatKeepsTab(t *testing.T) {
+	if onLoop(t, TestWindow_CtrlTabLeavesWidgetThatKeepsTab) {
+		return
+	}
 	w := createWindow("Test")
 	before := &focusable{id: "before"}
 	field := &tabbable{}
@@ -1848,6 +1948,9 @@ func TestWindow_CtrlTabLeavesWidgetThatKeepsTab(t *testing.T) {
 
 // The same escape with a real multi-line Entry and a Button after it.
 func TestWindow_CtrlTabLeavesMultiLineEntry(t *testing.T) {
+	if onLoop(t, TestWindow_CtrlTabLeavesMultiLineEntry) {
+		return
+	}
 	w := createWindow("Test")
 	entry := widget.NewMultiLineEntry()
 	button := widget.NewButton("OK", func() {})
@@ -1880,6 +1983,9 @@ func (s *selfEscapingTabbable) KeyDown(ev *event.KeyEvent) {
 func (s *selfEscapingTabbable) KeyUp(*event.KeyEvent) {}
 
 func TestWindow_CtrlTabMovesFocusOnceWhenKeyDownAlreadyDid(t *testing.T) {
+	if onLoop(t, TestWindow_CtrlTabMovesFocusOnceWhenKeyDownAlreadyDid) {
+		return
+	}
 	w := createWindow("Test")
 	view := &selfEscapingTabbable{}
 	next := &tabbable{} // keeps Tab too, so a second escape would leave it
@@ -1909,6 +2015,9 @@ type tabbableShortcutable struct {
 func (*tabbableShortcutable) AcceptsTab() bool { return true }
 
 func TestWindow_CtrlTabEscapeRunsAheadOfShortcuts(t *testing.T) {
+	if onLoop(t, TestWindow_CtrlTabEscapeRunsAheadOfShortcuts) {
+		return
+	}
 	w := createWindow("Test")
 	field := &tabbableShortcutable{}
 	after := &typedShortcutable{}
@@ -1952,6 +2061,9 @@ func (s *selfEscapingFocusable) KeyDown(ev *event.KeyEvent) {
 func (s *selfEscapingFocusable) KeyUp(*event.KeyEvent) {}
 
 func TestWindow_TabPressHandledWhenKeyDownMovedFocus(t *testing.T) {
+	if onLoop(t, TestWindow_TabPressHandledWhenKeyDownMovedFocus) {
+		return
+	}
 	w := createWindow("Test")
 	view := &selfEscapingFocusable{}
 	next := &typedShortcutable{}
@@ -1972,6 +2084,9 @@ func TestWindow_TabPressHandledWhenKeyDownMovedFocus(t *testing.T) {
 }
 
 func TestWindow_TabWithModifierToTriggersShortcut(t *testing.T) {
+	if onLoop(t, TestWindow_TabWithModifierToTriggersShortcut) {
+		return
+	}
 	w := createWindow("Test")
 	content := &typedShortcutable{}
 	content.SetMinSize(geo.NewSize(10, 10))
@@ -2000,13 +2115,16 @@ func TestWindow_TabWithModifierToTriggersShortcut(t *testing.T) {
 }
 
 func TestWindow_ManualFocus(t *testing.T) {
+	if onLoop(t, TestWindow_ManualFocus) {
+		return
+	}
 	w := createWindow("Test")
 	content := &focusable{}
 	content.SetMinSize(geo.NewSize(10, 10))
 	w.SetContent(content)
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 9, 9)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
@@ -2021,14 +2139,14 @@ func TestWindow_ManualFocus(t *testing.T) {
 
 	w.Canvas().Focus(content)
 
-	runOnMain(func() {
+	inLoop(func() {
 		assert.Equal(t, 1, content.focusedTimes)
 		assert.Equal(t, 0, content.unfocusedTimes)
 	})
 
 	w.Canvas().Unfocus()
 
-	runOnMain(func() {
+	inLoop(func() {
 		assert.Equal(t, 1, content.focusedTimes)
 		assert.Equal(t, 1, content.unfocusedTimes)
 
@@ -2037,7 +2155,7 @@ func TestWindow_ManualFocus(t *testing.T) {
 
 	w.Canvas().Focus(content)
 
-	runOnMain(func() {
+	inLoop(func() {
 		assert.Equal(t, 1, content.focusedTimes)
 		assert.Equal(t, 1, content.unfocusedTimes)
 
@@ -2048,9 +2166,12 @@ func TestWindow_ManualFocus(t *testing.T) {
 }
 
 func TestWindow_ClipboardCopy_DisabledEntry(t *testing.T) {
+	if onLoop(t, TestWindow_ClipboardCopy_DisabledEntry) {
+		return
+	}
 	w := createWindow("Test")
 	e := widget.NewEntry()
-	runOnMain(func() {
+	inLoop(func() {
 		e.SetText("Testing")
 		e.Disable()
 	})
@@ -2087,11 +2208,14 @@ func TestWindow_ClipboardCopy_DisabledEntry(t *testing.T) {
 }
 
 func TestWindow_CloseInterception(t *testing.T) {
+	if onLoop(t, TestWindow_CloseInterception) {
+		return
+	}
 	// Note: The #Close() is run asynchronously when the window is notified about the viewport close.
 	// Therefore, we have to wait some time before checking its state via the onClosed callback.
 
 	d := NewGLDriver()
-	t.Run("when closing window with #Close()", func(t *testing.T) {
+	runOnLoop(t, "when closing window with #Close()", func(t *testing.T) {
 		w := createWindow("test")
 		onIntercepted := false
 		onClosed := false
@@ -2105,7 +2229,7 @@ func TestWindow_CloseInterception(t *testing.T) {
 		w.destroy(d)
 	})
 
-	t.Run("when window is closed from the outside (notified by GLFW callback)", func(t *testing.T) {
+	runOnLoop(t, "when window is closed from the outside (notified by GLFW callback)", func(t *testing.T) {
 		w := createWindow("test")
 		onIntercepted := false
 		w.SetCloseIntercept(func() { onIntercepted = true })
@@ -2114,37 +2238,37 @@ func TestWindow_CloseInterception(t *testing.T) {
 		w.closed(w.viewport)
 
 		assert.True(t, onIntercepted, "the interceptor should have been called")
-		select {
-		case <-closed:
-			t.Error("window was unexpectedly closed")
-		case <-time.After(20 * time.Millisecond):
-			// hopefully enough time to let an unexpected asynchronous Close() finish.
-		}
+		// hopefully enough time to let an unexpected asynchronous Close() finish.
+		_, gone := arrives(closed, 20*time.Millisecond)
+		assert.False(t, gone, "window was unexpectedly closed")
 		w.destroy(d)
 	})
 
-	t.Run("when window is closed from the outside but no interceptor is set", func(t *testing.T) {
+	runOnLoop(t, "when window is closed from the outside but no interceptor is set", func(t *testing.T) {
 		w := createWindow("test")
 		closed := make(chan bool, 1)
 		w.SetOnClosed(func() { closed <- true })
 		w.closed(w.viewport)
 
-		select {
-		case <-closed:
-		case <-time.After(20 * time.Millisecond):
-			t.Error("window was not closed")
-		}
+		_, gone := arrives(closed, 20*time.Millisecond)
+		assert.True(t, gone, "window was not closed")
 		w.destroy(d)
 	})
 }
 
 func TestWindow_ClosedBeforeShow(t *testing.T) {
+	if onLoop(t, TestWindow_ClosedBeforeShow) {
+		return
+	}
 	w := createWindow("Test")
 	// viewport will be nil if window is closed before show
 	assert.NotPanics(t, func() { w.closed(nil) })
 }
 
 func TestWindow_SetContent_Twice(t *testing.T) {
+	if onLoop(t, TestWindow_SetContent_Twice) {
+		return
+	}
 	w := createWindow("Test")
 
 	e1 := widget.NewLabel("1")
@@ -2159,8 +2283,11 @@ func TestWindow_SetContent_Twice(t *testing.T) {
 }
 
 func TestWindow_SetFullScreen(t *testing.T) {
+	if onLoop(t, TestWindow_SetFullScreen) {
+		return
+	}
 	var w *window
-	runOnMain(func() { // tests launch in a different context
+	inLoop(func() { // tests launch in a different context
 		w = d.CreateWindow("Full").(*window)
 		w.SetFullScreen(true)
 		w.create()
@@ -2172,8 +2299,8 @@ func TestWindow_SetFullScreen(t *testing.T) {
 		w.SetFullScreen(false)
 	})
 
-	time.Sleep(time.Second) // macOS fullscreen transition takes time
-	runOnMain(func() {
+	pause(time.Second) // macOS fullscreen transition takes time
+	inLoop(func() {
 		// ensure we realised size now!
 		assert.NotZero(t, w.width)
 		assert.NotZero(t, w.height)
@@ -2181,6 +2308,9 @@ func TestWindow_SetFullScreen(t *testing.T) {
 }
 
 func TestWindow_Shortcut(t *testing.T) {
+	if onLoop(t, TestWindow_Shortcut) {
+		return
+	}
 	testShortcut := &desktop.CustomShortcut{
 		KeyName:  event.Key9,
 		Modifier: event.KeyModifierSuper,
@@ -2213,7 +2343,7 @@ func TestWindow_Shortcut(t *testing.T) {
 	item.Shortcut = testShortcut
 	file := bellui.NewMenu("File", []*bellui.MenuItem{item}...)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.SetMainMenu(bellui.NewMainMenu(file))
 	})
 	trigger()
@@ -2232,16 +2362,22 @@ func TestWindow_Shortcut(t *testing.T) {
 	assert.Equal(t, "obj", called)
 }
 
+// createWindow makes a window, on the loop: a test begins with onLoop.
 func createWindow(title string) *safeWindow {
-	var w *window
-	runOnMain(func() { // tests launch in a different context
-		w = d.CreateWindow(title).(*window)
-		w.create()
-	})
+	if !async.IsMainGoroutine() {
+		// What the test did with it then would race with the loop painting it,
+		// and only -race would tell, which CI does not run here (#2195).
+		panic("createWindow was called off the loop: begin the test with onLoop")
+	}
+	w := d.CreateWindow(title).(*window)
+	w.create()
 	return &safeWindow{window: w}
 }
 
 func TestWindow_TapThroughOverlay(t *testing.T) {
+	if onLoop(t, TestWindow_TapThroughOverlay) {
+		return
+	}
 	w := createWindow("Test")
 	beneath := &tappableObject{Rectangle: canvas.NewRectangle(color.White)}
 	beneath.SetMinSize(geo.NewSize(200, 200))
@@ -2257,14 +2393,14 @@ func TestWindow_TapThroughOverlay(t *testing.T) {
 		oc.Hide()
 	})
 	oc.TapThrough = true
-	runOnMain(func() {
+	inLoop(func() {
 		oc.Show()
 		popupContent.Resize(geo.NewSize(40, 40))
 		popupContent.Move(geo.NewPos(80, 80))
 	})
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		// a click inside the popup content is the popup's business: no
 		// dismissal, no pass-through
 		w.mouseMoved(w.viewport, 100, 100)
@@ -2283,12 +2419,12 @@ func TestWindow_TapThroughOverlay(t *testing.T) {
 	})
 
 	// without TapThrough the outside tap is swallowed by the overlay
-	runOnMain(func() {
+	inLoop(func() {
 		oc.TapThrough = false
 		oc.Show()
 	})
 	repaintWindow(w)
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 21, 21)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
@@ -2583,60 +2719,60 @@ type safeWindow struct {
 }
 
 func (s *safeWindow) Canvas() (ret *safeCanvas) {
-	runOnMain(func() {
+	inLoop(func() {
 		ret = &safeCanvas{glCanvas: s.window.Canvas().(*glCanvas)}
 	})
 	return ret
 }
 
 func (s *safeWindow) Close() {
-	runOnMain(s.window.Close)
+	inLoop(s.window.Close)
 }
 
 func (s *safeWindow) Resize(size geo.Size) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.window.Resize(size)
 	})
 }
 
 func (s *safeWindow) SetContent(content core.CanvasObject) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.window.SetContent(content)
 	})
 }
 
 func (s *safeWindow) SetFixedSize(fixed bool) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.window.SetFixedSize(fixed)
 	})
 }
 
 func (s *safeWindow) SetOnClosed(fn func()) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.window.SetOnClosed(fn)
 	})
 }
 
 func (s *safeWindow) SetPadded(padded bool) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.window.SetPadded(padded)
 	})
 }
 
 func (s *safeWindow) closed(v *glfw.Window) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.window.closed(v)
 	})
 }
 
 func (s *safeWindow) charInput(viewport *glfw.Window, char rune) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.window.charInput(viewport, char)
 	})
 }
 
 func (s *safeWindow) keyPressed(w *glfw.Window, key glfw.Key, scancode int, action glfw.Action, mods glfw.ModifierKey) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.window.keyPressed(w, key, scancode, action, mods)
 	})
 }

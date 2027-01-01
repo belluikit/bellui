@@ -17,6 +17,9 @@ import (
 // reaches nothing (#1378): through the tree walk while the canvas is dirty,
 // and through the spatial index once it has been painted.
 func TestWindow_DisabledContainerDropsClick(t *testing.T) {
+	if onLoop(t, TestWindow_DisabledContainerDropsClick) {
+		return
+	}
 	w := createWindow("Test")
 	inside := &tappableObject{Rectangle: canvas.NewRectangle(color.White)}
 	inside.SetMinSize(geo.NewSize(100, 100))
@@ -26,14 +29,14 @@ func TestWindow_DisabledContainerDropsClick(t *testing.T) {
 	repaintWindow(w)
 
 	var at geo.Position
-	runOnMain(func() { at = d.AbsolutePositionForObject(inside).AddXY(50, 50) })
+	inLoop(func() { at = d.AbsolutePositionForObject(inside).AddXY(50, 50) })
 	click := func() {
 		w.mouseMoved(w.viewport, float64(at.X), float64(at.Y))
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 	}
 
-	runOnMain(func() {
+	inLoop(func() {
 		click()
 		assert.NotNil(t, inside.popTapEvent(), "the probe click missed")
 
@@ -42,7 +45,7 @@ func TestWindow_DisabledContainerDropsClick(t *testing.T) {
 		assert.Nil(t, inside.popTapEvent(), "a click reached a widget inside disabled tabs (tree walk)")
 	})
 	repaintWindow(w)
-	runOnMain(func() {
+	inLoop(func() {
 		// The run loop clears the dirty flag before it paints; repaintWindow
 		// does not. Clean, the canvas answers from the spatial index the
 		// paint just built.
@@ -58,7 +61,7 @@ func TestWindow_DisabledContainerDropsClick(t *testing.T) {
 		tabs.Enable()
 	})
 	repaintWindow(w)
-	runOnMain(func() {
+	inLoop(func() {
 		click()
 		assert.NotNil(t, inside.popTapEvent(), "enabling the tabs brings the clicks back")
 	})

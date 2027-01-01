@@ -23,6 +23,9 @@ import (
 // hard-edged box. The WebGPU painter's own test,
 // TestBoxShadowEdgeProfile, checks the profile more closely.
 func TestCapture_BoxShadowEdgeProfile(t *testing.T) {
+	if onLoop(t, TestCapture_BoxShadowEdgeProfile) {
+		return
+	}
 	const radius = 12
 	bg := canvas.NewRectangle(color.White)
 	bg.Resize(geo.NewSize(300, 200))
@@ -34,7 +37,7 @@ func TestCapture_BoxShadowEdgeProfile(t *testing.T) {
 	defer w.Close()
 	w.SetPadded(false)
 	w.SetContent(container.NewWithoutLayout(bg, shadow))
-	runOnMain(func() { w.window.Show() })
+	inLoop(func() { w.window.Show() })
 	w.Resize(geo.NewSize(300, 200))
 	ensureCanvasSizeOrSkip(t, w, geo.NewSize(300, 200))
 	repaintWindow(w)
@@ -68,6 +71,9 @@ func TestCapture_BoxShadowEdgeProfile(t *testing.T) {
 // alpha twice, so half-transparent red over white came out (191, 127, 127)
 // where WebGPU drew (255, 127, 127) (#442).
 func TestCapture_BoxShadowColor(t *testing.T) {
+	if onLoop(t, TestCapture_BoxShadowColor) {
+		return
+	}
 	bg := canvas.NewRectangle(color.White)
 	bg.Resize(geo.NewSize(300, 200))
 	shadow := canvas.NewBoxShadow(color.NRGBA{R: 255, A: 128}, 12)
@@ -78,7 +84,7 @@ func TestCapture_BoxShadowColor(t *testing.T) {
 	defer w.Close()
 	w.SetPadded(false)
 	w.SetContent(container.NewWithoutLayout(bg, shadow))
-	runOnMain(func() { w.window.Show() })
+	inLoop(func() { w.window.Show() })
 	w.Resize(geo.NewSize(300, 200))
 	ensureCanvasSizeOrSkip(t, w, geo.NewSize(300, 200))
 	repaintWindow(w)

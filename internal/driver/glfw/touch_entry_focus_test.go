@@ -62,7 +62,7 @@ func touchEntryWindow(t *testing.T, other core.CanvasObject) (*window, *widget.E
 	bellui.SetCurrentApp(canvasApp{App: a, d: canvasDriver{Driver: a.Driver(), c: w.canvas, objs: objs}})
 	w.ensureTouchHandler()
 	w.touch.LongPressCallback = nil
-	t.Cleanup(w.touch.CancelPendingTap) // a tap waits for a second one past the test's end
+	afterTest(t, w.touch.CancelPendingTap) // a tap waits for a second one past the test's end
 	return w, e
 }
 
@@ -82,12 +82,15 @@ func inFirstRow(e *widget.Entry) geo.Position {
 // selection layer, which passes the touch to the Entry; it took the tap for
 // one away from the focused widget, and the release unfocused the Entry.
 func TestWindow_TouchTapKeepsEntryFocused(t *testing.T) {
+	if onLoop(t, TestWindow_TouchTapKeepsEntryFocused) {
+		return
+	}
 	for _, selected := range []bool{false, true} {
 		name := "no selection"
 		if selected {
 			name = "in a selection"
 		}
-		t.Run(name, func(t *testing.T) {
+		runOnLoop(t, name, func(t *testing.T) {
 			w, e := touchEntryWindow(t, nil)
 			w.canvas.Focus(e)
 			if selected {
@@ -107,12 +110,15 @@ func TestWindow_TouchTapKeepsEntryFocused(t *testing.T) {
 // without a selection of its own under the finger, and takes the focus from
 // the widget that had it.
 func TestWindow_TouchTapFocusesEntry(t *testing.T) {
+	if onLoop(t, TestWindow_TouchTapFocusesEntry) {
+		return
+	}
 	for _, selected := range []bool{false, true} {
 		name := "no selection"
 		if selected {
 			name = "in a selection"
 		}
-		t.Run(name, func(t *testing.T) {
+		runOnLoop(t, name, func(t *testing.T) {
 			other := widget.NewEntry()
 			w, e := touchEntryWindow(t, other)
 			if selected {

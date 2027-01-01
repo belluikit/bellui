@@ -79,18 +79,18 @@ func captureOrSkip(t *testing.T, w *safeWindow) image.Image {
 		if time.Now().After(deadline) {
 			t.Skip("Capture returned nil for 2s: the window began no frame (occluded, or no GPU surface)")
 		}
-		time.Sleep(50 * time.Millisecond)
+		pause(50 * time.Millisecond)
 	}
 }
 
 func repaintWindow(w *safeWindow) {
-	runOnMain(func() {
+	inLoop(func() {
 		w.RunWithContext(func() {
 			d.repaintWindow(w.window)
 		})
 	})
 
-	time.Sleep(time.Millisecond * 150) // wait for the frames to be rendered... o
+	pause(time.Millisecond * 150) // wait for the frames to be rendered... o
 }
 
 // closeWhenDone closes windows a test created directly (create, viewport.Show)
@@ -99,7 +99,7 @@ func repaintWindow(w *safeWindow) {
 func closeWhenDone(t *testing.T, windows ...*window) {
 	t.Helper()
 	t.Cleanup(func() {
-		runOnMain(func() {
+		inLoop(func() {
 			for _, w := range windows {
 				if w != nil && w.viewport != nil {
 					w.Close()
@@ -123,6 +123,6 @@ func waitForCanvasSize(t *testing.T, w *safeWindow, size geo.Size, resizeIfNeces
 			// sometimes the resize does not seem to reach the actual window at all
 			w.Resize(size)
 		}
-		time.Sleep(10 * time.Millisecond)
+		pause(10 * time.Millisecond)
 	}
 }

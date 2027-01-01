@@ -58,6 +58,9 @@ func (w *plainDisabled) CreateRenderer() core.WidgetRenderer {
 // content opaque and is blitted at the group's opacity. A disabled Button
 // draws its own disabled look and is not dimmed again (#1223).
 func TestPaint_GroupOpacity(t *testing.T) {
+	if onLoop(t, TestPaint_GroupOpacity) {
+		return
+	}
 	a, b, c, d := newRect(), newRect(), newRect(), newRect()
 	disabled := &plainDisabled{}
 	disabled.ExtendBaseWidget(disabled)

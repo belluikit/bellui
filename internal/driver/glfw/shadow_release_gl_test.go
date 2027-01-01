@@ -44,6 +44,9 @@ func (r *releaseProbe) ReleaseCaches() {
 // cached box shadows deletes them, with that window's context current — the
 // textures belong to it, and Close runs when no context is current (#444).
 func TestWindow_CloseReleasesShadowCache(t *testing.T) {
+	if onLoop(t, TestWindow_CloseReleasesShadowCache) {
+		return
+	}
 	w := createWindow("Test")
 	card := func(c color.Color) *canvas.BoxShadow {
 		s := canvas.NewBoxShadow(c, 6)
@@ -57,18 +60,18 @@ func TestWindow_CloseReleasesShadowCache(t *testing.T) {
 	repaintWindow(w)
 
 	var painter gpu.Painter
-	runOnMain(func() { painter = w.canvas.Painter() })
+	inLoop(func() { painter = w.canvas.Painter() })
 	cache, ok := painter.(shadowCache)
 	require.True(t, ok, "the GL painter caches box shadows")
 	require.Equal(t, 2, cache.CachedShadows(), "two distinct shadows, one shared by two cards")
 
 	probe := &releaseProbe{Painter: painter, window: w.viewport}
-	runOnMain(func() { w.canvas.SetPainter(probe) })
+	inLoop(func() { w.canvas.SetPainter(probe) })
 	w.Close()
 
 	assert.True(t, probe.called, "Close releases the painter's caches")
 	assert.True(t, probe.current, "the window's context is current during the release")
 	assert.Equal(t, 2, probe.before)
 	assert.Zero(t, probe.after)
-	runOnMain(func() { assert.Nil(t, glfw.GetCurrentContext(), "Close leaves no context current") })
+	inLoop(func() { assert.Nil(t, glfw.GetCurrentContext(), "Close leaves no context current") })
 }

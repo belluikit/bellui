@@ -28,6 +28,9 @@ func (p *boundaryStateRecorder) CaptureBack(core.Canvas) image.Image {
 // from its old image: a scroll in a boundary came out one step behind in
 // every capture, while the screen was current (#565).
 func TestCapture_RendersRefreshedBoundary(t *testing.T) {
+	if onLoop(t, TestCapture_RendersRefreshedBoundary) {
+		return
+	}
 	w := createWindow("capture boundary")
 	defer w.Close()
 	content := canvas.NewRectangle(color.White)
@@ -37,7 +40,7 @@ func TestCapture_RendersRefreshedBoundary(t *testing.T) {
 	w.Resize(geo.NewSize(100, 100))
 
 	var calls []string
-	runOnMain(func() {
+	inLoop(func() {
 		c := w.canvas
 		p := &boundaryStateRecorder{states: map[core.CanvasObject]*recordedBoundary{}}
 		c.SetPainter(p)

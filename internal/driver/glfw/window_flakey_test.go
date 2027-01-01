@@ -13,13 +13,16 @@ import (
 )
 
 func TestWindow_TappedIgnoredWhenMovedOffOfTappable(t *testing.T) {
+	if onLoop(t, TestWindow_TappedIgnoredWhenMovedOffOfTappable) {
+		return
+	}
 	w := createWindow("Test")
 	tapped := 0
 	b1 := widget.NewButton("Tap", func() { tapped = 1 })
 	b2 := widget.NewButton("Tap", func() { tapped = 2 })
 	w.SetContent(container.NewVBox(b1, b2))
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 17, 27)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)

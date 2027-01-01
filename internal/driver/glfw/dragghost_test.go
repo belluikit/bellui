@@ -29,6 +29,9 @@ func (g *ghostDraggable) DragImage() core.CanvasObject { return g.ghost }
 var _ core.DragImageProvider = (*ghostDraggable)(nil)
 
 func TestWindow_DragGhostLifecycle(t *testing.T) {
+	if onLoop(t, TestWindow_DragGhostLifecycle) {
+		return
+	}
 	w := createWindow("Test")
 	ghost := canvas.NewRectangle(color.White)
 	ghost.SetMinSize(geo.NewSize(20, 20))
@@ -37,7 +40,7 @@ func TestWindow_DragGhostLifecycle(t *testing.T) {
 	w.SetContent(container.NewHBox(d))
 
 	repaintWindow(w)
-	runOnMain(func() {
+	inLoop(func() {
 		before := len(w.canvas.Overlays().List())
 
 		// Hover then press over the draggable — no ghost until the drag starts.

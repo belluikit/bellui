@@ -21,6 +21,9 @@ import (
 // (#245), so the canvas menu bar — a dispatch root the plain
 // overlays+content walk misses — is reachable through them.
 func TestWindow_ObjectAtPositionMatching_MenuBar(t *testing.T) {
+	if onLoop(t, TestWindow_ObjectAtPositionMatching_MenuBar) {
+		return
+	}
 	if runtime.GOOS == "darwin" {
 		t.Skip("macOS uses the native menu bar; there is no canvas menu to hit")
 	}
@@ -29,7 +32,7 @@ func TestWindow_ObjectAtPositionMatching_MenuBar(t *testing.T) {
 	w.SetContent(belluicanvas.NewRectangle(color.Black))
 	w.Resize(geo.NewSize(300, 200))
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.SetMainMenu(bellui.NewMainMenu(bellui.NewMenu("File", bellui.NewMenuItem("Item", func() {}))))
 	})
 
@@ -38,7 +41,7 @@ func TestWindow_ObjectAtPositionMatching_MenuBar(t *testing.T) {
 		bounds geo.Rectangle
 		ok     bool
 	)
-	runOnMain(func() {
+	inLoop(func() {
 		menu := w.canvas.menu
 		require.NotNil(t, menu, "SetMainMenu installs a canvas menu bar off darwin")
 		obj, bounds, ok = pubdriver.ObjectAtPositionMatching(w.canvas, geo.NewPos(5, 5),

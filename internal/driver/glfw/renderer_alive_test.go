@@ -51,10 +51,13 @@ func (r *statefulRenderer) Refresh()                     {}
 // renderer however long it is painted, and however long it is not. It goes when
 // the widget leaves the window.
 func TestPaintedWidgetKeepsItsRendererPastValidDuration(t *testing.T) {
+	if onLoop(t, TestPaintedWidgetKeepsItsRendererPastValidDuration) {
+		return
+	}
 	now := time.Date(2026, time.November, 11, 0, 0, 0, 0, time.UTC)
-	runOnMain(func() { cache.SetClockForTests(t, func() time.Time { return now }) })
+	inLoop(func() { cache.SetClockForTests(t, func() time.Time { return now }) })
 	step := func() { // clock and Clean belong to the main goroutine
-		runOnMain(func() { now = now.Add(cache.ValidDuration + 11*time.Second) })
+		inLoop(func() { now = now.Add(cache.ValidDuration + 11*time.Second) })
 	}
 
 	w := createWindow("Renderer lifetime")
@@ -62,10 +65,10 @@ func TestPaintedWidgetKeepsItsRendererPastValidDuration(t *testing.T) {
 	sw := newStatefulWidget()
 	w.SetContent(container.NewVBox(widget.NewLabel("above"), sw))
 	w.Resize(geo.NewSize(100, 100))
-	runOnMain(func() { w.window.Show() })
+	inLoop(func() { w.window.Show() })
 	begun := func() uint64 {
 		var n uint64
-		runOnMain(func() {
+		inLoop(func() {
 			n = w.canvas.Painter().(interface{ FramesBegun() uint64 }).FramesBegun()
 		})
 		return n
@@ -74,7 +77,7 @@ func TestPaintedWidgetKeepsItsRendererPastValidDuration(t *testing.T) {
 	// caches with the canvas refreshed.
 	frame := func() {
 		repaintWindow(w)
-		runOnMain(func() { cache.Clean() })
+		inLoop(func() { cache.Clean() })
 	}
 
 	var first core.WidgetRenderer
@@ -83,7 +86,7 @@ func TestPaintedWidgetKeepsItsRendererPastValidDuration(t *testing.T) {
 			t.Skip("the window began no frame for 2s (occluded, or no GPU surface)")
 		}
 		frame()
-		runOnMain(func() { first, _ = cache.CachedRenderer(sw) })
+		inLoop(func() { first, _ = cache.CachedRenderer(sw) })
 	}
 	require.NotNil(t, first)
 
@@ -100,19 +103,19 @@ func TestPaintedWidgetKeepsItsRendererPastValidDuration(t *testing.T) {
 
 	var r core.WidgetRenderer
 	var destroyed int
-	runOnMain(func() { r, _ = cache.CachedRenderer(sw); destroyed = sw.destroyed })
+	inLoop(func() { r, _ = cache.CachedRenderer(sw); destroyed = sw.destroyed })
 	assert.Same(t, first, r, "the painted widget got a new renderer")
 	assert.Zero(t, destroyed, "the painted widget's renderer was destroyed")
 
 	for range 3 { // no frame draws it
 		step()
-		runOnMain(func() { cache.Clean() })
+		inLoop(func() { cache.Clean() })
 	}
-	runOnMain(func() { destroyed = sw.destroyed })
+	inLoop(func() { destroyed = sw.destroyed })
 	assert.Zero(t, destroyed, "a widget in the window lost its renderer for not being drawn")
 
 	w.SetContent(widget.NewLabel("next"))
 	frame()
-	runOnMain(func() { destroyed = sw.destroyed })
+	inLoop(func() { destroyed = sw.destroyed })
 	assert.Equal(t, 1, destroyed, "a widget that left kept its renderer")
 }

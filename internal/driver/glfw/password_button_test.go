@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/container"
@@ -22,6 +23,9 @@ import (
 // Clicks on the password button show and hide the password with the focus in
 // the field, and a click on another field hides it (#1952).
 func TestWindow_PasswordButtonClicks(t *testing.T) {
+	if onLoop(t, TestWindow_PasswordButtonClicks) {
+		return
+	}
 	if build.IsWayland {
 		t.Skip("simulated clicks need the pointer position")
 	}
@@ -32,20 +36,22 @@ func TestWindow_PasswordButtonClicks(t *testing.T) {
 	password.SetText("secret")
 	w.SetContent(container.NewVBox(password, other))
 	w.Resize(geo.NewSize(300, 200))
-	runOnMain(w.window.Show) // a canvas knows its objects once it is drawn
-	repaintWindow(w)
+	inLoop(w.window.Show) // a canvas knows its objects once it is drawn
+	over := after(5 * time.Second)
+	turnLoop(func() bool { return d.CanvasForObject(password.ActionItem()) != nil || over() })
+	require.NotNil(t, d.CanvasForObject(password.ActionItem()), "the window was not drawn")
 
 	click := func(o core.CanvasObject) {
 		pos := d.AbsolutePositionForObject(o).AddXY(o.Size().Width/2, o.Size().Height/2)
-		runOnMain(func() {
+		inLoop(func() {
 			w.window.mouseMoved(w.viewport, float64(pos.X), float64(pos.Y))
 			w.window.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 			w.window.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 		})
-		time.Sleep(d.DoubleTapDelay()) // so that two clicks are not a double click
+		pause(d.DoubleTapDelay()) // so that two clicks are not a double click
 	}
 	state := func() (hidden bool, focused event.Focusable) {
-		runOnMain(func() { hidden, focused = password.Password(), w.window.canvas.Focused() })
+		inLoop(func() { hidden, focused = password.Password(), w.window.canvas.Focused() })
 		return hidden, focused
 	}
 	for i, hide := range []bool{false, true, false} {
