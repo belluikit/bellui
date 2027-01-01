@@ -203,7 +203,7 @@ func (r *bottomAppBarRenderer) updateActions() {
 	}
 	for i, a := range r.bar.actions {
 		if i == len(r.actionBtns) {
-			btn := NewIconButton(a.Icon, a.OnTapped)
+			btn := newPartIconButton(a.Icon, a.OnTapped)
 			btn.disabled = r.bar.Disabled() // the buttons are the bar's own parts (#1214)
 			r.actionBtns = append(r.actionBtns, btn)
 			continue

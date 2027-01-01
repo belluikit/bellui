@@ -517,10 +517,21 @@ func (c *Carousel) CreateRenderer() core.WidgetRenderer {
 	}
 
 	// Navigation buttons.
-	prevBtn := NewIconButton(theme.NavigateBackIcon(), func() { c.Previous() })
+	var prevBtn, nextBtn *IconButton
+	prevBtn = NewIconButton(theme.NavigateBackIcon(), func() {
+		c.Previous()
+		if c.currentItem == 0 {
+			passFocus(prevBtn, nextBtn)
+		}
+	})
 	prevBtn.style = IconButtonStyleFilledTonal
 	prevBtn.SetAccessibilityLabel(lang.L("Previous"))
-	nextBtn := NewIconButton(theme.NavigateNextIcon(), func() { c.Next() })
+	nextBtn = NewIconButton(theme.NavigateNextIcon(), func() {
+		c.Next()
+		if c.currentItem >= len(c.items)-1 {
+			passFocus(nextBtn, prevBtn)
+		}
+	})
 	nextBtn.style = IconButtonStyleFilledTonal
 	nextBtn.SetAccessibilityLabel(lang.L("Next"))
 	objects = append(objects, prevBtn, nextBtn)
@@ -535,6 +546,17 @@ func (c *Carousel) CreateRenderer() core.WidgetRenderer {
 	}
 	r.Refresh()
 	return r
+}
+
+// passFocus moves the keyboard focus from a button that is about to hide, at the
+// first or last item, to the other one. A hidden button would keep it, and the
+// next Tab would start again at the top of the window.
+func passFocus(from, to *IconButton) {
+	c := bellui.CurrentApp().Driver().CanvasForObject(from)
+	if c == nil || c.Focused() != event.Focusable(from) {
+		return
+	}
+	c.Focus(to)
 }
 
 type carouselRenderer struct {

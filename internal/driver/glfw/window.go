@@ -767,8 +767,7 @@ func (w *window) processMouseClicked(button desktop.MouseButton, action action, 
 	if wid, ok := co.(event.Focusable); !ok || wid != w.canvas.Focused() {
 		ignore := false
 		_, _, _ = w.findObjectAtPositionMatching(w.canvas, mousePos, func(object core.CanvasObject) bool {
-			switch object.(type) {
-			case event.Focusable:
+			if driver.TakesFocus(object) {
 				ignore = true
 				return true
 			}

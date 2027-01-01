@@ -264,7 +264,7 @@ func (f *FocusManager) focusOrder() []focusEntry {
 			return false // disabled widget cannot receive focus
 		}
 		top := blocks[len(blocks)-1]
-		if focus, ok := obj.(event.Focusable); ok {
+		if focus, ok := obj.(event.Focusable); ok && driver.TakesFocus(obj) {
 			// The walker's trailing size is the clip rectangle, not the widget;
 			// use the object's own size for visual row grouping.
 			top.items = append(top.items, focusItem{focusEntry: focusEntry{focusable: focus, pos: pos, size: obj.Size()}})
