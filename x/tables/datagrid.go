@@ -743,10 +743,14 @@ func (g *DataGrid) CreateCell(col int) core.CanvasObject {
 	return rc.renderer.CreateCell()
 }
 
-// UpdateCell updates a cell for a main-column index (used by CellsRenderer).
-// showCell shows a cell's object, or hides it for a row without data: the object may
-// have drawn another row before.
-func showCell(obj core.CanvasObject, has bool) bool {
+// showCell shows a cell's object, or hides it: for a row without data, as the object
+// may have drawn another row before, and under the open editor, whose smoothed edge
+// lets what is beneath it through (#2290). The cell's host stays, and assistive
+// technology finds the cell's value there.
+func (g *DataGrid) showCell(obj core.CanvasObject, id CellID, has bool) bool {
+	if has && g.editingCell != nil && *g.editingCell == id {
+		has = false
+	}
 	if !has {
 		obj.Hide()
 	} else if !obj.Visible() {
@@ -755,6 +759,7 @@ func showCell(obj core.CanvasObject, has bool) bool {
 	return has
 }
 
+// UpdateCell updates a cell for a main-column index (used by CellsRenderer).
 func (g *DataGrid) UpdateCell(row, col int, obj core.CanvasObject) {
 	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	rc := g.mainCol(col)
@@ -762,7 +767,7 @@ func (g *DataGrid) UpdateCell(row, col int, obj core.CanvasObject) {
 		return
 	}
 	rowData := g.pipe.DisplayRow(row)
-	if !showCell(obj, rowData != nil) {
+	if !g.showCell(obj, CellID{Row: row, Col: g.PinnedLeftCount() + col}, rowData != nil) {
 		return
 	}
 
@@ -1139,7 +1144,7 @@ func (g *DataGrid) PinnedUpdateCell(row, displayCol int, obj core.CanvasObject) 
 		return
 	}
 	rowData := g.pipe.DisplayRow(row)
-	if !showCell(obj, rowData != nil) {
+	if !g.showCell(obj, CellID{Row: row, Col: displayCol}, rowData != nil) {
 		return
 	}
 	var value any
