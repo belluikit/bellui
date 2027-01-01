@@ -9,6 +9,8 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/app"
 	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -20,8 +22,10 @@ func main() {
 	radio := widget.NewRadioGroup([]string{"Small", "Large"}, nil)
 	seg := widget.NewSegmentedButton([]string{"Day", "Week"}, nil)
 	chips := widget.NewChipGroup([]string{"Rock", "Jazz", "Pop"}, true, nil)
-	w.SetContent(container.NewVBox(first, check, radio, seg, chips))
-	w.Resize(w.Content().MinSize())
+	list := widget.NewList(func() int { return 3 }, func() core.CanvasObject { return widget.NewLabel("") },
+		func(i int, o core.CanvasObject) { o.(*widget.Label).SetText(fmt.Sprint("Row ", i)) })
+	w.SetContent(container.NewBorder(container.NewVBox(first, check, radio, seg, chips), nil, nil, nil, list))
+	w.Resize(geo.NewSize(400, 500))
 	next := func() { w.Canvas().FocusNext() }
 	steps := []struct {
 		name string
@@ -33,10 +37,13 @@ func main() {
 		{"uncheck it", func() { check.SetChecked(false) }},
 		{"focus radio", next},
 		{"select Small", func() { radio.SetSelected("Small") }},
-		{"focus chips", func() { w.Canvas().Focus(nil); w.Canvas().FocusPrevious() }},
+		{"focus chips", func() { w.Canvas().Focus(list); w.Canvas().FocusPrevious() }},
 		{"select Rock", func() { chips.SetSelected([]string{"Rock"}) }},
 		{"deselect Rock", func() { chips.SetSelected(nil) }},
 		{"select Rock again", func() { chips.SetSelected([]string{"Rock"}) }},
+		{"focus list", func() { w.Canvas().Focus(list) }},
+		{"select row 1", func() { list.Select(1) }},
+		{"select row 2", func() { list.Select(2) }},
 		{"end", func() {}},
 	}
 	a.Lifecycle().SetOnStarted(func() {
