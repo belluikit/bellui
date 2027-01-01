@@ -128,6 +128,10 @@ func TestAppeared_Window(t *testing.T) {
 }
 
 func TestAppeared_MovedAndTakenOut(t *testing.T) {
+	// A ci build works every kept height out again, which makes renderers that an
+	// app doesn't get.
+	defer tree.CheckHeights(tree.CheckHeights(false))
+
 	var one, two *bellui.Container
 	r := newSightRig(t, func(s *seer) core.CanvasObject {
 		one, two = container.NewVBox(s), container.NewVBox()
@@ -141,9 +145,16 @@ func TestAppeared_MovedAndTakenOut(t *testing.T) {
 	assert.Equal(t, []string{"disappeared", "detached", "destroyed"}, r.told())
 	two.Hide()
 	two.Add(r.s)
-	assert.ElementsMatch(t, []string{"attached", "renderer"}, r.told(), "put in a hidden box")
+	assert.Equal(t, []string{"attached"}, r.told(), "put in a hidden box, which still knows its height")
 	two.Show()
-	assert.Equal(t, []string{"appeared"}, r.told())
+	assert.Equal(t, []string{"renderer", "appeared"}, r.told())
+	fresh := newSeer(&r.log)
+	two.Hide()
+	two.Add(fresh)
+	assert.ElementsMatch(t, []string{"disappeared", "attached", "renderer"}, r.told(), "a new one, whose height a hidden box asks for")
+	two.Remove(fresh)
+	two.Show()
+	assert.ElementsMatch(t, []string{"detached", "destroyed", "appeared"}, r.told())
 
 	other := test.NewWindow(container.NewVBox())
 	two.Remove(r.s)
