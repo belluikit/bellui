@@ -507,6 +507,9 @@ func (r *buttonRenderer) Layout(size geo.Size) {
 	r.press.Resize(size)
 
 	th := r.button.Theme()
+	radius := pillRadius(th, size.Height)
+	r.background.SetCornerRadius(radius)
+	r.shadow.SetCornerRadius(radius)
 	padding := r.padding(th)
 	hasIcon := r.icon != nil
 	hasLabel := r.label.segments[0].(*TextSegment).Text != ""
@@ -586,6 +589,12 @@ func (r *buttonRenderer) Refresh() {
 	canvas.Refresh(r.button.super())
 }
 
+// pillRadius is the corner radius of a button this tall: half its height, or of
+// the smallest height if that is more.
+func pillRadius(th bellui.Theme, height float32) float32 {
+	return geo.Max(height, th.Size(theme.SizeNameButtonMinHeight)) / 2
+}
+
 // applyTheme updates this button to match the current theme
 // must be called with the button propertyLock RLocked
 func (r *buttonRenderer) applyTheme() {
@@ -613,13 +622,7 @@ func (r *buttonRenderer) applyTheme() {
 	if bg := r.background; bg != nil {
 		bg.SetFillColor(bgColor)
 
-		// MD3 pill shape (height/2).
-		minH := th.Size(theme.SizeNameButtonMinHeight)
-		h := r.button.Size().Height
-		if h < minH {
-			h = minH
-		}
-		bg.SetCornerRadius(h / 2)
+		bg.SetCornerRadius(pillRadius(th, r.button.Size().Height))
 
 		// MD3 button style-specific border handling.
 		switch r.button.style {
