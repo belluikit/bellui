@@ -240,6 +240,8 @@ type RichText struct {
 	// ASCII text: a non-ASCII run may shape with a fallback face whose line metrics
 	// differ, so those rows are always measured fresh. Reset with rowHeightCache.
 	styleHeightCache map[rtHeightKey]float32
+	// segmentHeights holds the heights of segments of several lines.
+	segmentHeights map[*TextSegment]*segmentHeights
 
 	// denseIncr is the edit-incremental dense build state (pre-rebrand tracker #921): a snapshot +
 	// per-segment checkpoints of the last dense build, letting the next rebuild
@@ -1645,25 +1647,13 @@ type rtHeightKey struct {
 	source          bellui.Resource // nil for the theme font
 }
 
-// textSegmentHeight measures a text segment's line height, memoising the result
-// by (size, style) for ASCII runs (pre-rebrand tracker #313). The line height of ASCII text is the
-// primary face's metric — independent of which characters appear — so one
-// measurement serves every same-style ASCII row instead of re-shaping each.
-// Non-ASCII runs may shape with a fallback face whose metrics differ, so they are
-// always measured fresh (preserving correct variable-height layout, pre-rebrand tracker #158).
-func (t *RichText) textSegmentHeight(text *TextSegment) float32 {
-	size := text.size()
-	style := text.Style.TextStyle
-	source := text.Style.FontSource
-	if !isASCII(text.Text) {
-		h, _ := cache.MeasureText(t, text.Text, size, style, source)
-		return h.Height
-	}
+// styleHeightKey returns the key of text of this size and style.
+func styleHeightKey(size float32, style bellui.TextStyle, source bellui.Resource) rtHeightKey {
 	weight := -1
 	if style.Weight != nil {
 		weight = int(*style.Weight)
 	}
-	key := rtHeightKey{
+	return rtHeightKey{
 		size:            size,
 		weight:          weight,
 		lineHeightScale: style.ResolvedLineHeightScale(),
@@ -1673,6 +1663,31 @@ func (t *RichText) textSegmentHeight(text *TextSegment) float32 {
 		symbol:          style.Symbol,
 		source:          source,
 	}
+}
+
+// textSegmentHeight measures a text segment's line height, memoising the result
+// by (size, style) for ASCII runs (pre-rebrand tracker #313). The line height of ASCII text is the
+// primary face's metric — independent of which characters appear — so one
+// measurement serves every same-style ASCII row instead of re-shaping each.
+// Non-ASCII runs may shape with a fallback face whose metrics differ, so they are
+// measured themselves (preserving correct variable-height layout, pre-rebrand tracker
+// #158). Of a text of several lines, an edit measures the lines it changed
+// (linesHeight).
+func (t *RichText) textSegmentHeight(text *TextSegment) float32 {
+	size := text.size()
+	style := text.Style.TextStyle
+	source := text.Style.FontSource
+	if t.segmentHeights[text] != nil {
+		return t.linesHeight(text) // without looking for a letter outside ASCII first
+	}
+	if !isASCII(text.Text) {
+		if strings.Contains(text.Text, "\n") {
+			return t.linesHeight(text)
+		}
+		h, _ := cache.MeasureText(t, text.Text, size, style, source)
+		return h.Height
+	}
+	key := styleHeightKey(size, style, source)
 	if h, ok := t.styleHeightCache[key]; ok {
 		return h
 	}
@@ -1694,20 +1709,7 @@ func (t *RichText) textSegmentHeight(text *TextSegment) float32 {
 // from an ASCII proxy avoids shaping a block's (possibly non-ASCII) text up front
 // while still seeding the same cache textSegmentHeight reads from.
 func (t *RichText) styleNominalHeight(size float32, style bellui.TextStyle, source bellui.Resource) float32 {
-	weight := -1
-	if style.Weight != nil {
-		weight = int(*style.Weight)
-	}
-	key := rtHeightKey{
-		size:            size,
-		weight:          weight,
-		lineHeightScale: style.ResolvedLineHeightScale(),
-		bold:            style.Bold,
-		italic:          style.Italic,
-		monospace:       style.Monospace,
-		symbol:          style.Symbol,
-		source:          source,
-	}
+	key := styleHeightKey(size, style, source)
 	if h, ok := t.styleHeightCache[key]; ok {
 		return h
 	}
