@@ -6,6 +6,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/layout"
@@ -22,6 +23,7 @@ type SideSheet struct {
 	canvas core.Canvas // the last one it was shown on
 	popUp  *PopUp
 	box    *bellui.Container // holds the content, with a padding
+	inset  *bellui.Container // holds the box, and keeps it clear of the system insets
 	slide  *bellui.Animation // the slide in, until the sheet is hidden
 
 	placedFor placement // what the open sheet's geometry was worked out from
@@ -164,9 +166,11 @@ func (s *SideSheet) show(c core.Canvas, slide bool) {
 	s.Hide()
 
 	s.box = bellui.NewContainer(layout.NewPaddedLayout(), orEmpty(s.content))
-	s.popUp = NewPopUp(s.box, c)
+	s.inset = bellui.NewContainer(nil, s.box)
+	s.popUp = NewPopUp(s.inset, c)
 	s.popUp.modal = s.modal
 	s.popUp.noPadding = !s.modal
+	s.popUp.edgeToEdge = true                   // it rests on the right edge of the canvas (#2224)
 	driver.ApplyDirection(s.popUp, s.direction) // the canvas forgets it when the sheet closes (#1746)
 
 	p := s.popUp // the slide moves this one, whatever the sheet shows next (#2088)
@@ -190,11 +194,20 @@ func (s *SideSheet) show(c core.Canvas, slide bool) {
 }
 
 // place works out where the sheet rests, against the right edge, and its size.
+// The surface runs to the edges, and the content keeps clear of the system
+// insets: the status bar, the gesture bar, an on-screen keyboard, a notch. It
+// sets the layout that does so.
 func (s *SideSheet) place() (geo.Position, geo.Size) {
 	s.placedFor = placementOf(s.canvas)
-	room := s.placedFor.room
-	width := min(400, room.Size.Width*0.8)
-	return room.Pos.AddXY(room.Size.Width-width, 0), geo.NewSize(width, room.Size.Height)
+	room, areaPos, areaSize := s.placedFor.room, s.placedFor.areaPos, s.placedFor.areaSize
+	right, bottom := room.Pos.X+room.Size.Width, room.Pos.Y+room.Size.Height
+	insetTop := max(areaPos.Y-room.Pos.Y, 0)
+	insetBottom := max(bottom-areaPos.Y-areaSize.Height, 0)
+	insetRight := max(right-areaPos.X-areaSize.Width, 0)
+	kids.SetLayout(s.inset, layout.NewCustomPaddedLayout(insetTop, insetBottom, 0, insetRight))
+
+	width := min(400+insetRight, room.Size.Width*0.8)
+	return geo.NewPos(right-width, room.Pos.Y), geo.NewSize(width, room.Size.Height)
 }
 
 // placeAgain places the open sheet again when its canvas changed size, as
