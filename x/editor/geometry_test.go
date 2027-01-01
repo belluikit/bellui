@@ -3,8 +3,12 @@ package editor_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/belluikit/bellui/x/editor/v2"
 )
@@ -81,6 +85,21 @@ func TestEditor_RangeRects(t *testing.T) {
 	if got := e.RangeRects(editor.TextRange{StartRow: 1, StartCol: 2, EndRow: 1, EndCol: 2}); got != nil {
 		t.Errorf("empty range should return nil, got %v", got)
 	}
+}
+
+// A range's rectangle begins and ends where its text does, and not where a caret
+// there is drawn, which is a little to the left (#2276).
+func TestEditor_RangeRects_AreWhereTheTextIs(t *testing.T) {
+	test.NewTempApp(t)
+	e := renderedEditor(t, "abcdef\nghijkl\nmnopqr")
+	style := bellui.TextStyle{Monospace: true}
+	wide := func(s string) float32 { return bellui.MeasureText(s, theme.TextSize(), style).Width }
+
+	start := e.RangeRects(editor.TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 1})[0]
+	assert.Equal(t, theme.Size(theme.SizeNameInnerPadding), start.Pos.X, "the first letter is drawn there")
+	part := e.RangeRects(editor.TextRange{StartRow: 0, StartCol: 1, EndRow: 0, EndCol: 4})[0]
+	assert.InDelta(t, start.Pos.X+wide("a"), part.Pos.X, 0.1)
+	assert.InDelta(t, start.Pos.X+wide("abcd"), part.Pos.X+part.Size.Width, 0.1)
 }
 
 func TestEditor_StaticSpanDecorator_Renders(t *testing.T) {
