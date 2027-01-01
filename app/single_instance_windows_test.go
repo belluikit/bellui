@@ -151,7 +151,7 @@ func TestSingleInstance_ClosesWhileLaunchesConnect(t *testing.T) {
 		}()
 		select {
 		case <-closed:
-		case <-time.After(5 * time.Second):
+		case <-time.After(30 * time.Second): // it gives up after 2 s, which took over 5 on a busy CI runner
 			stop.Store(true)
 			t.Fatalf("the app hung while it quit, in round %d", round)
 		}
