@@ -140,6 +140,7 @@ func (q *Question) Answer(height float32, byWidth bool) float32 {
 	}
 	h.w[0], h.h[0], h.n = q.width, height, max(h.n, 1)
 	keeps++
+	n.parent.holdsKept()
 	return height
 }
 
@@ -217,7 +218,21 @@ func (n *Node) DoneRefreshing(r Refresh) {
 	}
 }
 
+// holdsKept notes on n, and on all above it, that something they hold keeps an
+// answer. Where that is noted already, it is noted above too: see link.
+func (n *Node) holdsKept() {
+	for ; n != nil && !n.holds; n = n.parent {
+		n.holds = true
+	}
+}
+
+// dropUnder drops the answers of all that n holds. Most refreshes find none, and
+// an object may hold thousands (#2179).
 func (n *Node) dropUnder() {
+	if !n.holds {
+		return
+	}
+	n.holds = false
 	for _, o := range n.kids {
 		if k := Of(o); k != nil && k.parent == n {
 			if k.kept != nil {

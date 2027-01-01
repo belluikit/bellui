@@ -16,6 +16,7 @@ package tree
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"unsafe"
 
@@ -70,6 +71,8 @@ type Node struct {
 	quiet    bool   // see Quiet
 	widening bool   // see Widening
 	measured bool   // see Measured
+	sure     bool   // each child points here, and was not taken since: see sync
+	holds    bool   // something under it may keep an answer: see holdsKept
 }
 
 // Object returns the object n is the node of, or nil while nobody has put it
@@ -225,11 +228,16 @@ func (n *Node) sync() {
 	n.cut = false
 	now := Children(n.obj)
 	if slices.Equal(now, n.kids) {
+		if n.sure {
+			return // most refreshes, and an object may have thousands (#2179)
+		}
+		sure := true
 		// Another parent may have taken a child and given it back. Or it took
 		// the child for good, and n is off screen and still lists it: a canvas
 		// then goes before none.
 		for _, o := range now {
 			c := take(o)
+			sure = sure && c != nil && c.within(o)
 			if c == nil || c.parent == n {
 				continue
 			}
@@ -238,10 +246,13 @@ func (n *Node) sync() {
 				n.Changed() // it did not hear of c's changes until now
 			} else {
 				c.rival(n)
+				sure = false
 			}
 		}
+		n.sure = sure
 		return
 	}
+	n.sure = false
 	n.Changed()
 	syncs++
 	for _, o := range now {
@@ -264,6 +275,18 @@ func (n *Node) sync() {
 	}
 }
 
+// within reports whether n is part of obj's own memory. It is then obj's node for
+// good. A struct that embeds a pointer to a widget has that widget's node, and has
+// another when the pointer is set to another widget.
+func (n *Node) within(obj core.CanvasObject) bool {
+	t := reflect.TypeOf(obj)
+	if n.foreign || t.Kind() != reflect.Pointer {
+		return false
+	}
+	at := uintptr((*[2]unsafe.Pointer)(unsafe.Pointer(&obj))[1])
+	return uintptr(unsafe.Pointer(n))-at < t.Elem().Size()
+}
+
 // link puts n, the node of o, under p, or under nothing.
 func (n *Node) link(p *Node, o core.CanvasObject) {
 	if p == nil {
@@ -278,8 +301,12 @@ func (n *Node) link(p *Node, o core.CanvasObject) {
 		}
 	} else if n.parent != nil && n.parent != p {
 		n.rival(n.parent)
+		n.parent.sure = false
 	}
 	n.obj, n.parent = o, p
+	if n.holds || n.kept != nil {
+		p.holdsKept()
+	}
 	if n.cut {
 		n.mark() // its children point at it again
 	}
