@@ -2,6 +2,8 @@ package dagwidget
 
 import (
 	"image/color"
+	"maps"
+	"slices"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
@@ -192,6 +194,16 @@ func (r *dagCanvasRenderer) Refresh() {
 	r.Layout(r.dc.Size())
 }
 
+// appendByID appends the widgets of one kind in the order of their IDs: where
+// two overlap, the one with the greater ID is in front. What looks for the
+// element at a position goes by that too.
+func appendByID[W core.CanvasObject](objs []core.CanvasObject, widgets map[string]W) []core.CanvasObject {
+	for _, id := range slices.Sorted(maps.Keys(widgets)) {
+		objs = append(objs, widgets[id])
+	}
+	return objs
+}
+
 func (r *dagCanvasRenderer) Objects() []core.CanvasObject {
 	if !r.dirty && r.cachedObjects != nil {
 		return r.cachedObjects
@@ -202,24 +214,17 @@ func (r *dagCanvasRenderer) Objects() []core.CanvasObject {
 	// link edges → ghosts → nodes → annotations. Groups are backgrounds;
 	// dependency arrows sit above group fills but below data flow; link
 	// edges sit with data flow (they connect nodes); annotations are
-	// topmost so their text always reads.
+	// topmost so their text always reads. Within a kind the order is that of
+	// the IDs, so a refresh, an undo or a reload changes none of it (#2244).
 	cap := 4 + len(c.groups) + len(c.groupEdges) + len(c.edges) +
 		len(c.linkEdges) + len(r.ghostLines) + len(c.nodes) + len(c.annotations)
 	objs := make([]core.CanvasObject, 0, cap)
 	objs = append(objs, r.bg)
 
-	for _, gw := range c.groups {
-		objs = append(objs, gw)
-	}
-	for _, ew := range c.groupEdges {
-		objs = append(objs, ew)
-	}
-	for _, ew := range c.edges {
-		objs = append(objs, ew)
-	}
-	for _, ew := range c.linkEdges {
-		objs = append(objs, ew)
-	}
+	objs = appendByID(objs, c.groups)
+	objs = appendByID(objs, c.groupEdges)
+	objs = appendByID(objs, c.edges)
+	objs = appendByID(objs, c.linkEdges)
 
 	// Ghost edge lines
 	for _, l := range r.ghostLines {
@@ -247,12 +252,8 @@ func (r *dagCanvasRenderer) Objects() []core.CanvasObject {
 		}
 	}
 
-	for _, nw := range c.nodes {
-		objs = append(objs, nw)
-	}
-	for _, aw := range c.annotations {
-		objs = append(objs, aw)
-	}
+	objs = appendByID(objs, c.nodes)
+	objs = appendByID(objs, c.annotations)
 
 	r.cachedObjects = objs
 	r.dirty = false

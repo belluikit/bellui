@@ -592,7 +592,7 @@ func (c *DAGCanvas) groupAtGraphPos(p geo.Position) *dag.Group {
 			continue
 		}
 		area := r.Size.Width * r.Size.Height
-		if best == nil || area < bestArea {
+		if best == nil || area < bestArea || area == bestArea && g.ID > best.ID {
 			best = g
 			bestArea = area
 		}
@@ -612,7 +612,7 @@ func (c *DAGCanvas) groupAtScreenPos(p geo.Position) *dag.Group {
 			continue
 		}
 		area := r.Size.Width * r.Size.Height
-		if best == nil || area < bestArea {
+		if best == nil || area < bestArea || area == bestArea && g.ID > best.ID {
 			best = g
 			bestArea = area
 		}
@@ -821,12 +821,14 @@ func (c *DAGCanvas) anchorScreenPoint(kind dag.AnchorKind, anchorID string, towa
 // given screen position, or nil.
 func (c *DAGCanvas) groupEdgeAtPosition(screenPos geo.Position) *GroupEdgeWidget {
 	threshold := float32(8)
-	for _, ew := range c.groupEdges {
-		if ew.Visible() && hitTestSegment(ew.p0, ew.p1, screenPos, threshold) {
-			return ew
+	var front *GroupEdgeWidget
+	var frontID string
+	for id, ew := range c.groupEdges {
+		if (front == nil || id > frontID) && ew.Visible() && hitTestSegment(ew.p0, ew.p1, screenPos, threshold) {
+			front, frontID = ew, id
 		}
 	}
-	return nil
+	return front
 }
 
 // linkEdgeAtPosition returns the LinkEdgeWidget nearest the given screen
@@ -836,12 +838,13 @@ func (c *DAGCanvas) groupEdgeAtPosition(screenPos geo.Position) *GroupEdgeWidget
 func (c *DAGCanvas) linkEdgeAtPosition(screenPos geo.Position) *LinkEdgeWidget {
 	bestDist := float32(8) // hit threshold
 	var best *LinkEdgeWidget
-	for _, ew := range c.linkEdges {
+	var bestID string
+	for id, ew := range c.linkEdges {
 		if !ew.Visible() {
 			continue
 		}
-		if d := pointToSegmentDist(screenPos, ew.p0, ew.p1); d < bestDist {
-			best, bestDist = ew, d
+		if d := pointToSegmentDist(screenPos, ew.p0, ew.p1); d < bestDist || best != nil && d == bestDist && id > bestID {
+			best, bestDist, bestID = ew, d, id
 		}
 	}
 	return best
@@ -1153,23 +1156,24 @@ func (c *DAGCanvas) canConnectLink(src, tgt string) bool {
 	return c.graph.Nodes[src] != nil && c.graph.Nodes[tgt] != nil
 }
 
-// nodeAtScreenPos returns the node whose card rectangle contains the screen
-// position, or nil. Nodes hidden inside collapsed groups are skipped — they
+// nodeAtScreenPos returns the front node of those whose card rectangle contains the
+// screen position, or nil. Nodes hidden inside collapsed groups are skipped — they
 // have no individual on-screen presence to target.
 func (c *DAGCanvas) nodeAtScreenPos(p geo.Position) *dag.Node {
+	var front *dag.Node
 	for id, nw := range c.nodes {
 		node := c.graph.Nodes[id]
-		if node == nil || c.collapsedGroupOf(id) != nil {
+		if node == nil || front != nil && id < front.ID || c.collapsedGroupOf(id) != nil {
 			continue
 		}
 		pos := c.graphToScreen(geo.NewPos(node.Position[0], node.Position[1]))
 		eff := nw.effectiveSize()
 		r := geo.Rectangle{Pos: pos, Size: geo.NewSize(eff.Width*c.zoom, eff.Height*c.zoom)}
 		if rectContains(r, p) {
-			return node
+			front = node
 		}
 	}
-	return nil
+	return front
 }
 
 // canConnectGroups checks whether a dependency edge from src to tgt would be
@@ -1440,17 +1444,19 @@ func (c *DAGCanvas) TappedSecondary(ev *event.PointEvent) {
 	}
 }
 
-// edgeAtPosition returns an edge on show within hit distance of the given screen
-// position, or nil. As in the other two searches, asking Visible also lays the
+// edgeAtPosition returns the front edge of those on show within hit distance of the
+// given screen position, or nil. As in the other two searches, asking Visible also lays the
 // canvas out if a change is waiting for the next frame.
 func (c *DAGCanvas) edgeAtPosition(screenPos geo.Position) *EdgeWidget {
 	threshold := float32(8)
-	for _, ew := range c.edges {
-		if ew.Visible() && HitTestBezier(ew.p0, ew.p1, ew.p2, ew.p3, screenPos, threshold) {
-			return ew
+	var front *EdgeWidget
+	var frontID string
+	for id, ew := range c.edges {
+		if (front == nil || id > frontID) && ew.Visible() && HitTestBezier(ew.p0, ew.p1, ew.p2, ew.p3, screenPos, threshold) {
+			front, frontID = ew, id
 		}
 	}
-	return nil
+	return front
 }
 
 // --- Focusable interface for keyboard input ---
