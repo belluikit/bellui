@@ -23,7 +23,8 @@ func TestWindow_RunNativeOffMainGoroutine(t *testing.T) {
 		t.Skip("reads a Wayland window's handles")
 	}
 	for i := range 30 {
-		w := createWindow("RunNative")
+		var w *safeWindow
+		runOnMain(func() { w = createWindow("RunNative") })
 		runOnMain(w.window.Show)
 
 		got := make(chan driver.WaylandWindowContext, 1)

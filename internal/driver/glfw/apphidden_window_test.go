@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/v2/internal/build"
 )
@@ -15,6 +16,9 @@ import (
 // the loop to tell a listener: the GLFW callback is connected, and the loop
 // checks (#2054). hack/apphiddenprobe covers the rest on each platform.
 func TestAppHidden_RealWindow(t *testing.T) {
+	if onLoop(t, TestAppHidden_RealWindow) {
+		return
+	}
 	if build.IsWayland {
 		t.Skip("Wayland does not tell a window that it was minimized")
 	}
@@ -24,7 +28,7 @@ func TestAppHidden_RealWindow(t *testing.T) {
 	told := make(chan bool, 8)
 	var remove func()
 	var others []*window
-	runOnMain(func() {
+	inLoop(func() {
 		w.window.created = true // createWindow skips the Show that sets it
 		w.window.Show()
 		// Windows other tests left open would keep the app in sight.
@@ -36,7 +40,7 @@ func TestAppHidden_RealWindow(t *testing.T) {
 		}
 		remove = d.AddAppHiddenListener(func(hidden bool) { told <- hidden })
 	})
-	defer runOnMain(func() {
+	defer inLoop(func() {
 		remove()
 		for _, o := range others {
 			o.visible = true
@@ -45,15 +49,12 @@ func TestAppHidden_RealWindow(t *testing.T) {
 
 	wait := func(want bool, after string) {
 		t.Helper()
-		select {
-		case got := <-told:
-			assert.Equal(t, want, got, after)
-		case <-time.After(5 * time.Second):
-			t.Fatalf("the listener was told nothing after the window was %s", after)
-		}
+		got, ok := arrives(told, 5*time.Second)
+		require.True(t, ok, "the listener was told nothing after the window was %s", after)
+		assert.Equal(t, want, got, after)
 	}
-	runOnMain(func() { w.viewport.Iconify() })
+	inLoop(func() { w.viewport.Iconify() })
 	wait(true, "minimized")
-	runOnMain(func() { w.viewport.Restore() })
+	inLoop(func() { w.viewport.Restore() })
 	wait(false, "restored")
 }

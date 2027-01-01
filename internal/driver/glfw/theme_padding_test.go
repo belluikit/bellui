@@ -31,8 +31,11 @@ func (p *paddingTheme) Size(n bellui.ThemeSizeName) float32 {
 // theme change that alters the padding and after SetPadded, with no resize
 // (#2030).
 func TestCanvas_PaddingChangeFitsContent(t *testing.T) {
+	if onLoop(t, TestCanvas_PaddingChangeFitsContent) {
+		return
+	}
 	for name, menu := range map[string]bool{"no menu": false, "canvas menu": true} {
-		t.Run(name, func(t *testing.T) {
+		runOnLoop(t, name, func(t *testing.T) {
 			w := createWindow("Test")
 			content := canvas.NewRectangle(color.White)
 			w.SetContent(content)
@@ -40,7 +43,7 @@ func TestCanvas_PaddingChangeFitsContent(t *testing.T) {
 			w.Resize(size)
 			ensureCanvasSize(t, w, size)
 
-			runOnMain(func() {
+			inLoop(func() {
 				settings := bellui.CurrentApp().Settings()
 				previous := settings.Theme()
 				defer settings.SetTheme(previous)

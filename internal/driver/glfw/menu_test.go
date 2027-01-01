@@ -16,6 +16,9 @@ import (
 )
 
 func Test_Menu_Empty(t *testing.T) {
+	if onLoop(t, Test_Menu_Empty) {
+		return
+	}
 	// Discarding log output for tests
 	// The following method logs an error:
 	// bar := buildMenuOverlay(bellui.NewMainMenu(), w.window)

@@ -13,9 +13,12 @@ import (
 )
 
 func TestGlCanvas_FocusHandlingWhenActivatingOrDeactivatingTheMenu(t *testing.T) {
+	if onLoop(t, TestGlCanvas_FocusHandlingWhenActivatingOrDeactivatingTheMenu) {
+		return
+	}
 	w := createWindow("Test")
 	w.SetPadded(false)
-	runOnMain(func() {
+	inLoop(func() {
 		w.SetMainMenu(
 			bellui.NewMainMenu(
 				bellui.NewMenu("test", bellui.NewMenuItem("item", func() {})),
@@ -38,7 +41,7 @@ func TestGlCanvas_FocusHandlingWhenActivatingOrDeactivatingTheMenu(t *testing.T)
 	assert.Equal(t, ce2, c.Focused())
 	assert.True(t, ce2.focused)
 
-	runOnMain(func() {
+	inLoop(func() {
 		m.Items[0].(*menuBarItem).Tapped(&event.PointEvent{})
 	})
 	assert.True(t, m.IsActive())
@@ -51,7 +54,7 @@ func TestGlCanvas_FocusHandlingWhenActivatingOrDeactivatingTheMenu(t *testing.T)
 	assert.True(t, ce2.focused, ctxt)
 	assert.Equal(t, m.Items[1], c.Focused(), ctxt)
 
-	runOnMain(func() {
+	inLoop(func() {
 		m.Items[0].(*menuBarItem).Tapped(&event.PointEvent{})
 	})
 	assert.False(t, m.IsActive())

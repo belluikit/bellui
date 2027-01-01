@@ -17,6 +17,7 @@ import (
 	"github.com/belluikit/bellui/v2/driver/desktop"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/driver/common"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	internalTest "github.com/belluikit/bellui/v2/internal/test"
@@ -53,7 +54,7 @@ func TestMain(m *testing.M) {
 		<-waitForStart
 		time.Sleep(time.Millisecond * 100)
 
-		initMainMenu()
+		runOnMain(initMainMenu)
 		os.Exit(m.Run())
 	}()
 
@@ -67,6 +68,9 @@ func TestMain(m *testing.M) {
 }
 
 func TestGLDriver_CreateWindow(t *testing.T) {
+	if onLoop(t, TestGLDriver_CreateWindow) {
+		return
+	}
 	w := createWindow("Test")
 
 	assert.Equal(t, 1, w.viewport.GetAttrib(glfw.Decorated))
@@ -75,11 +79,17 @@ func TestGLDriver_CreateWindow(t *testing.T) {
 }
 
 func TestGLDriver_CreateWindow_EmptyTitle(t *testing.T) {
+	if onLoop(t, TestGLDriver_CreateWindow_EmptyTitle) {
+		return
+	}
 	w := createWindow("")
 	assert.Equal(t, w.Title(), "Bellui Application")
 }
 
 func TestGLDriver_CreateSplashWindow(t *testing.T) {
+	if onLoop(t, TestGLDriver_CreateSplashWindow) {
+		return
+	}
 	var w *window
 	inLoop(func() { // tests launch in a different context
 		w = d.CreateSplashWindow().(*window)
@@ -1641,6 +1651,9 @@ func TestWindow_MouseEventContainsModifierKeys(t *testing.T) {
 }
 
 func TestWindow_SetTitle(t *testing.T) {
+	if onLoop(t, TestWindow_SetTitle) {
+		return
+	}
 	w := createWindow("Test")
 
 	title := "My title"
@@ -1704,6 +1717,9 @@ func TestWindow_calculateScale(t *testing.T) {
 }
 
 func TestWindow_Padded(t *testing.T) {
+	if onLoop(t, TestWindow_Padded) {
+		return
+	}
 	w := createWindow("Test")
 	content := canvas.NewRectangle(color.White)
 	w.SetContent(content)
@@ -2192,11 +2208,14 @@ func TestWindow_ClipboardCopy_DisabledEntry(t *testing.T) {
 }
 
 func TestWindow_CloseInterception(t *testing.T) {
+	if onLoop(t, TestWindow_CloseInterception) {
+		return
+	}
 	// Note: The #Close() is run asynchronously when the window is notified about the viewport close.
 	// Therefore, we have to wait some time before checking its state via the onClosed callback.
 
 	d := NewGLDriver()
-	t.Run("when closing window with #Close()", func(t *testing.T) {
+	runOnLoop(t, "when closing window with #Close()", func(t *testing.T) {
 		w := createWindow("test")
 		onIntercepted := false
 		onClosed := false
@@ -2210,7 +2229,7 @@ func TestWindow_CloseInterception(t *testing.T) {
 		w.destroy(d)
 	})
 
-	t.Run("when window is closed from the outside (notified by GLFW callback)", func(t *testing.T) {
+	runOnLoop(t, "when window is closed from the outside (notified by GLFW callback)", func(t *testing.T) {
 		w := createWindow("test")
 		onIntercepted := false
 		w.SetCloseIntercept(func() { onIntercepted = true })
@@ -2219,31 +2238,28 @@ func TestWindow_CloseInterception(t *testing.T) {
 		w.closed(w.viewport)
 
 		assert.True(t, onIntercepted, "the interceptor should have been called")
-		select {
-		case <-closed:
-			t.Error("window was unexpectedly closed")
-		case <-time.After(20 * time.Millisecond):
-			// hopefully enough time to let an unexpected asynchronous Close() finish.
-		}
+		// hopefully enough time to let an unexpected asynchronous Close() finish.
+		_, gone := arrives(closed, 20*time.Millisecond)
+		assert.False(t, gone, "window was unexpectedly closed")
 		w.destroy(d)
 	})
 
-	t.Run("when window is closed from the outside but no interceptor is set", func(t *testing.T) {
+	runOnLoop(t, "when window is closed from the outside but no interceptor is set", func(t *testing.T) {
 		w := createWindow("test")
 		closed := make(chan bool, 1)
 		w.SetOnClosed(func() { closed <- true })
 		w.closed(w.viewport)
 
-		select {
-		case <-closed:
-		case <-time.After(20 * time.Millisecond):
-			t.Error("window was not closed")
-		}
+		_, gone := arrives(closed, 20*time.Millisecond)
+		assert.True(t, gone, "window was not closed")
 		w.destroy(d)
 	})
 }
 
 func TestWindow_ClosedBeforeShow(t *testing.T) {
+	if onLoop(t, TestWindow_ClosedBeforeShow) {
+		return
+	}
 	w := createWindow("Test")
 	// viewport will be nil if window is closed before show
 	assert.NotPanics(t, func() { w.closed(nil) })
@@ -2267,6 +2283,9 @@ func TestWindow_SetContent_Twice(t *testing.T) {
 }
 
 func TestWindow_SetFullScreen(t *testing.T) {
+	if onLoop(t, TestWindow_SetFullScreen) {
+		return
+	}
 	var w *window
 	inLoop(func() { // tests launch in a different context
 		w = d.CreateWindow("Full").(*window)
@@ -2289,6 +2308,9 @@ func TestWindow_SetFullScreen(t *testing.T) {
 }
 
 func TestWindow_Shortcut(t *testing.T) {
+	if onLoop(t, TestWindow_Shortcut) {
+		return
+	}
 	testShortcut := &desktop.CustomShortcut{
 		KeyName:  event.Key9,
 		Modifier: event.KeyModifierSuper,
@@ -2340,12 +2362,15 @@ func TestWindow_Shortcut(t *testing.T) {
 	assert.Equal(t, "obj", called)
 }
 
+// createWindow makes a window, on the loop: a test begins with onLoop.
 func createWindow(title string) *safeWindow {
-	var w *window
-	inLoop(func() { // tests launch in a different context
-		w = d.CreateWindow(title).(*window)
-		w.create()
-	})
+	if !async.IsMainGoroutine() {
+		// What the test did with it then would race with the loop painting it,
+		// and only -race would tell, which CI does not run here (#2195).
+		panic("createWindow was called off the loop: begin the test with onLoop")
+	}
+	w := d.CreateWindow(title).(*window)
+	w.create()
 	return &safeWindow{window: w}
 }
 

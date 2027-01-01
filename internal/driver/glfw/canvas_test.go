@@ -149,6 +149,9 @@ func TestGlCanvas_ChildMinSizeChangesInDifferentScrollAffectAncestorsUpToScroll(
 }
 
 func TestGlCanvas_Content(t *testing.T) {
+	if onLoop(t, TestGlCanvas_Content) {
+		return
+	}
 	content := &canvas.Circle{}
 	w := createWindow("Test")
 	w.SetContent(content)
@@ -434,12 +437,18 @@ func TestGlCanvas_MinSizeShrinkTriggersLayout(t *testing.T) {
 }
 
 func TestGlCanvas_NilContent(t *testing.T) {
+	if onLoop(t, TestGlCanvas_NilContent) {
+		return
+	}
 	w := createWindow("Test")
 
 	assert.NotNil(t, w.Content()) // never a nil canvas so we have a sensible fallback
 }
 
 func TestGlCanvas_PixelCoordinateAtPosition(t *testing.T) {
+	if onLoop(t, TestGlCanvas_PixelCoordinateAtPosition) {
+		return
+	}
 	w := createWindow("Test")
 	c := w.Canvas()
 
@@ -588,6 +597,9 @@ func TestGlCanvas_ResizeWithModalPopUpOverlay(t *testing.T) {
 }
 
 func TestGlCanvas_Scale(t *testing.T) {
+	if onLoop(t, TestGlCanvas_Scale) {
+		return
+	}
 	w := createWindow("Test")
 	c := w.Canvas()
 

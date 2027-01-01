@@ -32,6 +32,9 @@ func (a *activatableStub) ActivatedByKey(ev *event.KeyEvent) bool {
 // receives its activation key, and does NOT fire for a plain focusable that
 // consumes the key (parity with the pointer-tap activation path, pre-rebrand tracker #700).
 func TestWindow_KeyboardActivationNotifies(t *testing.T) {
+	if onLoop(t, TestWindow_KeyboardActivationNotifies) {
+		return
+	}
 	var gotObj core.CanvasObject
 	var gotKbd bool
 	count := 0

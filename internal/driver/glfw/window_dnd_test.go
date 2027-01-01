@@ -78,6 +78,9 @@ func TestWindow_ProcessDropped_RoutesToWidget(t *testing.T) {
 }
 
 func TestWindow_ProcessDropped_FallsBackToWindow(t *testing.T) {
+	if onLoop(t, TestWindow_ProcessDropped_FallsBackToWindow) {
+		return
+	}
 	w := createWindow("Test")
 	w.SetContent(canvas.NewRectangle(color.Black)) // plain, non-Droppable
 	w.Resize(geo.NewSize(60, 60))
@@ -101,6 +104,9 @@ func TestWindow_ProcessDropped_FallsBackToWindow(t *testing.T) {
 }
 
 func TestWindow_ProcessDropped_NoTargetNoCallback(t *testing.T) {
+	if onLoop(t, TestWindow_ProcessDropped_NoTargetNoCallback) {
+		return
+	}
 	w := createWindow("Test")
 	w.SetContent(canvas.NewRectangle(color.Black))
 	w.Resize(geo.NewSize(60, 60))

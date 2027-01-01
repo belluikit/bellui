@@ -20,12 +20,14 @@ func BenchmarkRunOnMain(b *testing.B) {
 // on the draw thread.
 func BenchmarkRunOnDraw(b *testing.B) {
 	f := func() {}
-	w := createWindow("Test")
-	w.create()
+	inLoop(func() {
+		w := createWindow("Test")
+		defer w.Close()
 
-	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		w.RunWithContext(f)
-	}
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			w.RunWithContext(f)
+		}
+	})
 }

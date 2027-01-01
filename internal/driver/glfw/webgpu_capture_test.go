@@ -234,6 +234,9 @@ func (p unbegunPainter) FramesBegun() uint64 { return 7 }
 // began returns nil, where it returned the painter's last frame or a blank
 // image, which a caller could not tell from a real capture.
 func TestCapture_NilWhenNoFrameBegins(t *testing.T) {
+	if onLoop(t, TestCapture_NilWhenNoFrameBegins) {
+		return
+	}
 	w := createWindow("capture unbegun")
 	defer w.Close()
 	w.SetContent(canvas.NewRectangle(color.NRGBA{G: 180, B: 80, A: 255}))
@@ -261,7 +264,22 @@ func TestCapture_NilWhenNoFrameBegins(t *testing.T) {
 // the process inside wgpu-native (lavapipe, every nightly run). The canvas FBO
 // is the device's: it goes when the device does. The collections at the end
 // are what used to run the finalizers.
-func TestWindowCloseReleasesGPUDevice(t *testing.T) {
+func TestWindowCloseReleasesGPUDevice_Shown(t *testing.T) {
+	if onLoop(t, TestWindowCloseReleasesGPUDevice_Shown) {
+		return
+	}
+	closeReleasesGPUDevice(t, true)
+}
+
+func TestWindowCloseReleasesGPUDevice_HiddenFrameOpen(t *testing.T) {
+	if onLoop(t, TestWindowCloseReleasesGPUDevice_HiddenFrameOpen) {
+		return
+	}
+	closeReleasesGPUDevice(t, false)
+}
+
+func closeReleasesGPUDevice(t *testing.T, shown bool) {
+	t.Helper()
 	type gpuState interface {
 		FrameOpen() bool
 		HasCanvasFBO() bool
@@ -274,56 +292,48 @@ func TestWindowCloseReleasesGPUDevice(t *testing.T) {
 		})
 		return p, open, fbo
 	}
-	for _, shown := range []bool{true, false} {
-		name := "shown"
-		if !shown {
-			name = "hidden, frame open"
+	w := createWindow("WebGPU release on close")
+	windowOrSkip(t, w)
+	w.SetPadded(false)
+	w.SetContent(canvas.NewRectangle(color.NRGBA{R: 200, A: 255}))
+	size := geo.NewSize(120, 90)
+	if shown {
+		inLoop(func() { w.window.Show() })
+		w.Resize(size)
+		ensureCanvasSizeOrSkip(t, w, size)
+	} else {
+		w.Resize(size)
+	}
+	repaintWindow(w)
+	repaintWindow(w)
+
+	p, open, fbo := state(w)
+	switch {
+	case p == nil:
+		w.Close()
+		t.Skip("not the WebGPU painter (-tags gl)")
+	case !fbo:
+		w.Close()
+		noWindowGPU(t, "the window painted without a GPU device")
+	case !shown && !open:
+		w.Close()
+		t.Skip("this platform begins no frame for a hidden window, so none is left open")
+	}
+
+	w.Close()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		inLoop(func() { open, fbo = p.FrameOpen(), p.HasCanvasFBO() })
+		if !open && !fbo {
+			break
 		}
-		t.Run(name, func(t *testing.T) {
-			w := createWindow("WebGPU release on close")
-			windowOrSkip(t, w)
-			w.SetPadded(false)
-			w.SetContent(canvas.NewRectangle(color.NRGBA{R: 200, A: 255}))
-			size := geo.NewSize(120, 90)
-			if shown {
-				inLoop(func() { w.window.Show() })
-				w.Resize(size)
-				ensureCanvasSizeOrSkip(t, w, size)
-			} else {
-				w.Resize(size)
-			}
-			repaintWindow(w)
-			repaintWindow(w)
-
-			p, open, fbo := state(w)
-			switch {
-			case p == nil:
-				w.Close()
-				t.Skip("not the WebGPU painter (-tags gl)")
-			case !fbo:
-				w.Close()
-				noWindowGPU(t, "the window painted without a GPU device")
-			case !shown && !open:
-				w.Close()
-				t.Skip("this platform begins no frame for a hidden window, so none is left open")
-			}
-
-			w.Close()
-			deadline := time.Now().Add(2 * time.Second)
-			for {
-				inLoop(func() { open, fbo = p.FrameOpen(), p.HasCanvasFBO() })
-				if !open && !fbo {
-					break
-				}
-				if time.Now().After(deadline) {
-					t.Fatalf("2s after Close the painter still holds its device: frame open %v, canvas FBO %v", open, fbo)
-				}
-				pause(20 * time.Millisecond)
-			}
-			for range 3 {
-				runtime.GC()
-				pause(50 * time.Millisecond)
-			}
-		})
+		if time.Now().After(deadline) {
+			t.Fatalf("2s after Close the painter still holds its device: frame open %v, canvas FBO %v", open, fbo)
+		}
+		pause(20 * time.Millisecond)
+	}
+	for range 3 {
+		runtime.GC()
+		pause(50 * time.Millisecond)
 	}
 }

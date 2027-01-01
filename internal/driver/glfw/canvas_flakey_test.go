@@ -11,6 +11,9 @@ import (
 )
 
 func TestGlCanvas_Resize(t *testing.T) {
+	if onLoop(t, TestGlCanvas_Resize) {
+		return
+	}
 	w := createWindow("Test")
 	w.SetPadded(false)
 
@@ -19,14 +22,14 @@ func TestGlCanvas_Resize(t *testing.T) {
 	ensureCanvasSize(t, w, geo.NewSize(69, 36))
 
 	size := geo.NewSize(200, 100)
-	runOnMain(func() {
+	inLoop(func() {
 		assert.NotEqual(t, size, content.Size())
 	})
 
 	w.Resize(size)
 	ensureCanvasSize(t, w, size)
 
-	runOnMain(func() {
+	inLoop(func() {
 		assert.Equal(t, size, content.Size())
 	})
 }

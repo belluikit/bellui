@@ -14,8 +14,11 @@ import (
 // from becoming key/main (so the keyboard cannot reach it), and the block is
 // lifted when the dialog stops being modal or is torn down.
 func TestWindow_ModalBlocksParentKey(t *testing.T) {
+	if onLoop(t, TestWindow_ModalBlocksParentKey) {
+		return
+	}
 	var parent, child *window
-	runOnMain(func() {
+	inLoop(func() {
 		parent = d.CreateWindow("TestModalKeyParent").(*window)
 		parent.create()
 		parent.viewport.Show()
@@ -47,8 +50,11 @@ func TestWindow_ModalBlocksParentKey(t *testing.T) {
 // dialogs over the same parent keep it blocked until the last one clears — the
 // first closing must not lift the OS-level block while the second is still up.
 func TestWindow_ModalStackedBlocksParentKey(t *testing.T) {
+	if onLoop(t, TestWindow_ModalStackedBlocksParentKey) {
+		return
+	}
 	var parent, child1, child2 *window
-	runOnMain(func() {
+	inLoop(func() {
 		parent = d.CreateWindow("StackParent").(*window)
 		parent.create()
 		parent.viewport.Show()

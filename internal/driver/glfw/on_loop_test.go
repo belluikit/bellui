@@ -72,6 +72,8 @@ func onLoop(t *testing.T, test func(*testing.T)) bool {
 		panic(e.panicked)
 	case e.exited && t.Failed():
 		t.FailNow()
+	case e.exited && !t.Skipped():
+		t.Fatal("a subtest that skips ends its test on the loop, and those after it do not run: make it a test of its own")
 	case e.exited:
 		t.SkipNow()
 	}

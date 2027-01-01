@@ -54,7 +54,8 @@ func (p webgpuThreadProbe) Present()       { p.Painter.(interface{ Present() }).
 // otherwise, where the GL calls could find no context current or race the
 // render loop.
 func TestCanvas_CaptureFromGoroutinePaintsOnMain(t *testing.T) {
-	w := createWindow("Capture thread")
+	var w *safeWindow
+	runOnMain(func() { w = createWindow("Capture thread") })
 	defer w.Close()
 	w.SetPadded(false)
 	w.SetContent(canvas.NewRectangle(color.NRGBA{R: 200, A: 255}))
