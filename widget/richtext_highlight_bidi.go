@@ -5,6 +5,7 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	paint "github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -71,7 +72,7 @@ type runPiece struct {
 
 // prefixRunPieces places each highlighter run after the logical prefix before
 // it, measured in the row's style: right for a row that does not reorder.
-func prefixRunPieces(runs []StyleRun, txtRunes []rune, textSize float32, style bellui.TextStyle, source bellui.Resource) []runPiece {
+func prefixRunPieces(o core.CanvasObject, runs []StyleRun, txtRunes []rune, textSize float32, style bellui.TextStyle, source bellui.Resource) []runPiece {
 	pieces := make([]runPiece, 0, len(runs))
 	idx := 0
 	prefix := float32(0)
@@ -80,7 +81,7 @@ func prefixRunPieces(runs []StyleRun, txtRunes []rune, textSize float32, style b
 		if idx+n > len(txtRunes) {
 			break
 		}
-		next, _ := bellui.MeasureTextFull(string(txtRunes[:idx+n]), textSize, style, source)
+		next, _ := cache.MeasureText(o, string(txtRunes[:idx+n]), textSize, style, source)
 		pieces = append(pieces, runPiece{
 			run: i, text: string(txtRunes[idx : idx+n]), x: prefix, w: next.Width - prefix, dir: style.Direction,
 		})
@@ -173,7 +174,7 @@ func (r *textRenderer) runFragments(run StyleRun, p runPiece, txt *canvas.Text, 
 	// monospace code-editor use case bold and italic share glyph advance, so
 	// this is exact; for proportional fonts sub-line weight assumes equal
 	// advance.
-	size, _ := bellui.MeasureTextFull(p.text, textSize, style, txt.FontSource())
+	size, _ := cache.MeasureText(r.obj, p.text, textSize, style, txt.FontSource())
 	pos := txt.Position()
 	x, w, h := pos.X+p.x, p.w, size.Height
 

@@ -6,6 +6,7 @@ import (
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/theme"
 )
 
@@ -94,7 +95,7 @@ func (t *RichText) measureVolatileRow(row int) bool {
 	segs := t.rowBounds[row].segments
 	for i, seg := range segs {
 		if text, ok := seg.(*TextSegment); ok {
-			ms, _ := bellui.MeasureTextFull(text.Text, text.size(), text.Style.TextStyle, text.Style.FontSource)
+			ms, _ := cache.MeasureText(t, text.Text, text.size(), text.Style.TextStyle, text.Style.FontSource)
 			if ms.Height > h {
 				h = ms.Height
 			}

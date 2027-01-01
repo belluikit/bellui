@@ -307,7 +307,7 @@ type splitButtonRenderer struct {
 }
 
 func (r *splitButtonRenderer) MinSize() geo.Size {
-	textW := bellui.MeasureText(r.btn.text, 14, bellui.TextStyle{Bold: true}).Width
+	textW := measureText(r.btn, r.btn.text, 14, bellui.TextStyle{Bold: true}).Width
 	w := float32(16) + textW + 16 + 1 + 36 // pad + text + pad + divider + dropdown
 	if r.btn.icon != nil {
 		w += 24 + 8 // icon + gap

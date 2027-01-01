@@ -861,7 +861,7 @@ func (p *painter) rasterizeStyledText(o core.CanvasObject) image.Image {
 		return nil
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
-	paint.DrawStyledRuns(img, shapes.List[canvas.TextRun](st), clr, st.TextSize(), p.pixScale)
+	paint.DrawStyledRuns(img, shapes.List[canvas.TextRun](st), clr, st.TextSize(), p.pixScale, st)
 	return img
 }
 

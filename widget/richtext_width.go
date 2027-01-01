@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/textdir"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
@@ -81,7 +82,7 @@ func (t *RichText) askedKey(width float32, th bellui.Theme) askedWrapKey {
 	return askedWrapKey{
 		width: width, version: t.rowBoundsVersion, wrapping: t.wrapping,
 		textDir: textdir.Effective(bellui.TextDirectionAuto), inset: t.inset,
-		measure: rowMeasureOf(th),
+		measure: t.rowMeasure(),
 	}
 }
 
@@ -156,7 +157,7 @@ func (t *RichText) heightVariesWithWidth() bool {
 // ones it shows.
 func (r *textRenderer) HeightForWidth(width float32) float32 {
 	t := r.obj
-	if !t.measuredByRows() || r.shown == rowMeasureOf(t.Theme()) && (width == t.Size().Width || !t.heightVariesWithWidth()) {
+	if !t.measuredByRows() || r.shown == t.rowMeasure() && (width == t.Size().Width || !t.heightVariesWithWidth()) {
 		return r.MinSize().Height
 	}
 	if a := t.askedWrapFor(width); a != nil {
@@ -207,7 +208,7 @@ func (t *RichText) rowsHeight(rows []rowBoundary, width float32, th bellui.Theme
 			}
 			// The text the row will show, not the segment's: a letter from a
 			// fallback font makes the rows it is on taller, and no other.
-			size, _ := bellui.MeasureTextFull(bound.text(i, text, lastRunes), text.size(), bound.textStyle(text), text.Style.FontSource)
+			size, _ := cache.MeasureText(t, bound.text(i, text, lastRunes), text.size(), bound.textStyle(text), text.Style.FontSource)
 			rowHeight = max(rowHeight, size.Height)
 		}
 		height += rowHeight

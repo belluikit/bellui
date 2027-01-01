@@ -103,7 +103,7 @@ func TestFirstStrongStyledRunsAreOneParagraph(t *testing.T) {
 		style := bellui.TextStyle{Direction: dir}
 		DrawStyledRuns(img, []canvas.TextRun{
 			{Text: "12 ", TextStyle: style}, {Text: "שלום", TextStyle: style},
-		}, color.Black, 14, 1)
+		}, color.Black, 14, 1, nil)
 		return img
 	}
 	fs, rtl, ltr := draw(bellui.TextDirectionFirstStrong), draw(bellui.TextDirectionRTL), draw(bellui.TextDirectionLTR)

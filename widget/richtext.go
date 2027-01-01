@@ -666,7 +666,7 @@ func (t *RichText) naturalSize() (geo.Size, bool) {
 	lines := strings.Split(seg.Text, "\n")
 	var width, height float32
 	for _, line := range lines {
-		m, _ := bellui.MeasureTextFull(line, textSize, style, source)
+		m, _ := cache.MeasureText(t, line, textSize, style, source)
 		width = geo.Max(width, m.Width)
 		height += m.Height
 	}
@@ -776,7 +776,7 @@ func (t *RichText) Resize(size geo.Size) {
 		return
 	}
 	// It needs what it said it would, unless that was for the theme before.
-	if r, ok := cache.Renderer(t.drawn()).(*textRenderer); !ok || r.shown == rowMeasureOf(t.Theme()) {
+	if r, ok := cache.Renderer(t.drawn()).(*textRenderer); !ok || r.shown == t.rowMeasure() {
 		defer t.node.Quiet(t.node.Quiet(true))
 	}
 	t.Refresh()
@@ -851,7 +851,7 @@ func (t *RichText) charMinSize(concealed bool, style bellui.TextStyle, textSize 
 	if concealed {
 		defaultChar = passwordChar
 	}
-	return t.charMemo.measure(defaultChar, textSize, style)
+	return t.charMemo.measure(t, defaultChar, textSize, style)
 }
 
 // singleSegment returns the sole *TextSegment of this RichText, if the content
@@ -1417,10 +1417,10 @@ func (t *RichText) inlineColumnX(row, col int, textSize, innerPad float32) (floa
 			hi = lo
 		}
 		if want := col - consumed; want <= hi-lo {
-			m, _ := bellui.MeasureTextFull(string(runes[lo:lo+want]), ts.size(), ts.Style.TextStyle, ts.Style.FontSource)
+			m, _ := cache.MeasureText(t, string(runes[lo:lo+want]), ts.size(), ts.Style.TextStyle, ts.Style.FontSource)
 			return x + m.Width, true
 		}
-		m, _ := bellui.MeasureTextFull(string(runes[lo:hi]), ts.size(), ts.Style.TextStyle, ts.Style.FontSource)
+		m, _ := cache.MeasureText(t, string(runes[lo:hi]), ts.size(), ts.Style.TextStyle, ts.Style.FontSource)
 		x += m.Width
 		consumed += hi - lo
 	}
@@ -1486,7 +1486,7 @@ func (t *RichText) inlineColumnAt(row int, x, innerPad float32) (textCol, docCol
 		}
 		prev := float32(0) // width of runes[lo:lo+k], k==0
 		for k := 0; k < hi-lo; k++ {
-			m, _ := bellui.MeasureTextFull(string(runes[lo:lo+k+1]), ts.size(), ts.Style.TextStyle, ts.Style.FontSource)
+			m, _ := cache.MeasureText(t, string(runes[lo:lo+k+1]), ts.size(), ts.Style.TextStyle, ts.Style.FontSource)
 			mid := cur + (prev+m.Width)/2
 			if x < mid {
 				return textCol + k, docCol + k, true, true
@@ -1529,6 +1529,7 @@ func (t *RichText) boundStyledRuns(bound *rowBoundary) ([]paint.StyledRun, bool)
 			TextSize:   text.size(),
 			Style:      bound.textStyle(text),
 			FontSource: text.Style.FontSource,
+			In:         t,
 		})
 	}
 	return runs, true
@@ -1570,7 +1571,7 @@ func (t *RichText) rowVisualLayout(row int) (paint.LineLayout, bool) {
 func styledVisualLayout(styled []paint.StyledRun) (paint.LineLayout, bool) {
 	var layout paint.LineLayout
 	if len(styled) == 1 && !styled[0].Box && styled[0].Isolate == bellui.TextDirectionAuto {
-		face := paint.CachedFontFace(styled[0].Style, styled[0].FontSource, nil)
+		face := paint.CachedFontFace(styled[0].Style, styled[0].FontSource, styled[0].In)
 		layout = paint.LineVisualLayout(face.Fonts, styled[0].Runes, styled[0].TextSize, styled[0].Style)
 	} else {
 		layout = paint.StyledLineVisualLayout(styled)
@@ -1655,7 +1656,7 @@ func (t *RichText) textSegmentHeight(text *TextSegment) float32 {
 	style := text.Style.TextStyle
 	source := text.Style.FontSource
 	if !isASCII(text.Text) {
-		h, _ := bellui.MeasureTextFull(text.Text, size, style, source)
+		h, _ := cache.MeasureText(t, text.Text, size, style, source)
 		return h.Height
 	}
 	weight := -1
@@ -1677,7 +1678,7 @@ func (t *RichText) textSegmentHeight(text *TextSegment) float32 {
 	}
 	// Any ASCII text has this height, so a few characters of it will do: shaping a
 	// document of 1 MB for it took half a gigabyte.
-	m, _ := bellui.MeasureTextFull(text.Text[:min(len(text.Text), 16)], size, style, source)
+	m, _ := cache.MeasureText(t, text.Text[:min(len(text.Text), 16)], size, style, source)
 	h := m.Height
 	if t.styleHeightCache == nil {
 		t.styleHeightCache = make(map[rtHeightKey]float32)
@@ -1710,7 +1711,7 @@ func (t *RichText) styleNominalHeight(size float32, style bellui.TextStyle, sour
 	if h, ok := t.styleHeightCache[key]; ok {
 		return h
 	}
-	m, _ := bellui.MeasureTextFull("M", size, style, source)
+	m, _ := cache.MeasureText(t, "M", size, style, source)
 	h := m.Height
 	if t.styleHeightCache == nil {
 		t.styleHeightCache = make(map[rtHeightKey]float32)
@@ -1745,7 +1746,7 @@ func (t *RichText) rowWidth(row int, textSize float32) float32 {
 		return layout.Width
 	}
 	if bound == nil {
-		return bellui.MeasureText(string(t.row(row)), textSize, bellui.TextStyle{}).Width
+		return measureText(t, string(t.row(row)), textSize, bellui.TextStyle{}).Width
 	}
 	nSegs := len(bound.segments)
 	var width float32
@@ -1771,7 +1772,7 @@ func (t *RichText) rowWidth(row int, textSize float32) float32 {
 		if concealed(seg) {
 			measure = []rune(strings.Repeat(passwordChar, len(measure)))
 		}
-		m, _ := bellui.MeasureTextFull(string(measure), text.size(), text.Style.TextStyle, text.Style.FontSource)
+		m, _ := cache.MeasureText(t, string(measure), text.size(), text.Style.TextStyle, text.Style.FontSource)
 		width += m.Width
 	}
 	bs, _ := rowBreakSpace(bound)
@@ -1830,10 +1831,10 @@ func rowBreakSpace(bound *rowBoundary) (width float32, left bool) {
 	// one a lone space measures with.
 	tail := prev.Text[:len(prev.Text)-size]
 	before, _ := utf8.DecodeLastRuneInString(tail)
-	with, _ := bellui.MeasureTextFull(string([]rune{before, r}), prev.size(), prev.Style.TextStyle, prev.Style.FontSource)
-	without, _ := bellui.MeasureTextFull(string(before), prev.size(), prev.Style.TextStyle, prev.Style.FontSource)
+	with, _ := cache.MeasureText(prev.parent, string([]rune{before, r}), prev.size(), prev.Style.TextStyle, prev.Style.FontSource)
+	without, _ := cache.MeasureText(prev.parent, string(before), prev.size(), prev.Style.TextStyle, prev.Style.FontSource)
 	if tail == "" {
-		with, _ = bellui.MeasureTextFull(string(r), prev.size(), prev.Style.TextStyle, prev.Style.FontSource)
+		with, _ = cache.MeasureText(prev.parent, string(r), prev.size(), prev.Style.TextStyle, prev.Style.FontSource)
 		without = geo.Size{}
 	}
 	return with.Width - without.Width, baseRTL(bound.textStyle(prev))
@@ -2601,7 +2602,7 @@ func (r *textRenderer) Layout(size geo.Size) {
 		if digits < 3 {
 			digits = 3
 		}
-		r.obj.gutterWidth = bellui.MeasureText(strings.Repeat("0", digits)+" ", textSize, bellui.TextStyle{Monospace: true}).Width
+		r.obj.gutterWidth = measureText(r.obj, strings.Repeat("0", digits)+" ", textSize, bellui.TextStyle{Monospace: true}).Width
 		xInset += r.obj.gutterWidth
 	} else {
 		r.obj.gutterWidth = 0
@@ -2706,7 +2707,7 @@ func (r *textRenderer) MinSize() geo.Size {
 		if trunc == bellui.TextTruncateClip {
 			return minBounds
 		} else if trunc == bellui.TextTruncateEllipsis {
-			ellipsisSize := bellui.MeasureText("…", th.Size(theme.SizeNameText), bellui.TextStyle{})
+			ellipsisSize := measureText(r.obj, "…", th.Size(theme.SizeNameText), bellui.TextStyle{})
 			return minBounds.AddWidthHeight(ellipsisSize.Width, 0)
 		}
 	}
@@ -3003,7 +3004,7 @@ func (r *textRenderer) virtualWidth() float32 {
 	if seg.Style.concealed {
 		txt = strings.Repeat(passwordChar, end-begin)
 	}
-	m, _ := bellui.MeasureTextFull(txt, seg.size(), seg.Style.TextStyle, seg.Style.FontSource)
+	m, _ := cache.MeasureText(t, txt, seg.size(), seg.Style.TextStyle, seg.Style.FontSource)
 	t.virtWidth = m.Width
 	return t.virtWidth
 }
@@ -3045,7 +3046,7 @@ func (r *textRenderer) layoutVirtual(size geo.Size) {
 		if digits < 3 {
 			digits = 3
 		}
-		t.gutterWidth = bellui.MeasureText(strings.Repeat("0", digits)+" ", textSize, bellui.TextStyle{Monospace: true}).Width
+		t.gutterWidth = measureText(t, strings.Repeat("0", digits)+" ", textSize, bellui.TextStyle{Monospace: true}).Width
 		xInset += t.gutterWidth
 	} else {
 		t.gutterWidth = 0
@@ -3111,7 +3112,7 @@ func (r *textRenderer) layoutVirtualLazy(size geo.Size) {
 		if digits < 3 {
 			digits = 3
 		}
-		t.gutterWidth = bellui.MeasureText(strings.Repeat("0", digits)+" ", textSize, bellui.TextStyle{Monospace: true}).Width
+		t.gutterWidth = measureText(t, strings.Repeat("0", digits)+" ", textSize, bellui.TextStyle{Monospace: true}).Width
 		xInset += t.gutterWidth
 	} else {
 		t.gutterWidth = 0
@@ -3171,7 +3172,7 @@ func (r *textRenderer) lazyWindowRowText(txt *canvas.Text, bound rowBoundary, se
 }
 
 func (r *textRenderer) Refresh() {
-	r.shown = rowMeasureOf(r.obj.Theme())
+	r.shown = r.obj.rowMeasure()
 	// Edit-incremental render (pre-rebrand tracker #921): when the last row-bounds rebuild spliced
 	// a known dirty row range, regenerate objects + layout for those rows only.
 	if r.refreshIncremental() {
@@ -3403,13 +3404,13 @@ func (r *textRenderer) splitIntoFragments() {
 			if r.obj.showLineNumbers {
 				pos := txt.Position()
 				numStr := strconv.Itoa(row)
-				numW := bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}).Width
-				numX := pos.X - r.obj.gutterWidth + (r.obj.gutterWidth - numW - bellui.MeasureText(" ", textSize, bellui.TextStyle{Monospace: true}).Width)
+				numW := measureText(r.obj, numStr, textSize, bellui.TextStyle{Monospace: true}).Width
+				numX := pos.X - r.obj.gutterWidth + (r.obj.gutterWidth - numW - measureText(r.obj, " ", textSize, bellui.TextStyle{Monospace: true}).Width)
 				num := canvas.NewText(numStr, gutterColor)
 				num.SetTextSize(textSize)
 				num.SetTextStyle(bellui.TextStyle{Monospace: true})
 				num.Move(geo.NewPos(numX, pos.Y))
-				num.Resize(bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}))
+				num.Resize(measureText(r.obj, numStr, textSize, bellui.TextStyle{Monospace: true}))
 				fragments = append(fragments, num)
 				fragments = append(fragments, renderGutterExtras(row, pos, txt)...)
 			}
@@ -3429,13 +3430,13 @@ func (r *textRenderer) splitIntoFragments() {
 			// Mismatch — skip highlighting but still render line number.
 			if r.obj.showLineNumbers {
 				numStr := strconv.Itoa(row)
-				numW := bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}).Width
-				numX := pos.X - r.obj.gutterWidth + (r.obj.gutterWidth - numW - bellui.MeasureText(" ", textSize, bellui.TextStyle{Monospace: true}).Width)
+				numW := measureText(r.obj, numStr, textSize, bellui.TextStyle{Monospace: true}).Width
+				numX := pos.X - r.obj.gutterWidth + (r.obj.gutterWidth - numW - measureText(r.obj, " ", textSize, bellui.TextStyle{Monospace: true}).Width)
 				num := canvas.NewText(numStr, gutterColor)
 				num.SetTextSize(textSize)
 				num.SetTextStyle(bellui.TextStyle{Monospace: true})
 				num.Move(geo.NewPos(numX, pos.Y))
-				num.Resize(bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}))
+				num.Resize(measureText(r.obj, numStr, textSize, bellui.TextStyle{Monospace: true}))
 				fragments = append(fragments, num)
 				fragments = append(fragments, renderGutterExtras(row, pos, txt)...)
 			}
@@ -3448,13 +3449,13 @@ func (r *textRenderer) splitIntoFragments() {
 		// Render line number.
 		if r.obj.showLineNumbers {
 			numStr := strconv.Itoa(row)
-			numW := bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}).Width
-			numX := pos.X - r.obj.gutterWidth + (r.obj.gutterWidth - numW - bellui.MeasureText(" ", textSize, bellui.TextStyle{Monospace: true}).Width)
+			numW := measureText(r.obj, numStr, textSize, bellui.TextStyle{Monospace: true}).Width
+			numX := pos.X - r.obj.gutterWidth + (r.obj.gutterWidth - numW - measureText(r.obj, " ", textSize, bellui.TextStyle{Monospace: true}).Width)
 			num := canvas.NewText(numStr, gutterColor)
 			num.SetTextSize(textSize)
 			num.SetTextStyle(bellui.TextStyle{Monospace: true})
 			num.Move(geo.NewPos(numX, pos.Y))
-			num.Resize(bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}))
+			num.Resize(measureText(r.obj, numStr, textSize, bellui.TextStyle{Monospace: true}))
 			fragments = append(fragments, num)
 			fragments = append(fragments, renderGutterExtras(row, pos, txt)...)
 		}
@@ -3467,7 +3468,7 @@ func (r *textRenderer) splitIntoFragments() {
 		if layout, ok := r.obj.rowVisualLayout(row0); ok {
 			pieces = visualRunPieces(runs, txtRunes, layout)
 		} else {
-			pieces = prefixRunPieces(runs, txtRunes, textSize, txt.TextStyle(), txt.FontSource())
+			pieces = prefixRunPieces(r.obj, runs, txtRunes, textSize, txt.TextStyle(), txt.FontSource())
 		}
 		for _, p := range pieces {
 			fragments = append(fragments, r.runFragments(runs[p.run], p, txt, textSize)...)
@@ -3702,7 +3703,7 @@ func ellipsisPriorBound(bounds []rowBoundary, trunc bellui.TextTruncation, width
 
 	prior := bounds[len(bounds)-1]
 	seg := prior.segments[0].(*TextSegment)
-	ellipsisSize, _ := bellui.MeasureTextFull("…", seg.size(), seg.Style.TextStyle, seg.Style.FontSource)
+	ellipsisSize, _ := cache.MeasureText(seg.parent, "…", seg.size(), seg.Style.TextStyle, seg.Style.FontSource)
 
 	widthChecker := func(low int, high int) bool {
 		return measurer([]rune(seg.Text)[low:high]).Width <= width-ellipsisSize.Width
@@ -3801,7 +3802,7 @@ func wordCarry(segs []RichTextSegment, i int) float32 {
 			n++
 		}
 		if n > 0 {
-			m, _ := bellui.MeasureTextFull(string(r[:n]), ts.size(), ts.Style.TextStyle, ts.Style.FontSource)
+			m, _ := cache.MeasureText(ts.parent, string(r[:n]), ts.size(), ts.Style.TextStyle, ts.Style.FontSource)
 			carry += m.Width
 		}
 		if n < len(r) || !ts.Inline() {
@@ -4142,7 +4143,7 @@ func lineBoundsWord(seg *TextSegment, text []rune, low, high, lineEnd int, trunc
 func lineBoundsDefault(seg *TextSegment, low, high int, trunc bellui.TextTruncation, widthChecker func(int, int) bool, st *lineWrapState) {
 	if trunc == bellui.TextTruncateEllipsis {
 		txt := []rune(seg.Text)[low:high]
-		end, full := truncateLimit(string(txt), seg.Visual().(*canvas.Text), st.measureWidth, []rune{'…'})
+		end, full := truncateLimit(seg.parent, string(txt), seg.Visual().(*canvas.Text), st.measureWidth, []rune{'…'})
 		high = low + end
 		st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: high, ellipsis: !full})
 		st.reuse++
@@ -4184,8 +4185,10 @@ func splitLines(seg *TextSegment) []rowBoundary {
 	return append(lines, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: len(lines), begin: low, end: length, ellipsis: false})
 }
 
-func truncateLimit(s string, text *canvas.Text, limit float32, ellipsis []rune) (int, bool) {
-	face := paint.CachedFontFace(text.TextStyle(), text.FontSource(), text)
+// truncateLimit is how many runes of s, in text's style, fit in limit beside the
+// ellipsis, in the font of the theme o is in, and whether all of them do.
+func truncateLimit(o core.CanvasObject, s string, text *canvas.Text, limit float32, ellipsis []rune) (int, bool) {
+	face := paint.CachedFontFace(text.TextStyle(), text.FontSource(), o)
 
 	runes := []rune(s)
 	in := shaping.Input{

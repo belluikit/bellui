@@ -2,6 +2,7 @@ package widget
 
 import (
 	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 )
@@ -30,11 +31,12 @@ type measureKey struct {
 	direction                       bellui.TextDirection
 	language                        string
 	generation                      uint64
+	scope                           string // the theme override it was measured in
 }
 
-// measure returns bellui.MeasureText(text, textSize, style), measuring again
+// measure returns measureText(w, text, textSize, style), measuring again
 // only when one of its inputs changed.
-func (m *measureMemo) measure(text string, textSize float32, style bellui.TextStyle) geo.Size {
+func (m *measureMemo) measure(w core.CanvasObject, text string, textSize float32, style bellui.TextStyle) geo.Size {
 	key := measureKey{
 		text: text, size: textSize,
 		bold: style.Bold, italic: style.Italic, monospace: style.Monospace, symbol: style.Symbol,
@@ -46,11 +48,12 @@ func (m *measureMemo) measure(text string, textSize float32, style bellui.TextSt
 		direction:       style.Direction,
 		language:        style.Language,
 		generation:      cache.ThemeCacheGeneration(),
+		scope:           cache.WidgetScopeID(w),
 	}
 	if m.ok && m.key == key {
 		return m.size
 	}
-	m.size = bellui.MeasureText(text, textSize, style)
+	m.size = measureText(w, text, textSize, style)
 	m.key, m.ok = key, true
 	return m.size
 }

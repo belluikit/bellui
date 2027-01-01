@@ -343,7 +343,7 @@ func (r *segmentRenderer) MinSize() geo.Size {
 	th := r.seg.Theme()
 	h := th.Size(theme.SizeNameButtonMinHeight)
 	textSize := th.Size(theme.SizeNameLabelLarge)
-	textW := bellui.MeasureText(r.seg.text, textSize, bellui.TextStyle{}).Width
+	textW := measureText(r.seg, r.seg.text, textSize, bellui.TextStyle{}).Width
 	return geo.NewSize(textW+h*0.8, h)
 }
 

@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/same"
 	"github.com/belluikit/bellui/v2/theme"
@@ -63,7 +64,7 @@ func (st *StyledText) MinSize() geo.Size {
 		if size == 0 {
 			size = st.textSize
 		}
-		s, _ := bellui.MeasureTextFull(run.Text, size, run.TextStyle, run.FontSource)
+		s, _ := cache.MeasureText(st, run.Text, size, run.TextStyle, run.FontSource)
 		totalWidth += s.Width
 		if s.Height > maxHeight {
 			maxHeight = s.Height

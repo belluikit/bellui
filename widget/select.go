@@ -590,7 +590,7 @@ func (s *selectRenderer) MinSize() geo.Size {
 	th := s.combo.Theme()
 	innerPad := th.Size(theme.SizeNameInnerPadding)
 
-	minPlaceholderWidth := bellui.MeasureText(s.combo.shownPlaceHolder(), th.Size(theme.SizeNameText), bellui.TextStyle{}).Width
+	minPlaceholderWidth := measureText(s.combo, s.combo.shownPlaceHolder(), th.Size(theme.SizeNameText), bellui.TextStyle{}).Width
 	min := s.label.MinSize()
 	min.Width = minPlaceholderWidth
 	min = min.Add(geo.NewSize(innerPad*3, innerPad))

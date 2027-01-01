@@ -73,7 +73,7 @@ func TestDrawStyledRunsRTLPlacement(t *testing.T) {
 	}
 
 	img := image.NewRGBA(image.Rect(0, 0, 200, 40))
-	DrawStyledRuns(img, runs, color.Black, 20, 1)
+	DrawStyledRuns(img, runs, color.Black, 20, 1, nil)
 
 	redMin := minXWithHue(img, true)
 	blueMax := maxXWithHue(img, false)

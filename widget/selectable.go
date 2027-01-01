@@ -562,8 +562,8 @@ func (s *selectable) cursorColAt(row int, text []rune, pos geo.Position) (col in
 
 	for i := 0; i < len(text); i++ {
 		str := string(text[0:i])
-		wid := bellui.MeasureText(str, textSize, s.style).Width
-		charWid := bellui.MeasureText(string(text[i]), textSize, s.style).Width
+		wid := measureText(s.provider, str, textSize, s.style).Width
+		charWid := measureText(s.provider, string(text[i]), textSize, s.style).Width
 		if pos.X < innerPad+wid+(charWid/2) {
 			return i, true
 		}

@@ -228,7 +228,7 @@ func drawStyledText(c core.Canvas, st *canvas.StyledText, pos geo.Position, base
 		clr = theme.Color(theme.ColorNameForeground)
 	}
 
-	painter.DrawStyledRuns(txtImg, shapes.List[canvas.TextRun](st), clr, st.TextSize(), c.Scale())
+	painter.DrawStyledRuns(txtImg, shapes.List[canvas.TextRun](st), clr, st.TextSize(), c.Scale(), st)
 
 	size := st.Size()
 	offsetX := float32(0)

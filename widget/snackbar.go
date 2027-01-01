@@ -351,7 +351,7 @@ func (s *Snackbar) place() geo.Position {
 	if msg.action != nil {
 		width -= msg.pad + msg.action.MinSize().Width
 	}
-	oneLine := bellui.MeasureText(s.text, th.Size(theme.SizeNameText), bellui.TextStyle{}).Width
+	oneLine := measureText(s, s.text, th.Size(theme.SizeNameText), bellui.TextStyle{}).Width
 	msg.textWidth = max(min(oneLine, width), 1)
 
 	size := s.box.MinSize()

@@ -36,7 +36,7 @@ func DrawTextOnPath(top *canvas.TextOnPath, scale float32) *image.NRGBA {
 	sampler := NewPathSampler(points)
 
 	fontSize := top.TextSize()
-	face := CachedFontFace(top.TextStyle(), top.FontSource(), nil)
+	face := CachedFontFace(top.TextStyle(), top.FontSource(), top)
 
 	// Collect per-glyph data: advance and glyph output for rendering.
 	type glyphInfo struct {
@@ -223,7 +223,7 @@ func TextOnPathBounds(top *canvas.TextOnPath) geo.Size {
 	}
 
 	sampler := NewPathSampler(points)
-	face := CachedFontFace(top.TextStyle(), top.FontSource(), nil)
+	face := CachedFontFace(top.TextStyle(), top.FontSource(), top)
 
 	advance := float32(0)
 	totalAdvance := float32(0)

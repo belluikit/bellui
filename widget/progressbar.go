@@ -37,7 +37,7 @@ func (p *progressRenderer) MinSize() geo.Size {
 
 	th := p.progress.Theme()
 	padding := th.Size(theme.SizeNameInnerPadding) * 2
-	size := p.textMemo.measure(text, p.label.TextSize(), p.label.TextStyle())
+	size := p.textMemo.measure(p.progress, text, p.label.TextSize(), p.label.TextStyle())
 	return size.AddWidthHeight(padding, padding)
 }
 

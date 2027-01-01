@@ -311,7 +311,7 @@ func (hl *Hyperlink) syncSegments() {
 		sizeName = theme.SizeNameText
 	}
 	hl.provider.segments[0].(*TextSegment).Style.SizeName = sizeName
-	hl.textSize, _ = bellui.MeasureTextFull(hl.text, th.Size(sizeName), hl.textStyle, hl.fontSource)
+	hl.textSize, _ = cache.MeasureText(hl, hl.text, th.Size(sizeName), hl.textStyle, hl.fontSource)
 }
 
 // linkColorName is the theme color used for the link text, hover underline and

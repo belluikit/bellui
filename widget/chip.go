@@ -547,7 +547,7 @@ func (r *chipRenderer) MinSize() geo.Size {
 	iconSz := th.Size(theme.SizeNameIconSize) * 0.75
 	hPad := chipH * 0.375 // horizontal padding derived from chip height
 
-	textWidth := bellui.MeasureText(r.chip.text, textSize, bellui.TextStyle{}).Width
+	textWidth := measureText(r.chip, r.chip.text, textSize, bellui.TextStyle{}).Width
 	w := hPad + textWidth + hPad // left pad + text + right pad
 	if r.chip.icon != nil || r.checked() || r.crossed() {
 		w += iconSz + 8 // leading icon, check mark or cross + gap

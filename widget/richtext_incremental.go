@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/textdir"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -214,7 +215,7 @@ func (c *denseBuildCtx) iterate(segList []RichTextSegment, from, to int, cps []d
 			carry = wordCarry(segList, i)
 		}
 		retBounds, height := lineBoundsCarry(textSeg, t.wrapping, t.truncation, c.wrapWidth-leftPad, geo.NewSize(c.maxWidth-leftPad, c.fitSize.Height), func(text []rune) geo.Size {
-			m, _ := bellui.MeasureTextFull(string(text), textSize, textStyle, textSource)
+			m, _ := cache.MeasureText(t, string(text), textSize, textStyle, textSource)
 			return m
 		}, c.open, carry)
 		if c.open {
@@ -255,7 +256,7 @@ func (c *denseBuildCtx) iterate(segList []RichTextSegment, from, to int, cps []d
 					end = len(runes)
 				}
 				text := string(runes[begin:end])
-				measured, _ := bellui.MeasureTextFull(text, textSeg.size(), textSeg.Style.TextStyle, textSeg.Style.FontSource)
+				measured, _ := cache.MeasureText(t, text, textSeg.size(), textSeg.Style.TextStyle, textSeg.Style.FontSource)
 				lastWidth := measured.Width
 				if len(retBounds) == 1 {
 					c.wrapWidth -= lastWidth
