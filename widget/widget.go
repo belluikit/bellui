@@ -79,6 +79,7 @@ type BaseWidget struct {
 	lastMin   *lastMin // for checkPaint, else nil
 
 	accessibilityLabel string
+	rowLabel           string // the text of its row in a Form: see setRowLabel
 	toolTipText        string
 }
 
@@ -95,12 +96,33 @@ func (w *BaseWidget) SetAccessibilityLabel(label string) {
 	w.accessibilityLabel = label
 }
 
-// AccessibilityLabel returns the label set via [BaseWidget.SetAccessibilityLabel],
-// or an empty string when none is set. It implements [core.AccessibleLabelOverrider].
+// AccessibilityLabel returns the label set via [BaseWidget.SetAccessibilityLabel].
+// With none set, it is the text of the widget's row in a [Form], for a field and
+// for a widget that has no name itself, and else empty. It implements
+// [core.AccessibleLabelOverrider].
 func (w *BaseWidget) AccessibilityLabel() string {
 	own.Check()
-	return w.accessibilityLabel
+	if w.accessibilityLabel != "" || w.rowLabel == "" {
+		return w.accessibilityLabel
+	}
+	a, ok := w.impl.(core.Accessible)
+	if !ok {
+		return ""
+	}
+	switch a.AccessibleRole() {
+	case core.RoleTextBox, core.RoleMultiLineTextBox, core.RolePasswordField, core.RoleSearchField, core.RoleComboBox:
+		return w.rowLabel // their own is a hint at what to put in
+	}
+	if a.AccessibleLabel() == "" {
+		return w.rowLabel
+	}
+	return "" // a check's or a button's text says more than the row's
 }
+
+// rowLabeled is a widget that takes a name from its row in a [Form].
+type rowLabeled interface{ setRowLabel(string) }
+
+func (w *BaseWidget) setRowLabel(label string) { w.rowLabel = label }
 
 // SetToolTipText sets the hover tooltip text for this widget. The desktop driver
 // shows the text in a small bubble after a short hover delay, and hides it when

@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -85,11 +86,16 @@ func NewTransportControls() *TransportControls {
 		}
 	})
 
+	tc.playBtn.SetAccessibilityLabel(lang.L("Play"))
+
 	tc.stopBtn = widget.NewButtonWithIcon("", theme.MediaStopIcon(), func() {
 		tc.onStop.fire(func(f func()) { f() })
 	})
 
+	tc.stopBtn.SetAccessibilityLabel(lang.L("Stop"))
+
 	tc.seekBar = widget.NewSlider(0, 1)
+	tc.seekBar.SetAccessibilityLabel(lang.L("Position"))
 	tc.seekBar.SetStep(0.001)
 	// Dragging only previews. OnChanged fires on every drag increment, and with
 	// Step = 0.001 one gesture across a long video produces hundreds of them —
@@ -120,8 +126,11 @@ func NewTransportControls() *TransportControls {
 		tc.applyVolume(0)
 	})
 
+	tc.muteBtn.SetAccessibilityLabel(lang.L("Mute"))
+
 	tc.preMute = 1.0
 	tc.volumeBar = widget.NewSlider(0, 1)
+	tc.volumeBar.SetAccessibilityLabel(lang.L("Volume"))
 	tc.volumeBar.SetValueSilently(1)
 	tc.volumeBar.SetStep(0.01)
 	tc.volumeBar.SetOnChanged(func(v float64) {
@@ -149,8 +158,10 @@ func (tc *TransportControls) SetPlaying(playing bool) {
 	tc.playing = playing
 	if playing {
 		tc.playBtn.SetIcon(theme.MediaPauseIcon())
+		tc.playBtn.SetAccessibilityLabel(lang.L("Pause"))
 	} else {
 		tc.playBtn.SetIcon(theme.MediaPlayIcon())
+		tc.playBtn.SetAccessibilityLabel(lang.L("Play"))
 	}
 }
 
@@ -288,8 +299,10 @@ func (tc *TransportControls) setMuted(muted bool) {
 	tc.muted = muted
 	if muted {
 		tc.muteBtn.SetIcon(theme.VolumeMuteIcon())
+		tc.muteBtn.SetAccessibilityLabel(lang.L("Unmute"))
 	} else {
 		tc.muteBtn.SetIcon(theme.VolumeUpIcon())
+		tc.muteBtn.SetAccessibilityLabel(lang.L("Mute"))
 	}
 }
 
