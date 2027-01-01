@@ -36,6 +36,9 @@ func (r *modifierKeyRecorder) KeyUp(*event.KeyEvent) {
 // Super combinations keep routing to the shortcut system before TypedKey
 // (unchanged), but desktop.Keyable's KeyDown sees them with the modifier set.
 func TestWindow_TypedKeyCarriesModifier(t *testing.T) {
+	if onLoop(t, TestWindow_TypedKeyCarriesModifier) {
+		return
+	}
 	w := createWindow("Test")
 	content := &modifierKeyRecorder{}
 	content.SetMinSize(geo.NewSize(10, 10))

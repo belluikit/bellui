@@ -22,9 +22,12 @@ import (
 // kept. Before, both painters kept every boundary's target until the painter
 // went away.
 func TestRepaintBoundaryRemovedIsFreed(t *testing.T) {
+	if onLoop(t, TestRepaintBoundaryRemovedIsFreed) {
+		return
+	}
 	var saved time.Duration
-	runOnMain(func() { saved, cache.ValidDuration = cache.ValidDuration, 50*time.Millisecond })
-	defer runOnMain(func() { cache.ValidDuration = saved })
+	inLoop(func() { saved, cache.ValidDuration = cache.ValidDuration, 50*time.Millisecond })
+	defer inLoop(func() { cache.ValidDuration = saved })
 
 	w := createWindow("Boundary eviction")
 	defer w.Close()
@@ -34,18 +37,18 @@ func TestRepaintBoundaryRemovedIsFreed(t *testing.T) {
 	box := container.NewVBox(kept, gone)
 	w.SetContent(box)
 	w.Resize(geo.NewSize(100, 100))
-	runOnMain(func() { w.window.Show() })
+	inLoop(func() { w.window.Show() })
 
 	cached := func() int {
 		var n int
-		runOnMain(func() {
+		inLoop(func() {
 			n = w.canvas.Painter().(interface{ CachedBoundaries() int }).CachedBoundaries()
 		})
 		return n
 	}
 	begun := func() uint64 {
 		var n uint64
-		runOnMain(func() {
+		inLoop(func() {
 			n = w.canvas.Painter().(interface{ FramesBegun() uint64 }).FramesBegun()
 		})
 		return n
@@ -64,7 +67,7 @@ func TestRepaintBoundaryRemovedIsFreed(t *testing.T) {
 		paint()
 	}
 
-	runOnMain(func() { box.Remove(gone) })
+	inLoop(func() { box.Remove(gone) })
 	start, paints, began := time.Now(), 0, begun()
 	for deadline := start.Add(5 * time.Second); cached() != 1 && time.Now().Before(deadline); paints++ {
 		paint()
@@ -76,7 +79,7 @@ func TestRepaintBoundaryRemovedIsFreed(t *testing.T) {
 	if !assert.Equal(t, 1, cached(), "the removed boundary is freed, the one on screen kept") {
 		// Few frames since it was reached: a walk still reaches it. Many, or
 		// as many as before: the window began no frames (#615).
-		runOnMain(func() {
+		inLoop(func() {
 			since, held := w.canvas.Painter().(interface {
 				BoundaryFramesSinceUse(core.CanvasObject) (uint64, bool)
 			}).BoundaryFramesSinceUse(gone)

@@ -14,6 +14,9 @@ import (
 
 // A Space that opens a field is not typed into it, and a letter is (#1924).
 func TestWindow_SpaceThatMovesTheFocus(t *testing.T) {
+	if onLoop(t, TestWindow_SpaceThatMovesTheFocus) {
+		return
+	}
 	for name, tt := range map[string]struct {
 		opener func(open func()) core.CanvasObject
 		key    event.KeyName
@@ -29,7 +32,7 @@ func TestWindow_SpaceThatMovesTheFocus(t *testing.T) {
 		"key down": {func(open func()) core.CanvasObject { return &spaceOpener{down: open} }, event.KeySpace, ' ', ""},
 		"letter":   {func(open func()) core.CanvasObject { return &spaceOpener{typed: open} }, event.KeyK, 'k', "k"},
 	} {
-		t.Run(name, func(t *testing.T) {
+		runOnLoop(t, name, func(t *testing.T) {
 			entry := widget.NewEntry()
 			var w *window
 			opener := tt.opener(func() { w.canvas.Focus(entry) })

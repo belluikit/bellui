@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
@@ -41,6 +42,9 @@ func (busyDriverApp) Driver() bellui.Driver { return d }
 // down then is a long press. The loop is the real one; what is waiting in the
 // platform's queue is the test's, handed over by the first poll.
 func TestWindow_BusyAppPress(t *testing.T) {
+	if onLoop(t, TestWindow_BusyAppPress) {
+		return
+	}
 	click := func(w *safeWindow, action glfw.Action) {
 		w.mouseClicked(w.viewport, glfw.MouseButton1, action, 0)
 	}
@@ -67,10 +71,10 @@ func TestWindow_BusyAppPress(t *testing.T) {
 		"quick touch without a long press": {input: "touch", menu: true, released: true, want: []string{"tap"}},
 		"held touch without a long press":  {input: "touch", menu: true, want: []string{"secondary"}},
 	} {
-		t.Run(name, func(t *testing.T) {
+		runOnLoop(t, name, func(t *testing.T) {
 			old := bellui.CurrentApp()
 			bellui.SetCurrentApp(busyDriverApp{old})
-			t.Cleanup(func() { bellui.SetCurrentApp(old) })
+			afterTest(t, func() { bellui.SetCurrentApp(old) })
 
 			w := createWindow("Busy")
 			log := &pressLog{Rectangle: canvas.NewRectangle(color.White)}
@@ -85,7 +89,7 @@ func TestWindow_BusyAppPress(t *testing.T) {
 
 			in := press[tt.input]
 			polled := make(chan struct{})
-			runOnMain(func() {
+			inLoop(func() {
 				w.mousePos = geo.NewPos(50, 60)
 				in.down(w)
 				time.Sleep(400 * time.Millisecond) // busy: the hold timer goes off
@@ -99,9 +103,10 @@ func TestWindow_BusyAppPress(t *testing.T) {
 					close(polled)
 				}
 			})
-			<-polled
-			time.Sleep(100 * time.Millisecond) // let the timer's work run
-			runOnMain(func() {
+			_, asked := arrives(polled, 5*time.Second)
+			require.True(t, asked, "the loop did not poll")
+			pause(100 * time.Millisecond) // let the timer's work run
+			inLoop(func() {
 				if !tt.released {
 					in.up(w)
 				}
@@ -116,6 +121,9 @@ func TestWindow_BusyAppPress(t *testing.T) {
 // the other are one: the first must not need anything to run in between before
 // the second can find it (#2081).
 func TestWindow_BusyAppDoubleClick(t *testing.T) {
+	if onLoop(t, TestWindow_BusyAppDoubleClick) {
+		return
+	}
 	for name, tt := range map[string]struct {
 		apart time.Duration // by the platform's clock
 		timed bool          // it gives one
@@ -128,7 +136,7 @@ func TestWindow_BusyAppDoubleClick(t *testing.T) {
 		"quick, busy between":    {timed: true, apart: d.DoubleTapDelay() - time.Millisecond, busy: true, want: []string{"double"}},
 		"slow, busy between":     {timed: true, apart: d.DoubleTapDelay(), busy: true, want: []string{"tap", "tap"}},
 	} {
-		t.Run(name, func(t *testing.T) {
+		runOnLoop(t, name, func(t *testing.T) {
 			w := createWindow("Busy")
 			log := &pressLog{Rectangle: canvas.NewRectangle(color.White)}
 			prop := canvas.NewRectangle(color.White)
@@ -145,7 +153,7 @@ func TestWindow_BusyAppDoubleClick(t *testing.T) {
 				w.window.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 				w.clickAt = time.Time{}
 			}
-			runOnMain(func() {
+			inLoop(func() {
 				w.mousePos = geo.NewPos(50, 60)
 				click(first)
 				if !tt.busy {
@@ -160,8 +168,8 @@ func TestWindow_BusyAppDoubleClick(t *testing.T) {
 					real()
 				}
 			})
-			time.Sleep(d.DoubleTapDelay() + 200*time.Millisecond) // a second click waits for a third
-			runOnMain(func() { assert.Equal(t, tt.want, log.got) })
+			pause(d.DoubleTapDelay() + 200*time.Millisecond) // a second click waits for a third
+			inLoop(func() { assert.Equal(t, tt.want, log.got) })
 		})
 	}
 }
@@ -169,6 +177,9 @@ func TestWindow_BusyAppDoubleClick(t *testing.T) {
 // Quick clicks on two widgets that take double clicks are a click on each. The
 // second used to be lost.
 func TestWindow_QuickClicksOnTwoWidgets(t *testing.T) {
+	if onLoop(t, TestWindow_QuickClicksOnTwoWidgets) {
+		return
+	}
 	w := createWindow("Two")
 	log := func() *pressLog {
 		r := canvas.NewRectangle(color.White)
@@ -179,15 +190,15 @@ func TestWindow_QuickClicksOnTwoWidgets(t *testing.T) {
 	w.SetContent(container.NewGridWithColumns(2, &doubleLog{left.Rectangle, left}, &doubleLog{right.Rectangle, right}))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		for _, x := range []float32{50, 160} {
 			w.mousePos = geo.NewPos(x, 50)
 			w.window.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 			w.window.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
 		}
 	})
-	time.Sleep(d.DoubleTapDelay() + 200*time.Millisecond)
-	runOnMain(func() {
+	pause(d.DoubleTapDelay() + 200*time.Millisecond)
+	inLoop(func() {
 		assert.Equal(t, []string{"tap"}, left.got, "left")
 		assert.Equal(t, []string{"tap"}, right.got, "right")
 	})
@@ -208,6 +219,9 @@ func reportAs(at time.Duration, x, y float64, f func()) {
 // went elsewhere (#2112), and two are a double click by the platform's times
 // (#2081). The next click without a time does not get the last one's.
 func TestWindow_LateClickKeepsItsPlaceAndTime(t *testing.T) {
+	if onLoop(t, TestWindow_LateClickKeepsItsPlaceAndTime) {
+		return
+	}
 	w := createWindow("Late")
 	log := func() *pressLog {
 		r := canvas.NewRectangle(color.White)
@@ -225,13 +239,13 @@ func TestWindow_LateClickKeepsItsPlaceAndTime(t *testing.T) {
 			w.mousePos = geo.NewPos(160, 50) // the pointer has moved on
 		}
 	}
-	runOnMain(func() {
+	inLoop(func() {
 		w.mousePos = geo.NewPos(160, 50)
 		click(time.Hour)
 		click(time.Hour + d.DoubleTapDelay())
 	})
-	time.Sleep(d.DoubleTapDelay() + 200*time.Millisecond)
-	runOnMain(func() {
+	pause(d.DoubleTapDelay() + 200*time.Millisecond)
+	inLoop(func() {
 		assert.Equal(t, []string{"tap", "tap"}, left.got, "slow clicks, both waiting")
 		left.got = nil
 		click(2 * time.Hour)
@@ -244,6 +258,9 @@ func TestWindow_LateClickKeepsItsPlaceAndTime(t *testing.T) {
 
 // Two taps on a touchscreen are a double tap by the platform's times too.
 func TestWindow_LateTouchKeepsItsTime(t *testing.T) {
+	if onLoop(t, TestWindow_LateTouchKeepsItsTime) {
+		return
+	}
 	// Touch has its own delay, the same on every platform: DoubleTapDelay is
 	// the mouse's, and shorter on Linux and Windows (#2138).
 	const delay = common.TapDoubleDelay
@@ -254,10 +271,10 @@ func TestWindow_LateTouchKeepsItsTime(t *testing.T) {
 		"quick": {apart: delay - 50*time.Millisecond, want: []string{"double"}},
 		"slow":  {apart: delay + 50*time.Millisecond, want: []string{"tap", "tap"}},
 	} {
-		t.Run(name, func(t *testing.T) {
+		runOnLoop(t, name, func(t *testing.T) {
 			old := bellui.CurrentApp()
 			bellui.SetCurrentApp(busyDriverApp{old})
-			t.Cleanup(func() { bellui.SetCurrentApp(old) })
+			afterTest(t, func() { bellui.SetCurrentApp(old) })
 
 			w := createWindow("Late")
 			log := &pressLog{Rectangle: canvas.NewRectangle(color.White)}
@@ -270,12 +287,12 @@ func TestWindow_LateTouchKeepsItsTime(t *testing.T) {
 				reportAs(at, 0, 0, func() { w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 60) })
 				reportAs(at+10*time.Millisecond, 0, 0, func() { w.touchEvent(w.viewport, 1, glfw.TouchEnd, 50, 60) })
 			}
-			runOnMain(func() {
+			inLoop(func() {
 				tap(time.Hour)
 				tap(time.Hour + tt.apart)
 			})
-			time.Sleep(delay + 200*time.Millisecond)
-			runOnMain(func() { assert.Equal(t, tt.want, log.got) })
+			pause(delay + 200*time.Millisecond)
+			inLoop(func() { assert.Equal(t, tt.want, log.got) })
 		})
 	}
 }

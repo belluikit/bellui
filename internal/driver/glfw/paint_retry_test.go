@@ -57,6 +57,9 @@ func (p *surfacePainter) SetTransform(geo.Matrix)                               
 // took the canvas' dirty flag though the frame never began, so the window kept
 // its old content once it could paint again, until something else changed.
 func TestRepaintWindow_RetriesFrameThatDidNotBegin(t *testing.T) {
+	if onLoop(t, TestRepaintWindow_RetriesFrameThatDidNotBegin) {
+		return
+	}
 	p := &surfacePainter{}
 	w := &window{canvas: newCanvas(), visible: true}
 	w.canvas.SetPainter(p)
@@ -116,6 +119,9 @@ func (p *framePainter) Paint(core.CanvasObject, geo.Position, geo.Size) { p.draw
 // window whose frame had not begun, and every draw in it was refused and
 // logged as dropped.
 func TestRepaintWindow_DoesNotWalkWithoutFrame(t *testing.T) {
+	if onLoop(t, TestRepaintWindow_DoesNotWalkWithoutFrame) {
+		return
+	}
 	p := &framePainter{}
 	w := &window{canvas: newCanvas(), visible: true}
 	w.canvas.SetPainter(p)

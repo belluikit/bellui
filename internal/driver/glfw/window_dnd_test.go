@@ -50,6 +50,9 @@ func (d *hoverDroppableObject) DragOver(ev *bellui.DragHoverEvent) {
 func (d *hoverDroppableObject) DragLeave() { d.leaves++ }
 
 func TestWindow_ProcessDropped_RoutesToWidget(t *testing.T) {
+	if onLoop(t, TestWindow_ProcessDropped_RoutesToWidget) {
+		return
+	}
 	w := createWindow("Test")
 	d := &droppableObject{Rectangle: canvas.NewRectangle(color.White)}
 	d.SetMinSize(geo.NewSize(40, 40))
@@ -60,7 +63,7 @@ func TestWindow_ProcessDropped_RoutesToWidget(t *testing.T) {
 	windowGot := false
 	w.SetOnDropped(func(geo.Position, []bellui.URI) { windowGot = true })
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 30, 30)
 		w.processDropped(w.viewport, []string{"/tmp/a.txt", "/tmp/b.png"})
 	})
@@ -87,7 +90,7 @@ func TestWindow_ProcessDropped_FallsBackToWindow(t *testing.T) {
 		gotURIs = items
 	})
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 15, 15)
 		w.processDropped(w.viewport, []string{"/tmp/c.txt"})
 	})
@@ -104,7 +107,7 @@ func TestWindow_ProcessDropped_NoTargetNoCallback(t *testing.T) {
 	repaintWindow(w)
 
 	// No SetOnDropped and no Droppable widget: must not panic.
-	runOnMain(func() {
+	inLoop(func() {
 		assert.NotPanics(t, func() {
 			w.processDropped(w.viewport, []string{"/tmp/x.txt"})
 		})
@@ -112,6 +115,9 @@ func TestWindow_ProcessDropped_NoTargetNoCallback(t *testing.T) {
 }
 
 func TestWindow_ProcessDragMotion_EnterOverLeave(t *testing.T) {
+	if onLoop(t, TestWindow_ProcessDragMotion_EnterOverLeave) {
+		return
+	}
 	w := createWindow("Test")
 	d := &hoverDroppableObject{Rectangle: canvas.NewRectangle(color.White)}
 	d.SetMinSize(geo.NewSize(40, 40))
@@ -119,7 +125,7 @@ func TestWindow_ProcessDragMotion_EnterOverLeave(t *testing.T) {
 	w.Resize(geo.NewSize(60, 60))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		// First position over the object -> DragEnter (once), no DragOver yet.
 		w.processDragMotion(w.viewport, glfw.DragEnter, 30, 30)
 		// Subsequent positions over the same object -> DragOver.
@@ -138,6 +144,9 @@ func TestWindow_ProcessDragMotion_EnterOverLeave(t *testing.T) {
 }
 
 func TestWindow_ProcessDragMotion_MoveOffTargetLeaves(t *testing.T) {
+	if onLoop(t, TestWindow_ProcessDragMotion_MoveOffTargetLeaves) {
+		return
+	}
 	w := createWindow("Test")
 	d := &hoverDroppableObject{Rectangle: canvas.NewRectangle(color.White)}
 	d.SetMinSize(geo.NewSize(20, 20))
@@ -146,13 +155,13 @@ func TestWindow_ProcessDragMotion_MoveOffTargetLeaves(t *testing.T) {
 	// stretch it to fill the window).
 	w.SetContent(container.NewWithoutLayout(d))
 	w.Resize(geo.NewSize(80, 80))
-	runOnMain(func() {
+	inLoop(func() {
 		d.Move(geo.NewPos(0, 0))
 		d.Resize(geo.NewSize(20, 20))
 	})
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.processDragMotion(w.viewport, glfw.DragEnter, 5, 5)  // over d
 		w.processDragMotion(w.viewport, glfw.DragOver, 60, 60) // off d, empty area
 	})
@@ -163,6 +172,9 @@ func TestWindow_ProcessDragMotion_MoveOffTargetLeaves(t *testing.T) {
 }
 
 func TestWindow_ProcessDragMotion_DropClearsHover(t *testing.T) {
+	if onLoop(t, TestWindow_ProcessDragMotion_DropClearsHover) {
+		return
+	}
 	w := createWindow("Test")
 	d := &hoverDroppableObject{Rectangle: canvas.NewRectangle(color.White)}
 	d.SetMinSize(geo.NewSize(40, 40))
@@ -170,7 +182,7 @@ func TestWindow_ProcessDragMotion_DropClearsHover(t *testing.T) {
 	w.Resize(geo.NewSize(60, 60))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 30, 30)
 		w.processDragMotion(w.viewport, glfw.DragEnter, 30, 30)
 		w.processDropped(w.viewport, []string{"/tmp/a.txt"})

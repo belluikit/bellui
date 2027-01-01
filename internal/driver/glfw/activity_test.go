@@ -19,6 +19,9 @@ import (
 // Every kind of deliberate input stamps the time of the last user activity
 // before any widget sees it, and the rest do not (#1108).
 func TestWindow_InputStampsUserActivity(t *testing.T) {
+	if onLoop(t, TestWindow_InputStampsUserActivity) {
+		return
+	}
 	for name, tc := range map[string]struct {
 		input  func(w *window)
 		stamps bool
@@ -35,12 +38,12 @@ func TestWindow_InputStampsUserActivity(t *testing.T) {
 		}, true},
 		"bare mouse move": {func(w *window) { w.processMouseMoved(20, 20) }, false},
 	} {
-		t.Run(name, func(t *testing.T) {
+		runOnLoop(t, name, func(t *testing.T) {
 			w := keyWindow(widget.NewLabel("idle"))
 			activity.Reset()
-			t.Cleanup(activity.Reset)
+			afterTest(t, activity.Reset)
 			// A finger left down would fire its long-press in a later test.
-			t.Cleanup(func() { w.handleTouch(1, touchCancel, geo.NewPos(10, 10)) })
+			afterTest(t, func() { w.handleTouch(1, touchCancel, geo.NewPos(10, 10)) })
 
 			tc.input(w)
 

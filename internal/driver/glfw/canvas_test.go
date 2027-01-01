@@ -20,7 +20,6 @@ import (
 	"github.com/belluikit/bellui/v2/internal/build"
 	internalTest "github.com/belluikit/bellui/v2/internal/test"
 	"github.com/belluikit/bellui/v2/layout"
-	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
 
@@ -28,6 +27,9 @@ import (
 )
 
 func TestGlCanvas_ChildMinSizeChangeAffectsAncestorsUpToRoot(t *testing.T) {
+	if onLoop(t, TestGlCanvas_ChildMinSizeChangeAffectsAncestorsUpToRoot) {
+		return
+	}
 	w := createWindow("Test")
 	c := w.Canvas()
 	leftObj1 := canvas.NewRectangle(color.Black)
@@ -57,6 +59,9 @@ func TestGlCanvas_ChildMinSizeChangeAffectsAncestorsUpToRoot(t *testing.T) {
 }
 
 func TestGlCanvas_ChildMinSizeChangeAffectsAncestorsUpToScroll(t *testing.T) {
+	if onLoop(t, TestGlCanvas_ChildMinSizeChangeAffectsAncestorsUpToScroll) {
+		return
+	}
 	w := createWindow("Test")
 	c := w.Canvas()
 	leftObj1 := canvas.NewRectangle(color.Black)
@@ -92,6 +97,9 @@ func TestGlCanvas_ChildMinSizeChangeAffectsAncestorsUpToScroll(t *testing.T) {
 }
 
 func TestGlCanvas_ChildMinSizeChangesInDifferentScrollAffectAncestorsUpToScroll(t *testing.T) {
+	if onLoop(t, TestGlCanvas_ChildMinSizeChangesInDifferentScrollAffectAncestorsUpToScroll) {
+		return
+	}
 	w := createWindow("Test")
 	c := w.Canvas()
 	leftObj1 := canvas.NewRectangle(color.Black)
@@ -117,7 +125,7 @@ func TestGlCanvas_ChildMinSizeChangesInDifferentScrollAffectAncestorsUpToScroll(
 	repaintWindow(w)
 
 	var oldLeftColSize, oldLeftScrollSize, oldRightColSize, oldRightScrollSize geo.Size
-	runOnMain(func() {
+	inLoop(func() {
 		oldLeftColSize = leftCol.Size()
 		oldLeftScrollSize = leftColScroll.Size()
 		oldRightColSize = rightCol.Size()
@@ -129,7 +137,7 @@ func TestGlCanvas_ChildMinSizeChangesInDifferentScrollAffectAncestorsUpToScroll(
 	c.Refresh(rightObj2)
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		assert.Equal(t, oldCanvasSize, c.Size())
 		assert.Equal(t, oldLeftScrollSize, leftColScroll.Size())
 		assert.Equal(t, oldRightScrollSize, rightColScroll.Size())
@@ -149,6 +157,9 @@ func TestGlCanvas_Content(t *testing.T) {
 }
 
 func TestGlCanvas_ContentChangeWithoutMinSizeChangeDoesNotLayout(t *testing.T) {
+	if onLoop(t, TestGlCanvas_ContentChangeWithoutMinSizeChangeDoesNotLayout) {
+		return
+	}
 	w := createWindow("Test")
 	c := w.Canvas()
 	leftObj1 := canvas.NewRectangle(color.Black)
@@ -167,7 +178,7 @@ func TestGlCanvas_ContentChangeWithoutMinSizeChangeDoesNotLayout(t *testing.T) {
 	w.SetContent(content)
 
 	repaintWindow(w)
-	runOnMain(func() {
+	inLoop(func() {
 		// clear the recorded layouts
 		for layout.popLayoutEvent() != nil {
 		}
@@ -185,12 +196,15 @@ func TestGlCanvas_ContentChangeWithoutMinSizeChangeDoesNotLayout(t *testing.T) {
 }
 
 func TestGlCanvas_Focus(t *testing.T) {
+	if onLoop(t, TestGlCanvas_Focus) {
+		return
+	}
 	// Discarding log output for tests
 	// The following method logs an error:
 	// foreign := &focusable{id: "o2e1"}
 	// c.Focus(foreign)
 	log.SetOutput(io.Discard)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	afterTest(t, func() { log.SetOutput(os.Stderr) })
 	w := createWindow("Test")
 	w.SetPadded(false)
 	c := w.Canvas()
@@ -204,7 +218,7 @@ func TestGlCanvas_Focus(t *testing.T) {
 	overlay2 := container.NewVBox(o2e)
 	w.SetContent(content)
 	c.setMenuOverlay(menuOverlay)
-	runOnMain(func() {
+	inLoop(func() {
 		overs := c.Overlays()
 		overs.Add(overlay1)
 		overs.Add(overlay2)
@@ -232,11 +246,14 @@ func TestGlCanvas_Focus(t *testing.T) {
 }
 
 func TestGlCanvas_Focus_BeforeVisible(t *testing.T) {
+	if onLoop(t, TestGlCanvas_Focus_BeforeVisible) {
+		return
+	}
 	// Discarding log output for tests
 	// The following method logs an error:
 	// c.Focus(e)
 	log.SetOutput(io.Discard)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	afterTest(t, func() { log.SetOutput(os.Stderr) })
 	w := createWindow("Test")
 	w.SetPadded(false)
 	e := widget.NewEntry()
@@ -245,6 +262,9 @@ func TestGlCanvas_Focus_BeforeVisible(t *testing.T) {
 }
 
 func TestGlCanvas_Focus_SetContent(t *testing.T) {
+	if onLoop(t, TestGlCanvas_Focus_SetContent) {
+		return
+	}
 	w := createWindow("Test")
 	w.SetPadded(false)
 	e := widget.NewEntry()
@@ -258,6 +278,9 @@ func TestGlCanvas_Focus_SetContent(t *testing.T) {
 }
 
 func TestGlCanvas_FocusHandlingWhenAddingAndRemovingOverlays(t *testing.T) {
+	if onLoop(t, TestGlCanvas_FocusHandlingWhenAddingAndRemovingOverlays) {
+		return
+	}
 	w := createWindow("Test")
 	w.SetPadded(false)
 	c := w.Canvas()
@@ -280,7 +303,7 @@ func TestGlCanvas_FocusHandlingWhenAddingAndRemovingOverlays(t *testing.T) {
 	assert.True(t, ce2.focused)
 
 	var overs core.OverlayStack
-	runOnMain(func() {
+	inLoop(func() {
 		overs = c.Overlays()
 	})
 	overs.Add(overlay1)
@@ -333,6 +356,9 @@ func TestGlCanvas_FocusHandlingWhenAddingAndRemovingOverlays(t *testing.T) {
 }
 
 func TestGlCanvas_InsufficientSizeDoesntTriggerResizeIfSizeIsAlreadyMaxedOut(t *testing.T) {
+	if onLoop(t, TestGlCanvas_InsufficientSizeDoesntTriggerResizeIfSizeIsAlreadyMaxedOut) {
+		return
+	}
 	w := createWindow("Test")
 	c := w.Canvas()
 	canvasSize := geo.NewSize(200, 100)
@@ -360,6 +386,9 @@ func TestGlCanvas_InsufficientSizeDoesntTriggerResizeIfSizeIsAlreadyMaxedOut(t *
 }
 
 func TestGlCanvas_MinSizeShrinkTriggersLayout(t *testing.T) {
+	if onLoop(t, TestGlCanvas_MinSizeShrinkTriggersLayout) {
+		return
+	}
 	w := createWindow("Test")
 	c := w.Canvas()
 	leftObj1 := canvas.NewRectangle(color.Black)
@@ -376,13 +405,13 @@ func TestGlCanvas_MinSizeShrinkTriggersLayout(t *testing.T) {
 	w.SetContent(content)
 
 	oldCanvasSize := geo.NewSize(200+3*theme.Padding(), 100+3*theme.Padding())
-	runOnMain(func() {
+	inLoop(func() {
 		assert.Equal(t, oldCanvasSize, c.Size())
 	})
 	repaintWindow(w)
 
 	var oldRightColSize geo.Size
-	runOnMain(func() {
+	inLoop(func() {
 		oldRightColSize = rightCol.Size()
 		leftObj1.SetMinSize(geo.NewSize(90, 40))
 		rightObj1.SetMinSize(geo.NewSize(80, 30))
@@ -396,7 +425,7 @@ func TestGlCanvas_MinSizeShrinkTriggersLayout(t *testing.T) {
 	assert.Equal(t, oldCanvasSize, c.Size())
 	expectedRightColSize := oldRightColSize.Subtract(geo.NewSize(20, 0))
 
-	runOnMain(func() {
+	inLoop(func() {
 		assert.Equal(t, expectedRightColSize, rightCol.Size())
 		assert.Equal(t, geo.NewSize(100, 40), leftObj1.Size())
 		assert.Equal(t, geo.NewSize(80, 30), rightObj1.Size())
@@ -428,6 +457,9 @@ func TestGlCanvas_PixelCoordinateAtPosition(t *testing.T) {
 
 // TODO: this can be removed when pre-rebrand tracker #707 is addressed
 func TestGlCanvas_ResizeWithOtherOverlay(t *testing.T) {
+	if onLoop(t, TestGlCanvas_ResizeWithOtherOverlay) {
+		return
+	}
 	w := createWindow("Test")
 	w.SetPadded(false)
 
@@ -435,30 +467,33 @@ func TestGlCanvas_ResizeWithOtherOverlay(t *testing.T) {
 	over := widget.NewLabel("Over")
 	w.SetContent(content)
 	c := w.Canvas()
-	runOnMain(func() {
+	inLoop(func() {
 		c.Overlays().Add(over)
 	})
 	ensureCanvasSize(t, w, geo.NewSize(69, 36))
 	// TODO: address pre-rebrand tracker #707; overlays should always be canvas size
 	size := w.Canvas().Size()
-	runOnMain(func() {
+	inLoop(func() {
 		over.Resize(size)
 	})
 
 	size = geo.NewSize(200, 100)
-	runOnMain(func() {
+	inLoop(func() {
 		assert.NotEqual(t, size, content.Size())
 	})
 
 	w.Resize(size)
 	ensureCanvasSize(t, w, size)
-	runOnMain(func() {
+	inLoop(func() {
 		assert.Equal(t, size, content.Size(), "canvas content is resized")
 		assert.Equal(t, size, over.Size(), "canvas overlay is resized")
 	})
 }
 
 func TestGlCanvas_ResizeWithOverlays(t *testing.T) {
+	if onLoop(t, TestGlCanvas_ResizeWithOverlays) {
+		return
+	}
 	w := createWindow("Test")
 	w.SetPadded(false)
 
@@ -468,7 +503,7 @@ func TestGlCanvas_ResizeWithOverlays(t *testing.T) {
 	o3 := widget.NewLabel("o3")
 	w.SetContent(content)
 	c := w.Canvas()
-	runOnMain(func() {
+	inLoop(func() {
 		overs := c.Overlays()
 		overs.Add(o1)
 		overs.Add(o2)
@@ -492,13 +527,16 @@ func TestGlCanvas_ResizeWithOverlays(t *testing.T) {
 
 // TODO: this can be removed when pre-rebrand tracker #707 is addressed
 func TestGlCanvas_ResizeWithPopUpOverlay(t *testing.T) {
+	if onLoop(t, TestGlCanvas_ResizeWithPopUpOverlay) {
+		return
+	}
 	w := createWindow("Test")
 	w.SetPadded(false)
 
 	content := widget.NewLabel("Content")
 	over := widget.NewPopUp(widget.NewLabel("Over"), w.Canvas())
 	w.SetContent(content)
-	runOnMain(func() {
+	inLoop(func() {
 		over.Show()
 	})
 	ensureCanvasSize(t, w, geo.NewSize(69, 36))
@@ -521,6 +559,9 @@ func TestGlCanvas_ResizeWithPopUpOverlay(t *testing.T) {
 }
 
 func TestGlCanvas_ResizeWithModalPopUpOverlay(t *testing.T) {
+	if onLoop(t, TestGlCanvas_ResizeWithModalPopUpOverlay) {
+		return
+	}
 	w := createWindow("Test")
 	w.SetPadded(false)
 
@@ -529,7 +570,7 @@ func TestGlCanvas_ResizeWithModalPopUpOverlay(t *testing.T) {
 
 	popup := widget.NewModalPopUp(widget.NewLabel("PopUp"), w.Canvas())
 	popupBgSize := geo.NewSize(975, 575)
-	runOnMain(func() {
+	inLoop(func() {
 		popup.Show()
 		popup.Resize(popupBgSize)
 	})
@@ -555,7 +596,10 @@ func TestGlCanvas_Scale(t *testing.T) {
 }
 
 func TestGlCanvas_SetContent(t *testing.T) {
-	test.ApplyTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
+	if onLoop(t, TestGlCanvas_SetContent) {
+		return
+	}
+	useTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
 	var menuHeight float32
 	if build.HasNativeMenu {
 		menuHeight = 0
@@ -575,11 +619,11 @@ func TestGlCanvas_SetContent(t *testing.T) {
 		{"window with menu and padding", true, true, theme.Padding(), menuHeight},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
+		runOnLoop(t, tt.name, func(t *testing.T) {
 			w := createWindow("Test")
 			w.SetPadded(tt.padding)
 			if tt.menu {
-				runOnMain(func() {
+				inLoop(func() {
 					w.SetMainMenu(bellui.NewMainMenu(bellui.NewMenu("Test", bellui.NewMenuItem("Test", func() {}))))
 				})
 			}
@@ -603,7 +647,7 @@ func TestGlCanvas_SetContent(t *testing.T) {
 
 			var newSize geo.Size
 			var newPos geo.Position
-			runOnMain(func() {
+			inLoop(func() {
 				newSize = newContent.Size()
 				newPos = newContent.Position()
 			})
@@ -641,7 +685,7 @@ type safeCanvas struct {
 }
 
 func (s *safeCanvas) Capture() (ret image.Image) {
-	runOnMain(func() {
+	inLoop(func() {
 		ret = s.glCanvas.Capture()
 	})
 
@@ -649,7 +693,7 @@ func (s *safeCanvas) Capture() (ret image.Image) {
 }
 
 func (s *safeCanvas) DismissMenu() (ret bool) {
-	runOnMain(func() {
+	inLoop(func() {
 		ret = s.glCanvas.DismissMenu()
 	})
 
@@ -657,21 +701,21 @@ func (s *safeCanvas) DismissMenu() (ret bool) {
 }
 
 func (s *safeCanvas) Focus(o event.Focusable) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.glCanvas.Focus(o)
 	})
 }
 
 func (s *safeCanvas) FocusNext() {
-	runOnMain(s.glCanvas.FocusNext)
+	inLoop(s.glCanvas.FocusNext)
 }
 
 func (s *safeCanvas) FocusPrevious() {
-	runOnMain(s.glCanvas.FocusPrevious)
+	inLoop(s.glCanvas.FocusPrevious)
 }
 
 func (s *safeCanvas) Focussed() (ret event.Focusable) {
-	runOnMain(func() {
+	inLoop(func() {
 		ret = s.glCanvas.Focused()
 	})
 
@@ -679,13 +723,13 @@ func (s *safeCanvas) Focussed() (ret event.Focusable) {
 }
 
 func (s *safeCanvas) setMenuOverlay(o core.CanvasObject) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.glCanvas.setMenuOverlay(o)
 	})
 }
 
 func (s *safeCanvas) Padded() (ret bool) {
-	runOnMain(func() {
+	inLoop(func() {
 		ret = s.glCanvas.Padded()
 	})
 
@@ -693,25 +737,25 @@ func (s *safeCanvas) Padded() (ret bool) {
 }
 
 func (s *safeCanvas) Resize(size geo.Size) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.glCanvas.Resize(size)
 	})
 }
 
 func (s *safeCanvas) SetPadded(pad bool) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.glCanvas.SetPadded(pad)
 	})
 }
 
 func (s *safeCanvas) SetScale(scale float32) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.glCanvas.scale = scale
 	})
 }
 
 func (s *safeCanvas) SetTexScale(scale float32) {
-	runOnMain(func() {
+	inLoop(func() {
 		s.glCanvas.texScale = scale
 	})
 }
@@ -720,7 +764,7 @@ func (s *safeCanvas) Size() (ret geo.Size) {
 	if async.IsMainGoroutine() {
 		ret = s.glCanvas.Size()
 	} else {
-		runOnMain(func() {
+		inLoop(func() {
 			ret = s.glCanvas.Size()
 		})
 	}
@@ -729,7 +773,7 @@ func (s *safeCanvas) Size() (ret geo.Size) {
 }
 
 func (s *safeCanvas) TexScale() (ret float32) {
-	runOnMain(func() {
+	inLoop(func() {
 		ret = s.glCanvas.texScale
 	})
 
@@ -737,17 +781,20 @@ func (s *safeCanvas) TexScale() (ret float32) {
 }
 
 func (s *safeCanvas) ToggleMenu() {
-	runOnMain(s.glCanvas.ToggleMenu)
+	inLoop(s.glCanvas.ToggleMenu)
 }
 
 // New content is laid out at the canvas's width, not at its own min width:
 // rows that wrap are at their tallest at their narrowest, and the window
 // grew to that height and kept it (#1349).
 func TestGlCanvas_SetContentWrapsAtCanvasWidth(t *testing.T) {
+	if onLoop(t, TestGlCanvas_SetContentWrapsAtCanvasWidth) {
+		return
+	}
 	w := createWindow("Test")
 	c := w.Canvas()
 	w.Resize(geo.NewSize(600, 200))
-	runOnMain(func() {
+	inLoop(func() {
 		assert.Equal(t, geo.NewSize(600, 200), c.Size())
 	})
 
@@ -760,7 +807,7 @@ func TestGlCanvas_SetContentWrapsAtCanvasWidth(t *testing.T) {
 	wrap := container.New(layout.NewRowWrapLayout(), items...)
 	w.SetContent(container.NewVBox(wrap))
 
-	runOnMain(func() {
+	inLoop(func() {
 		// One-a-row at 50 wide is 10*20 plus padding, taller than 200;
 		// at the canvas's width the ten fit in two rows or fewer.
 		assert.Equal(t, geo.NewSize(600, 200), c.Size())

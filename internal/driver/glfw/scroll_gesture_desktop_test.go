@@ -37,6 +37,9 @@ func TestConvertScrollSourceAndPhase(t *testing.T) {
 // A wheel turned with shift held scrolls sideways off macOS, as before, now
 // read from the event's own modifiers.
 func TestWindow_ShiftWheelScrollsSideways(t *testing.T) {
+	if onLoop(t, TestWindow_ShiftWheelScrollsSideways) {
+		return
+	}
 	target := newGestureTarget()
 	w := keyWindow(target)
 	w.mousePos = geo.NewPos(50, 50)

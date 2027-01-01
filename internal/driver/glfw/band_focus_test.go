@@ -43,6 +43,9 @@ func (w *window) typeText(s string) {
 // With a drawer open below a header, a field in the header takes the focus
 // and the keys typed after; Tab visits it and then the drawer (#1172).
 func TestWindow_HeaderAboveDrawerTakesFocus(t *testing.T) {
+	if onLoop(t, TestWindow_HeaderAboveDrawerTakesFocus) {
+		return
+	}
 	w, header, covered, inDrawer, drawer := drawerBelowHeader(t)
 
 	w.canvas.Focus(header) // what a tap on it does
@@ -82,6 +85,9 @@ func TestWindow_HeaderAboveDrawerTakesFocus(t *testing.T) {
 // A drawer over the whole height leaves nothing to the content: a field in
 // it does not take the keys, as before.
 func TestWindow_FullHeightDrawerKeepsTheKeyboard(t *testing.T) {
+	if onLoop(t, TestWindow_FullHeightDrawerKeepsTheKeyboard) {
+		return
+	}
 	w, header, _, _, drawer := drawerBelowHeader(t)
 	drawer.Hide()
 	drawer.SetTop(0)

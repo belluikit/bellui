@@ -35,6 +35,9 @@ func scrollWindow(t *testing.T) (*window, *container.Scroll) {
 // a click there does not reach it (#1173); one over the pop-up's own scroll
 // scrolls that.
 func TestWindow_ModalScrimStopsScroll(t *testing.T) {
+	if onLoop(t, TestWindow_ModalScrimStopsScroll) {
+		return
+	}
 	w, _ := scrollWindow(t)
 
 	inner := canvas.NewRectangle(color.Transparent)
@@ -56,6 +59,9 @@ func TestWindow_ModalScrimStopsScroll(t *testing.T) {
 
 // A toast passes scrolls through to the page, as it does clicks.
 func TestWindow_ToastPassesScroll(t *testing.T) {
+	if onLoop(t, TestWindow_ToastPassesScroll) {
+		return
+	}
 	w, page := scrollWindow(t)
 
 	toast := widget.ShowToast("saved", w.canvas)

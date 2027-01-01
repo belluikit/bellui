@@ -14,6 +14,9 @@ import (
 // Shift with the shortcut modifier and Z redoes, as Cmd+Y or Ctrl+Y does: the
 // Mac's redo key, and the second one of most Windows and Linux programs (#1985).
 func TestWindow_ShiftShortcutZRedoes(t *testing.T) {
+	if onLoop(t, TestWindow_ShiftShortcutZRedoes) {
+		return
+	}
 	mod := event.KeyModifierControl
 	if isMacOSRuntime() {
 		mod = event.KeyModifierSuper
@@ -26,7 +29,7 @@ func TestWindow_ShiftShortcutZRedoes(t *testing.T) {
 		{"shift+Z", event.KeyZ, mod | event.KeyModifierShift},
 		{"Y", event.KeyY, mod},
 	} {
-		t.Run(redo.name, func(t *testing.T) {
+		runOnLoop(t, redo.name, func(t *testing.T) {
 			e := widget.NewEntry()
 			w := keyWindow(e)
 			w.canvas.Focus(e)

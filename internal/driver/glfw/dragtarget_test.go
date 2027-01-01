@@ -53,6 +53,9 @@ func (d *dropTarget) Drop(e *core.DragTargetEvent)    { d.dropped = e }
 var _ core.DragTarget = (*dropTarget)(nil)
 
 func TestWindow_DragTargetRouting(t *testing.T) {
+	if onLoop(t, TestWindow_DragTargetRouting) {
+		return
+	}
 	w := createWindow("Test")
 	src := &payloadDraggable{Rectangle: canvas.NewRectangle(color.White), payload: "card-42"}
 	src.SetMinSize(geo.NewSize(20, 20))
@@ -61,7 +64,7 @@ func TestWindow_DragTargetRouting(t *testing.T) {
 	w.SetContent(container.NewHBox(src, tgt))
 
 	repaintWindow(w)
-	runOnMain(func() {
+	inLoop(func() {
 		targetX := float64(tgt.Position().X + 5)
 
 		// Start a drag on the source.
@@ -98,6 +101,9 @@ func TestWindow_DragTargetRouting(t *testing.T) {
 // TestWindow_DragTargetIgnoresPlainDrag verifies a plain draggable (no DnD
 // opt-in) never routes to a DragTarget.
 func TestWindow_DragTargetIgnoresPlainDrag(t *testing.T) {
+	if onLoop(t, TestWindow_DragTargetIgnoresPlainDrag) {
+		return
+	}
 	w := createWindow("Test")
 	src := &draggableObject{Rectangle: canvas.NewRectangle(color.White)}
 	src.SetMinSize(geo.NewSize(20, 20))
@@ -106,7 +112,7 @@ func TestWindow_DragTargetIgnoresPlainDrag(t *testing.T) {
 	w.SetContent(container.NewHBox(src, tgt))
 
 	repaintWindow(w)
-	runOnMain(func() {
+	inLoop(func() {
 		targetX := float64(tgt.Position().X + 5)
 		w.mouseMoved(w.viewport, 10, 10)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)

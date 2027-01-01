@@ -151,70 +151,87 @@ func wakeMainLoop() {
 // events and wakeMainLoop end the wait early as before, and as soon as
 // something needs a frame the next tick is the frame grid's (#427).
 func (d *gLDriver) runEventLoop() {
+	for l := newEventLoop(d); l.turn(); {
+	}
+}
+
+// eventLoop is when the loop last did a tick and when the next frame is due.
+type eventLoop struct {
+	d                   *gLDriver
+	nextFrame, lastTick time.Time
+}
+
+func newEventLoop(d *gLDriver) *eventLoop {
 	now := time.Now()
-	nextFrame, lastTick := now, now
+	return &eventLoop{d: d, nextFrame: now, lastTick: now}
+}
+
+// turn is one round of the loop: the work that is queued, and then a tick if one
+// is due, or else a wait for the next. It reports whether the loop goes on. Tests
+// that run on the loop's goroutine call it to let time go by (#2195).
+func (l *eventLoop) turn() bool {
+	d := l.d
+	// Clear before the drain, so work queued after it posts a fresh wake.
+	wakePending.Store(false)
+
+	// Drain control channels without blocking. Work posted but not yet
+	// on funcQueue.Out() is waited for here, briefly, by yielding to the
+	// goroutine that moves it: a native wait for it lasts pendingWait, so
+	// each round ran one Out() buffer of work, and four goroutines posting
+	// back to back queued work faster than that (#1023). drainBudget keeps
+	// such a flood from holding off native events.
+	var drainEnd time.Time
 	for {
-		// Clear before the drain, so work queued after it posts a fresh wake.
-		wakePending.Store(false)
-
-		// Drain control channels without blocking. Work posted but not yet
-		// on funcQueue.Out() is waited for here, briefly, by yielding to the
-		// goroutine that moves it: a native wait for it lasts pendingWait, so
-		// each round ran one Out() buffer of work, and four goroutines posting
-		// back to back queued work faster than that (#1023). drainBudget keeps
-		// such a flood from holding off native events.
-		var drainEnd time.Time
-		for {
-			select {
-			case <-d.done:
-				d.shutdownLoop()
-				return
-			case f := <-funcQueue.Out():
-				f.f()
-				funcQueue.pending.Add(-1)
-				if f.done != nil {
-					f.done <- struct{}{}
-				}
-			default:
-				if funcQueue.pending.Load() == 0 {
-					goto drained
-				}
-				if drainEnd.IsZero() {
-					drainEnd = time.Now().Add(drainBudget)
-				} else if time.Now().After(drainEnd) {
-					goto drained
-				}
-				runtime.Gosched()
+		select {
+		case <-d.done:
+			d.shutdownLoop()
+			return false
+		case f := <-funcQueue.Out():
+			f.f()
+			funcQueue.pending.Add(-1)
+			if f.done != nil {
+				f.done <- struct{}{}
 			}
-		}
-	drained:
-		d.checkAppHidden()
-		d.checkSight()
-
-		now := time.Now()
-		frame := d.frameInterval(now)
-		nextTick := withPaintRetry(nextTickDue(nextFrame, lastTick, d.idle(now)), d.nextPaintRetry(now))
-		if !now.Before(nextTick) {
-			d.pollEvents()
-			d.processEventTick()
-			nextFrame = nextFrameAfter(nextFrame, now, frame)
-			lastTick = now
-			continue
-		}
-
-		// Sleep inside the native wait until the next tick is due, an
-		// input event arrives, or wakeMainLoop posts. The wait is recomputed
-		// here and clamped: time advances between the tick-due check above
-		// and this call, and GLFW asserts on a negative timeout.
-		if wait := time.Until(nextTick); wait > 0 {
-			// Work posted but not yet on funcQueue.Out() has already spent
-			// its wake-up, so wait only briefly for it (#981, player#287).
-			if funcQueue.pending.Load() > 0 {
-				wait = min(wait, pendingWait)
+		default:
+			if funcQueue.pending.Load() == 0 {
+				goto drained
 			}
-			glfw.WaitEventsTimeout(wait.Seconds())
+			if drainEnd.IsZero() {
+				drainEnd = time.Now().Add(drainBudget)
+			} else if time.Now().After(drainEnd) {
+				goto drained
+			}
+			runtime.Gosched()
 		}
 	}
+drained:
+	d.checkAppHidden()
+	d.checkSight()
+
+	now := time.Now()
+	frame := d.frameInterval(now)
+	nextTick := withPaintRetry(nextTickDue(l.nextFrame, l.lastTick, d.idle(now)), d.nextPaintRetry(now))
+	if !now.Before(nextTick) {
+		d.pollEvents()
+		d.processEventTick()
+		l.nextFrame = nextFrameAfter(l.nextFrame, now, frame)
+		l.lastTick = now
+		return true
+	}
+
+	// Sleep inside the native wait until the next tick is due, an
+	// input event arrives, or wakeMainLoop posts. The wait is recomputed
+	// here and clamped: time advances between the tick-due check above
+	// and this call, and GLFW asserts on a negative timeout.
+	if wait := time.Until(nextTick); wait > 0 {
+		// Work posted but not yet on funcQueue.Out() has already spent
+		// its wake-up, so wait only briefly for it (#981, player#287).
+		if funcQueue.pending.Load() > 0 {
+			wait = min(wait, pendingWait)
+		}
+		glfw.WaitEventsTimeout(wait.Seconds())
+	}
+	return true
 }
 
 // frameRecheck is how often the loop looks again at which monitors the windows

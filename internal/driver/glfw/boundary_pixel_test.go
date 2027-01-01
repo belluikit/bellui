@@ -26,6 +26,9 @@ import (
 // which captures read as a dark fringe, and a boundary's texture held the
 // wrong coverage, so its edges came out up to 58 levels off (#580).
 func TestCapture_BoundaryMatchesDrawingInPlace(t *testing.T) {
+	if onLoop(t, TestCapture_BoundaryMatchesDrawingInPlace) {
+		return
+	}
 	card := func() core.CanvasObject {
 		bg := canvas.NewRectangle(color.NRGBA{R: 40, G: 40, B: 60, A: 255})
 		bg.SetCornerRadius(12)
@@ -44,7 +47,7 @@ func TestCapture_BoundaryMatchesDrawingInPlace(t *testing.T) {
 	defer w.Close()
 	w.SetPadded(false)
 	w.SetContent(container.NewWithoutLayout(direct, cached))
-	runOnMain(func() { w.window.Show() })
+	inLoop(func() { w.window.Show() })
 	w.Resize(geo.NewSize(2*side+40, 80))
 	ensureCanvasSizeOrSkip(t, w, geo.NewSize(2*side+40, 80))
 	repaintWindow(w)

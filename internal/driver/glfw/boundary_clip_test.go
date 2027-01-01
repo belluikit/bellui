@@ -60,6 +60,9 @@ func (p *boundaryClipPainter) InvalidateAllBoundaries()                      {}
 // back for the blit. Before, the inner clip came out empty and the outer
 // scissor clipped the FBO, so a scroll in a boundary painted nothing (#559).
 func TestPaint_BoundaryGetsItsOwnClips(t *testing.T) {
+	if onLoop(t, TestPaint_BoundaryGetsItsOwnClips) {
+		return
+	}
 	tall := canvas.NewRectangle(color.Black)
 	tall.SetMinSize(geo.NewSize(200, 300))
 	boundary := container.NewRepaintBoundary(container.NewVScroll(tall))
@@ -102,6 +105,9 @@ func (p *boundaryPaintRecorder) Paint(obj core.CanvasObject, _ geo.Position, _ g
 // view: boundary-wrapped cards below a scroll's viewport never appeared
 // (#564). A clip inside the boundary still culls.
 func TestPaint_BoundaryRendersContentOffClip(t *testing.T) {
+	if onLoop(t, TestPaint_BoundaryRendersContentOffClip) {
+		return
+	}
 	marker := canvas.NewRectangle(color.White)
 	marker.SetMinSize(geo.NewSize(50, 50))
 	nestedMarker := canvas.NewRectangle(color.White)
@@ -190,6 +196,9 @@ func (p *boundaryStateRecorder) Free(core.CanvasObject)      {}
 // blitted; moved by a fraction, its content sits on another sub-pixel grid
 // and is rendered again, though nothing in it changed (#570).
 func TestPaint_BoundaryRerendersOnSubPixelMove(t *testing.T) {
+	if onLoop(t, TestPaint_BoundaryRerendersOnSubPixelMove) {
+		return
+	}
 	content := canvas.NewRectangle(color.White)
 	content.SetMinSize(geo.NewSize(50, 50))
 	boundary := container.NewRepaintBoundary(content)

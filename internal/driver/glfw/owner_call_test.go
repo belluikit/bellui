@@ -18,7 +18,8 @@ func TestDriver_KnowsTheOwnerBeforeItsLoop(t *testing.T) {
 	if !own.Enabled {
 		t.Skip("this build does not check")
 	}
-	label := widget.NewLabel("text")
+	var label *widget.Label
+	inLoop(func() { label = widget.NewLabel("text") })
 	was := own.SetRule(nil) // as with a real app, whatever a test app set before
 	defer func() { own.SetRule(was) }()
 

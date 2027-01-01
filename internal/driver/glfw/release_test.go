@@ -20,6 +20,9 @@ import (
 // page swapped out of a container and released is let go of by the frame that
 // shows the next one.
 func TestReleaseDroppedPage(t *testing.T) {
+	if onLoop(t, TestReleaseDroppedPage) {
+		return
+	}
 	w := createWindow("Release")
 	defer w.Close()
 	state := &struct {
@@ -29,10 +32,10 @@ func TestReleaseDroppedPage(t *testing.T) {
 	page := widget.NewButton("page", func() { state.taps++ })
 	slot := container.NewStack(page)
 	w.SetContent(container.NewBorder(widget.NewLabel("nav"), nil, nil, nil, slot))
-	runOnMain(w.window.Show)
+	inLoop(w.window.Show)
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		kids.Set(slot, []core.CanvasObject{widget.NewLabel("next")})
 		slot.Refresh()
 		d.Release(page) // the glfw tests' app is not this driver
@@ -41,7 +44,7 @@ func TestReleaseDroppedPage(t *testing.T) {
 	})
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		_, rendered := cache.CachedRenderer(page)
 		assert.False(t, rendered, "the dropped page keeps its renderer")
 	})

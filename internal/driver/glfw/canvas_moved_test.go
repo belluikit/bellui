@@ -20,6 +20,9 @@ import (
 // there, so its refreshes repaint the window that shows it. They used to go to
 // the window it had left, which kept its entry alive.
 func TestCanvasForObjectMovedWindow(t *testing.T) {
+	if onLoop(t, TestCanvasForObjectMovedWindow) {
+		return
+	}
 	a := createWindow("Moved from")
 	defer a.Close()
 	b := createWindow("Moved to")
@@ -32,7 +35,7 @@ func TestCanvasForObjectMovedWindow(t *testing.T) {
 	repaintWindow(a)
 	repaintWindow(b)
 	var before core.Canvas
-	runOnMain(func() { before = d.CanvasForObject(img) })
+	inLoop(func() { before = d.CanvasForObject(img) })
 	require.Equal(t, core.Canvas(a.canvas), before)
 
 	a.SetContent(canvas.NewRectangle(color.White))
@@ -40,7 +43,7 @@ func TestCanvasForObjectMovedWindow(t *testing.T) {
 	repaintWindow(a)
 	repaintWindow(b)
 
-	runOnMain(func() {
+	inLoop(func() {
 		c := d.CanvasForObject(img)
 		assert.Equal(t, core.Canvas(b.canvas), c, "the image belongs to the window showing it")
 		// Set and check in one main-thread closure: the render loop could

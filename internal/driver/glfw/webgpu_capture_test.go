@@ -43,7 +43,7 @@ func ensureCanvasSizeOrSkip(t *testing.T, w *safeWindow, size geo.Size) {
 		if attempts%20 == 0 {
 			w.Resize(size) // the resize sometimes does not reach the window
 		}
-		time.Sleep(10 * time.Millisecond)
+		pause(10 * time.Millisecond)
 	}
 }
 
@@ -60,6 +60,9 @@ func ensureCanvasSizeOrSkip(t *testing.T, w *safeWindow, size geo.Size) {
 // window; it self-skips when no window/GPU surface is available so it can't break
 // a box without a GUI session.
 func TestWindowedSurfaceCapture(t *testing.T) {
+	if onLoop(t, TestWindowedSurfaceCapture) {
+		return
+	}
 	want := color.NRGBA{R: 0, G: 180, B: 80, A: 255}
 
 	w := createWindow("WebGPU surface capture")
@@ -71,7 +74,7 @@ func TestWindowedSurfaceCapture(t *testing.T) {
 	// The label exercises the glyph/text present path too; it is centered, so we
 	// sample a quadrant point that stays on the solid rectangle, not on a glyph.
 	w.SetContent(container.NewStack(rect, widget.NewLabel("webgpu surface capture")))
-	runOnMain(func() { w.window.Show() })
+	inLoop(func() { w.window.Show() })
 	w.Resize(geo.NewSize(200, 150))
 	ensureCanvasSizeOrSkip(t, w, geo.NewSize(200, 150))
 
@@ -103,6 +106,9 @@ func TestWindowedSurfaceCapture(t *testing.T) {
 // single resize never races present against reconfigure (and Metal/D3D12 reconfigure
 // transparently, so there the storm is simply exercised without ever hitting Outdated).
 func TestWindowedSurfaceCaptureResizeStorm(t *testing.T) {
+	if onLoop(t, TestWindowedSurfaceCaptureResizeStorm) {
+		return
+	}
 	want := color.NRGBA{R: 0, G: 180, B: 80, A: 255}
 
 	w := createWindow("WebGPU resize storm")
@@ -112,7 +118,7 @@ func TestWindowedSurfaceCaptureResizeStorm(t *testing.T) {
 
 	rect := canvas.NewRectangle(want)
 	w.SetContent(container.NewStack(rect, widget.NewLabel("webgpu resize storm")))
-	runOnMain(func() { w.window.Show() })
+	inLoop(func() { w.window.Show() })
 
 	// Alternate sizes and repaint at each: every Resize reconfigures the surface, so
 	// presenting/acquiring across the burst exercises the reconfigure-and-retry path.
@@ -163,6 +169,9 @@ func absInt(x int) int {
 // programmatic screenshots (the WebGPU per-frame copy never refreshed on a
 // static scene and the fallback read the overlay-less canvas FBO).
 func TestWindowedSurfaceCaptureOverlays(t *testing.T) {
+	if onLoop(t, TestWindowedSurfaceCaptureOverlays) {
+		return
+	}
 	marker := color.NRGBA{R: 220, G: 30, B: 30, A: 255}
 
 	w := createWindow("capture overlays")
@@ -171,7 +180,7 @@ func TestWindowedSurfaceCaptureOverlays(t *testing.T) {
 	w.SetPadded(false)
 
 	w.SetContent(widget.NewLabel("content beneath the popup"))
-	runOnMain(func() { w.window.Show() })
+	inLoop(func() { w.window.Show() })
 	w.Resize(geo.NewSize(220, 160))
 	ensureCanvasSizeOrSkip(t, w, geo.NewSize(220, 160))
 	repaintWindow(w)
@@ -181,7 +190,7 @@ func TestWindowedSurfaceCaptureOverlays(t *testing.T) {
 	// Resolve the canvas outside runOnMain — safeWindow.Canvas() marshals to
 	// the main thread itself, and nesting that inside runOnMain deadlocks.
 	c := w.Canvas()
-	runOnMain(func() {
+	inLoop(func() {
 		rect := canvas.NewRectangle(marker)
 		rect.SetMinSize(geo.NewSize(80, 50))
 		pop := widget.NewPopUp(rect, c)
@@ -228,7 +237,7 @@ func TestCapture_NilWhenNoFrameBegins(t *testing.T) {
 	w := createWindow("capture unbegun")
 	defer w.Close()
 	w.SetContent(canvas.NewRectangle(color.NRGBA{G: 180, B: 80, A: 255}))
-	runOnMain(func() { w.window.Show() })
+	inLoop(func() { w.window.Show() })
 	w.Resize(geo.NewSize(100, 100))
 	ensureCanvasSizeOrSkip(t, w, geo.NewSize(100, 100))
 	repaintWindow(w)
@@ -239,8 +248,8 @@ func TestCapture_NilWhenNoFrameBegins(t *testing.T) {
 	}
 	captureOrSkip(t, w) // the window can be captured at all
 
-	runOnMain(func() { w.canvas.SetPainter(unbegunPainter{real}) })
-	defer runOnMain(func() { w.canvas.SetPainter(real) })
+	inLoop(func() { w.canvas.SetPainter(unbegunPainter{real}) })
+	defer inLoop(func() { w.canvas.SetPainter(real) })
 	assert.Nil(t, w.Canvas().Capture(), "a capture whose frame never began")
 }
 
@@ -258,7 +267,7 @@ func TestWindowCloseReleasesGPUDevice(t *testing.T) {
 		HasCanvasFBO() bool
 	}
 	state := func(w *safeWindow) (p gpuState, open, fbo bool) {
-		runOnMain(func() {
+		inLoop(func() {
 			if p, _ = w.canvas.Painter().(gpuState); p != nil {
 				open, fbo = p.FrameOpen(), p.HasCanvasFBO()
 			}
@@ -277,7 +286,7 @@ func TestWindowCloseReleasesGPUDevice(t *testing.T) {
 			w.SetContent(canvas.NewRectangle(color.NRGBA{R: 200, A: 255}))
 			size := geo.NewSize(120, 90)
 			if shown {
-				runOnMain(func() { w.window.Show() })
+				inLoop(func() { w.window.Show() })
 				w.Resize(size)
 				ensureCanvasSizeOrSkip(t, w, size)
 			} else {
@@ -302,18 +311,18 @@ func TestWindowCloseReleasesGPUDevice(t *testing.T) {
 			w.Close()
 			deadline := time.Now().Add(2 * time.Second)
 			for {
-				runOnMain(func() { open, fbo = p.FrameOpen(), p.HasCanvasFBO() })
+				inLoop(func() { open, fbo = p.FrameOpen(), p.HasCanvasFBO() })
 				if !open && !fbo {
 					break
 				}
 				if time.Now().After(deadline) {
 					t.Fatalf("2s after Close the painter still holds its device: frame open %v, canvas FBO %v", open, fbo)
 				}
-				time.Sleep(20 * time.Millisecond)
+				pause(20 * time.Millisecond)
 			}
 			for range 3 {
 				runtime.GC()
-				time.Sleep(50 * time.Millisecond)
+				pause(50 * time.Millisecond)
 			}
 		})
 	}

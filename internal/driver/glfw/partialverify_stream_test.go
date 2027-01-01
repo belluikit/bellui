@@ -16,6 +16,9 @@ import (
 // hash, so the partial-repaint check sees the stream moved under it (#613)
 // whichever way the frame was set (#1107).
 func TestStreamHashes_SeeANewYCbCrFrameInTheSameBuffer(t *testing.T) {
+	if onLoop(t, TestStreamHashes_SeeANewYCbCrFrameInTheSameBuffer) {
+		return
+	}
 	r := canvas.NewRaster(nil)
 	r.SetStreaming(true)
 	r.Resize(geo.NewSize(4, 4))

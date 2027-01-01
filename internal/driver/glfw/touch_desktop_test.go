@@ -54,6 +54,9 @@ func (l *touchLongPressableObject) longPresses() []any {
 }
 
 func TestWindow_TouchTap(t *testing.T) {
+	if onLoop(t, TestWindow_TouchTap) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -61,7 +64,7 @@ func TestWindow_TouchTap(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 60)
 		w.touchEvent(w.viewport, 1, glfw.TouchEnd, 50, 60)
 
@@ -74,6 +77,9 @@ func TestWindow_TouchTap(t *testing.T) {
 }
 
 func TestWindow_TouchLongPress_HoldFire(t *testing.T) {
+	if onLoop(t, TestWindow_TouchLongPress_HoldFire) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -81,16 +87,16 @@ func TestWindow_TouchLongPress_HoldFire(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 60)
 	})
 
 	// The hold timer fires at TapSecondaryDelay off the event goroutine and
 	// hops back via DoFromGoroutine; sleep outside runOnMain so the loop can
 	// service it.
-	time.Sleep(common.TapSecondaryDelay + 150*time.Millisecond)
+	pause(common.TapSecondaryDelay + 150*time.Millisecond)
 
-	runOnMain(func() {
+	inLoop(func() {
 		assert.Len(t, o.longPresses(), 1, "LongPressed hold-fired while the finger is still down")
 
 		w.touchEvent(w.viewport, 1, glfw.TouchEnd, 50, 60)
@@ -100,6 +106,9 @@ func TestWindow_TouchLongPress_HoldFire(t *testing.T) {
 }
 
 func TestWindow_TouchLongPress_SlopCancel(t *testing.T) {
+	if onLoop(t, TestWindow_TouchLongPress_SlopCancel) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -107,20 +116,23 @@ func TestWindow_TouchLongPress_SlopCancel(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 60)
 		w.touchEvent(w.viewport, 1, glfw.TouchMove, 70, 80) // past the tap slop
 	})
 
-	time.Sleep(common.TapSecondaryDelay + 150*time.Millisecond)
+	pause(common.TapSecondaryDelay + 150*time.Millisecond)
 
-	runOnMain(func() {
+	inLoop(func() {
 		assert.Empty(t, o.longPresses(), "movement past the slop cancels the pending hold-fire")
 		w.touchEvent(w.viewport, 1, glfw.TouchEnd, 70, 80)
 	})
 }
 
 func TestWindow_TouchDrag_EndAndCancel(t *testing.T) {
+	if onLoop(t, TestWindow_TouchDrag_EndAndCancel) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -128,7 +140,7 @@ func TestWindow_TouchDrag_EndAndCancel(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		// Drag ended by a normal release: Dragged then DragEnd, and the
 		// release is not a tap.
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 60)
@@ -158,6 +170,9 @@ type touchVocabularyObject struct {
 }
 
 func TestWindow_TouchDispatchesMobileVocabularyOnly(t *testing.T) {
+	if onLoop(t, TestWindow_TouchDispatchesMobileVocabularyOnly) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -165,7 +180,7 @@ func TestWindow_TouchDispatchesMobileVocabularyOnly(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 60)
 		w.touchEvent(w.viewport, 1, glfw.TouchMove, 51, 61) // inside the tap slop
 		w.touchEvent(w.viewport, 1, glfw.TouchEnd, 51, 61)
@@ -179,6 +194,9 @@ func TestWindow_TouchDispatchesMobileVocabularyOnly(t *testing.T) {
 }
 
 func TestWindow_TouchUnknownIDIgnored(t *testing.T) {
+	if onLoop(t, TestWindow_TouchUnknownIDIgnored) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -186,7 +204,7 @@ func TestWindow_TouchUnknownIDIgnored(t *testing.T) {
 	w.SetContent(container.NewStack(prop, o))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		// A callback set mid-sequence delivers moves and ends for ids that
 		// never began (see glfw.SetTouchCallback); they must be ignored.
 		w.touchEvent(w.viewport, 7, glfw.TouchMove, 50, 60)
@@ -198,6 +216,9 @@ func TestWindow_TouchUnknownIDIgnored(t *testing.T) {
 }
 
 func TestWindow_TouchScrollContent(t *testing.T) {
+	if onLoop(t, TestWindow_TouchScrollContent) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -208,7 +229,7 @@ func TestWindow_TouchScrollContent(t *testing.T) {
 	w.SetContent(container.NewStack(prop, scroll))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		// Desktop Scroll is not Draggable (#291): the drag latches no target,
 		// becomes a scroll gesture, and the content follows the finger.
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 60)
@@ -230,6 +251,9 @@ func TestWindow_TouchScrollContent(t *testing.T) {
 }
 
 func TestWindow_TouchScrollDraggablePriority(t *testing.T) {
+	if onLoop(t, TestWindow_TouchScrollDraggablePriority) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -240,7 +264,7 @@ func TestWindow_TouchScrollDraggablePriority(t *testing.T) {
 	w.SetContent(container.NewStack(prop, scroll))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		// A Draggable under the finger (thumb, slider, handle) still wins over
 		// content scrolling.
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 60)
@@ -254,6 +278,9 @@ func TestWindow_TouchScrollDraggablePriority(t *testing.T) {
 }
 
 func TestWindow_TouchScrollNestedPropagation(t *testing.T) {
+	if onLoop(t, TestWindow_TouchScrollNestedPropagation) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -266,7 +293,7 @@ func TestWindow_TouchScrollNestedPropagation(t *testing.T) {
 	w.SetContent(container.NewStack(prop, outer))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		// The touch scroll rides the wheel's nested-propagation chain: the
 		// inner scroller's content fits, so it reports not-consumed and the
 		// outer one scrolls.
@@ -281,6 +308,9 @@ func TestWindow_TouchScrollNestedPropagation(t *testing.T) {
 }
 
 func TestWindow_TouchScrollFlickMomentum(t *testing.T) {
+	if onLoop(t, TestWindow_TouchScrollFlickMomentum) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -290,7 +320,7 @@ func TestWindow_TouchScrollFlickMomentum(t *testing.T) {
 	w.SetContent(container.NewStack(prop, scroll))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 70)
 		w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, 40) // a 30px flick
 		assert.Equal(t, float32(30), scroll.Offset().Y)
@@ -303,23 +333,23 @@ func TestWindow_TouchScrollFlickMomentum(t *testing.T) {
 	continued := false
 	for time.Now().Before(deadline) {
 		var off float32
-		runOnMain(func() { off = scroll.Offset().Y })
+		inLoop(func() { off = scroll.Offset().Y })
 		if off > 100 {
 			continued = true
 			break
 		}
-		time.Sleep(20 * time.Millisecond)
+		pause(20 * time.Millisecond)
 	}
 	assert.True(t, continued, "flick momentum continues scrolling past the release")
 
 	// Touch-to-stop: a new contact halts the in-flight momentum dead.
 	var stopAt float32
-	runOnMain(func() {
+	inLoop(func() {
 		w.touchEvent(w.viewport, 2, glfw.TouchBegin, 50, 50)
 		stopAt = scroll.Offset().Y
 	})
-	time.Sleep(150 * time.Millisecond)
-	runOnMain(func() {
+	pause(150 * time.Millisecond)
+	inLoop(func() {
 		assert.Equal(t, stopAt, scroll.Offset().Y, "a new contact halts flick momentum")
 		w.touchEvent(w.viewport, 2, glfw.TouchEnd, 50, 50)
 	})
@@ -347,6 +377,9 @@ func (t *touchScrollTaker) TryScrolled(ev *event.ScrollEvent) bool {
 // scrolled, took over the rest of the gesture: scrolling a page past a DAG
 // canvas started panning the graph instead.
 func TestWindow_TouchScrollKeepsItsTargetForTheGesture(t *testing.T) {
+	if onLoop(t, TestWindow_TouchScrollKeepsItsTargetForTheGesture) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -360,7 +393,7 @@ func TestWindow_TouchScrollKeepsItsTargetForTheGesture(t *testing.T) {
 	w.SetContent(container.NewStack(prop, scroll))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 90)
 		for y := 80; y >= 10; y -= 10 { // the taker slides up under (50, 90)
 			w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, float64(y))
@@ -375,15 +408,15 @@ func TestWindow_TouchScrollKeepsItsTargetForTheGesture(t *testing.T) {
 	coasted := false
 	for time.Now().Before(deadline) {
 		var off float32
-		runOnMain(func() { off = scroll.Offset().Y })
+		inLoop(func() { off = scroll.Offset().Y })
 		if off > 100 {
 			coasted = true
 			break
 		}
-		time.Sleep(20 * time.Millisecond)
+		pause(20 * time.Millisecond)
 	}
 	assert.True(t, coasted, "momentum keeps scrolling the page")
-	runOnMain(func() {
+	inLoop(func() {
 		assert.Zero(t, taker.taken, "momentum went to the page, not the widget")
 		w.touchEvent(w.viewport, 2, glfw.TouchBegin, 50, 50) // stop the momentum
 		w.touchEvent(w.viewport, 2, glfw.TouchEnd, 50, 50)
@@ -395,6 +428,9 @@ func TestWindow_TouchScrollKeepsItsTargetForTheGesture(t *testing.T) {
 // scroll, and the scrolling finger's next move started a new one, taken under
 // the finger where the widget had slid in by then.
 func TestWindow_TouchScrollSurvivesATapBesideIt(t *testing.T) {
+	if onLoop(t, TestWindow_TouchScrollSurvivesATapBesideIt) {
+		return
+	}
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
 	prop.SetMinSize(geo.NewSize(100, 100))
@@ -408,7 +444,7 @@ func TestWindow_TouchScrollSurvivesATapBesideIt(t *testing.T) {
 	w.SetContent(container.NewStack(prop, scroll))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 90)
 		w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, 80)
 		w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, 60) // the taker slides up under the finger
@@ -441,20 +477,23 @@ func (t *positionTaker) TryScrolled(ev *event.ScrollEvent) bool {
 // coordinates, through its world transform, as the hit-test found it (#1003).
 // It used to subtract the layout position, off by the translation.
 func TestWindow_TouchScrollPositionUnderTransform(t *testing.T) {
+	if onLoop(t, TestWindow_TouchScrollPositionUnderTransform) {
+		return
+	}
 	w := createWindow("Test")
 	taker := &positionTaker{}
 	taker.SetMinSize(geo.NewSize(100, 100))
-	runOnMain(func() { taker.SetTransform(geo.NewTranslation(30, 40)) })
+	inLoop(func() { taker.SetTransform(geo.NewTranslation(30, 40)) })
 	w.SetPadded(false)
 	w.SetContent(container.NewWithoutLayout(taker))
 	w.Resize(geo.NewSize(300, 300))
-	runOnMain(func() {
+	inLoop(func() {
 		taker.Resize(geo.NewSize(100, 100))
 		taker.Move(geo.NewPos(10, 20))
 	})
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		on := w.canvas.Content().Position().AddXY(10+30+50, 20+40+50)
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, float64(on.X), float64(on.Y))
 		for dy := 10; dy <= 30; dy += 10 {
@@ -472,6 +511,9 @@ func TestWindow_TouchScrollPositionUnderTransform(t *testing.T) {
 // the tree. On touch a row moves only after a long-press, which the mobile
 // driver's tests pin.
 func TestWindow_TreeViewRowMouseDragMovesTouchSwipeScrolls(t *testing.T) {
+	if onLoop(t, TestWindow_TreeViewRowMouseDragMovesTouchSwipeScrolls) {
+		return
+	}
 	w := createWindow("Test")
 	tree := widget.NewTreeView()
 	for i := range 40 {
@@ -483,7 +525,7 @@ func TestWindow_TreeViewRowMouseDragMovesTouchSwipeScrolls(t *testing.T) {
 	w.Resize(geo.NewSize(200, 300))
 	repaintWindow(w)
 
-	runOnMain(func() {
+	inLoop(func() {
 		w.mouseMoved(w.viewport, 60, 10)
 		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
 		for y := 20; y <= 100; y += 10 {
@@ -496,7 +538,7 @@ func TestWindow_TreeViewRowMouseDragMovesTouchSwipeScrolls(t *testing.T) {
 	})
 
 	order := append([]widget.TreeViewNodeID(nil), tree.ChildIDs("")...)
-	runOnMain(func() {
+	inLoop(func() {
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 60, 150)
 		for dy := 10; dy <= 60; dy += 10 {
 			w.touchEvent(w.viewport, 1, glfw.TouchMove, 60, 150-float64(dy))

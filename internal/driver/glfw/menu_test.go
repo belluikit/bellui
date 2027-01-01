@@ -20,13 +20,16 @@ func Test_Menu_Empty(t *testing.T) {
 	// The following method logs an error:
 	// bar := buildMenuOverlay(bellui.NewMainMenu(), w.window)
 	log.SetOutput(io.Discard)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	afterTest(t, func() { log.SetOutput(os.Stderr) })
 	w := createWindow("Menu Test")
 	bar := buildMenuOverlay(bellui.NewMainMenu(), w.window)
 	assert.Nil(t, bar) // no bar but does not crash
 }
 
 func Test_Menu_AddsQuit(t *testing.T) {
+	if onLoop(t, Test_Menu_AddsQuit) {
+		return
+	}
 	w := createWindow("Menu Test")
 	mainMenu := bellui.NewMainMenu(bellui.NewMenu("File"))
 	bar := buildMenuOverlay(mainMenu, w.window)
@@ -37,6 +40,9 @@ func Test_Menu_AddsQuit(t *testing.T) {
 }
 
 func Test_Menu_LeaveQuit(t *testing.T) {
+	if onLoop(t, Test_Menu_LeaveQuit) {
+		return
+	}
 	w := createWindow("Menu Test")
 	quitFunc := func() {}
 	mainMenu := bellui.NewMainMenu(bellui.NewMenu("File", bellui.NewMenuItem(lang.L("Quit"), quitFunc)))
@@ -47,6 +53,9 @@ func Test_Menu_LeaveQuit(t *testing.T) {
 }
 
 func Test_Menu_LeaveQuit_AddAction(t *testing.T) {
+	if onLoop(t, Test_Menu_LeaveQuit_AddAction) {
+		return
+	}
 	w := createWindow("Menu Test")
 	mainMenu := bellui.NewMainMenu(bellui.NewMenu("File", bellui.NewMenuItem(lang.L("Quit"), nil)))
 	bar := buildMenuOverlay(mainMenu, w.window)
@@ -56,6 +65,9 @@ func Test_Menu_LeaveQuit_AddAction(t *testing.T) {
 }
 
 func Test_Menu_CustomQuit(t *testing.T) {
+	if onLoop(t, Test_Menu_CustomQuit) {
+		return
+	}
 	w := createWindow("Menu Test")
 
 	quitFunc := func() {}
@@ -71,6 +83,9 @@ func Test_Menu_CustomQuit(t *testing.T) {
 }
 
 func Test_Menu_CustomQuit_NoAction(t *testing.T) {
+	if onLoop(t, Test_Menu_CustomQuit_NoAction) {
+		return
+	}
 	w := createWindow("Menu Test")
 	quitItem := bellui.NewMenuItem("Beenden", nil)
 	quitItem.IsQuit = true

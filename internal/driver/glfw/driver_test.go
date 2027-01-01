@@ -11,7 +11,6 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	internalTest "github.com/belluikit/bellui/v2/internal/test"
-	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
 
@@ -20,10 +19,13 @@ import (
 )
 
 func Test_gLDriver_AbsolutePositionForObject(t *testing.T) {
+	if onLoop(t, Test_gLDriver_AbsolutePositionForObject) {
+		return
+	}
 	w := createWindow("Test")
 	// Pin the theme: all expected coordinates below depend on it, and other
 	// tests in the package may leave a different theme applied.
-	test.ApplyTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
+	useTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
 
 	cr1c1 := widget.NewLabel("row 1 col 1")
 	cr1c2 := widget.NewLabel("row 1 col 2")
@@ -59,12 +61,12 @@ func Test_gLDriver_AbsolutePositionForObject(t *testing.T) {
 	ovlContent := container.NewVBox(ovli1, ovli2, ovli3)
 	// use the unsafe canvas so we can wrap the whole show in safety without deadlock
 	ovl := widget.NewModalPopUp(ovlContent, w.window.Canvas())
-	runOnMain(ovl.Show)
+	inLoop(ovl.Show)
 
 	// This helps to detect size changes which might happen when the font size or rendering are changed.
 	// It gives also a hint on the expected offset for the overlay components.
 	var size geo.Size
-	runOnMain(func() {
+	inLoop(func() {
 		size = ovlContent.Size()
 	})
 	assert.InDelta(t, 109, size.Width, 1)
@@ -78,7 +80,7 @@ func Test_gLDriver_AbsolutePositionForObject(t *testing.T) {
 	// 2 is the menu bar's background
 	// 3 is the container holding the items
 	var m2 core.CanvasObject
-	runOnMain(func() {
+	inLoop(func() {
 		mbarCont := cache.Renderer(movl.(core.Widget)).Objects()[3].(*bellui.Container)
 		m2 = mbarCont.Objects()[1]
 	})
@@ -131,8 +133,8 @@ func Test_gLDriver_AbsolutePositionForObject(t *testing.T) {
 		},
 	}
 	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			runOnMain(func() {
+		runOnLoop(t, name, func(t *testing.T) {
+			inLoop(func() {
 				pos := d.AbsolutePositionForObject(tt.object)
 				assert.Equal(t, tt.wantX, int(pos.X))
 				assert.Equal(t, tt.wantY, int(pos.Y))
@@ -145,6 +147,9 @@ func Test_gLDriver_AbsolutePositionForObject(t *testing.T) {
 // same main-goroutine turn, before a frame has walked it, as it is after
 // (#1880).
 func Test_gLDriver_PositionBeforeFirstFrame(t *testing.T) {
+	if onLoop(t, Test_gLDriver_PositionBeforeFirstFrame) {
+		return
+	}
 	// Another window, opened first, which the widget is not in.
 	other := createWindow("Other")
 	other.SetContent(widget.NewLabel("other"))
@@ -159,7 +164,7 @@ func Test_gLDriver_PositionBeforeFirstFrame(t *testing.T) {
 	content := container.NewBorder(nil, play, nil, nil, widget.NewLabel("song"))
 	var before, point, back geo.Position
 	var known, backOK bool
-	runOnMain(func() {
+	inLoop(func() {
 		w.window.SetContent(content)
 		known = cache.GetCanvasForObject(play) == w.canvas
 		before = d.AbsolutePositionForObject(play)
@@ -170,7 +175,7 @@ func Test_gLDriver_PositionBeforeFirstFrame(t *testing.T) {
 
 	repaintWindow(w)
 	var after geo.Position
-	runOnMain(func() {
+	inLoop(func() {
 		after = d.AbsolutePositionForObject(play)
 	})
 	assert.Greater(t, after.Y, float32(100), "the button sits at the bottom of a 200-high window")

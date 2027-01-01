@@ -20,6 +20,9 @@ import (
 )
 
 func TestMenuBar(t *testing.T) {
+	if onLoop(t, TestMenuBar) {
+		return
+	}
 	test.NewTempApp(t)
 
 	var lastAction string
@@ -47,7 +50,7 @@ func TestMenuBar(t *testing.T) {
 
 	menu := bellui.NewMainMenu(m1, m2, m3)
 
-	t.Run("mouse control and basic behaviour", func(t *testing.T) {
+	runOnLoop(t, "mouse control and basic behaviour", func(t *testing.T) {
 		w := test.NewWindow(nil)
 		defer w.Close()
 		w.SetPadded(false)
@@ -59,14 +62,14 @@ func TestMenuBar(t *testing.T) {
 		button := newNotFocusableButton("Button", func() {
 			switch themeCounter % 2 {
 			case 0:
-				test.ApplyTheme(t, test.NewTheme())
+				useTheme(t, test.NewTheme())
 			case 1:
-				test.ApplyTheme(t, test.Theme())
+				useTheme(t, test.Theme())
 			}
 			themeCounter++
 		})
 		container := container.NewWithoutLayout(button, menuBar)
-		runOnMain(func() {
+		inLoop(func() {
 			w.SetContent(container)
 			w.Resize(geo.NewSize(300, 300))
 
@@ -298,29 +301,29 @@ func TestMenuBar(t *testing.T) {
 				},
 			},
 		} {
-			t.Run(name, func(t *testing.T) {
-				runOnMain(func() {
+			runOnLoop(t, name, func(t *testing.T) {
+				inLoop(func() {
 					// The subtests share one window and run in random map order,
 					// while the "switch theme" steps re-theme it via the button;
 					// normalize the theme so every subtest starts from the same
 					// rendered state and the shared master images stay consistent.
-					test.ApplyTheme(t, test.Theme())
+					useTheme(t, test.Theme())
 					test.MoveMouse(c, geo.NewPos(0, 0))
 					test.TapCanvas(c, geo.NewPos(0, 0))
 				})
 				capture := captureSettled(c)
 				if test.AssertImageMatches(t, "menu_bar_initial.png", capture) {
 					for i, s := range tt.steps {
-						t.Run("step "+strconv.Itoa(i+1), func(t *testing.T) {
+						runOnLoop(t, "step "+strconv.Itoa(i+1), func(t *testing.T) {
 							lastAction = ""
 							for _, a := range s.actions {
 								switch a.typ {
 								case "move":
-									runOnMain(func() {
+									inLoop(func() {
 										test.MoveMouse(c, a.pos)
 									})
 								case "tap":
-									runOnMain(func() {
+									inLoop(func() {
 										test.MoveMouse(c, a.pos)
 										test.TapCanvas(c, a.pos)
 									})
@@ -336,7 +339,7 @@ func TestMenuBar(t *testing.T) {
 		}
 	})
 
-	t.Run("keyboard control", func(t *testing.T) {
+	runOnLoop(t, "keyboard control", func(t *testing.T) {
 		w := test.NewWindow(nil)
 		defer w.Close()
 		w.SetPadded(false)
@@ -348,9 +351,9 @@ func TestMenuBar(t *testing.T) {
 		button := newNotFocusableButton("Button", func() {
 			switch themeCounter % 2 {
 			case 0:
-				test.ApplyTheme(t, test.NewTheme())
+				useTheme(t, test.NewTheme())
 			case 1:
-				test.ApplyTheme(t, test.Theme())
+				useTheme(t, test.Theme())
 			}
 			themeCounter++
 		})
@@ -432,19 +435,19 @@ func TestMenuBar(t *testing.T) {
 				wantAction: "",
 			},
 		} {
-			t.Run(name, func(t *testing.T) {
+			runOnLoop(t, name, func(t *testing.T) {
 				test.MoveMouse(c, geo.NewPos(0, 0))
 				test.TapCanvas(c, geo.NewPos(0, 0))
 				test.TapCanvas(c, fileMenuPos) // activate menu
 				require.Equal(t, menuBar.Items[0], c.Focused())
 
 				var captured image.Image
-				runOnMain(func() {
+				inLoop(func() {
 					captured = c.Capture()
 				})
 				if test.AssertImageMatches(t, "menu_bar_active_file.png", captured) {
 					lastAction = ""
-					runOnMain(func() {
+					inLoop(func() {
 						for _, key := range tt.keys {
 							c.Focused().TypedKey(&event.KeyEvent{
 								Name: key,
@@ -457,7 +460,7 @@ func TestMenuBar(t *testing.T) {
 			})
 		}
 
-		t.Run("moving mouse over unfocused item moves focus", func(t *testing.T) {
+		runOnLoop(t, "moving mouse over unfocused item moves focus", func(t *testing.T) {
 			test.MoveMouse(c, geo.NewPos(0, 0))
 			test.TapCanvas(c, geo.NewPos(0, 0))
 			test.MoveMouse(c, fileMenuPos)
@@ -470,7 +473,7 @@ func TestMenuBar(t *testing.T) {
 			test.MoveMouse(c, fileMenuPos.Add(geo.NewPos(1, 0)))
 			assert.Equal(t, menuBar.Items[0], c.Focused())
 
-			runOnMain(func() {
+			inLoop(func() {
 				test.AssertImageMatches(t, "menu_bar_active_file.png", c.Capture())
 			})
 		})
@@ -478,6 +481,9 @@ func TestMenuBar(t *testing.T) {
 }
 
 func TestMenuBar_Toggle(t *testing.T) {
+	if onLoop(t, TestMenuBar_Toggle) {
+		return
+	}
 	test.NewTempApp(t)
 
 	m1i1 := bellui.NewMenuItem("New", nil)
@@ -490,7 +496,7 @@ func TestMenuBar_Toggle(t *testing.T) {
 
 	menu := bellui.NewMainMenu(m1, m2)
 
-	t.Run("when menu bar is inactive", func(t *testing.T) {
+	runOnLoop(t, "when menu bar is inactive", func(t *testing.T) {
 		w := test.NewWindow(nil)
 		defer w.Close()
 		w.SetPadded(false)
@@ -510,7 +516,7 @@ func TestMenuBar_Toggle(t *testing.T) {
 		test.AssertRendersToMarkup(t, "menu_bar_toggle_first_item_active.xml", c)
 	})
 
-	t.Run("when menu bar is active (first menu item active)", func(t *testing.T) {
+	runOnLoop(t, "when menu bar is active (first menu item active)", func(t *testing.T) {
 		w := test.NewWindow(nil)
 		defer w.Close()
 		w.SetPadded(false)
@@ -531,7 +537,7 @@ func TestMenuBar_Toggle(t *testing.T) {
 		test.AssertRendersToMarkup(t, "menu_bar_toggle_deactivated.xml", c)
 	})
 
-	t.Run("when menu bar is active (second menu item active)", func(t *testing.T) {
+	runOnLoop(t, "when menu bar is active (second menu item active)", func(t *testing.T) {
 		w := test.NewWindow(nil)
 		defer w.Close()
 		w.SetPadded(false)
@@ -578,12 +584,12 @@ func (n *notFocusableButton) Tapped(e *event.PointEvent) {
 // does not run while the closure executes.
 func captureSettled(c core.Canvas) image.Image {
 	var prev image.Image
-	runOnMain(func() {
+	inLoop(func() {
 		prev = c.Capture()
 	})
 	for i := 0; i < 8; i++ {
 		var cur image.Image
-		runOnMain(func() {
+		inLoop(func() {
 			cur = c.Capture()
 		})
 		if imagesIdentical(prev, cur) {

@@ -15,6 +15,9 @@ import (
 // but never resized is painted when the dirty region crosses its glyphs, and
 // skipped when the region misses them.
 func Test_glPaintWalk_SkipsByPaintExtent(t *testing.T) {
+	if onLoop(t, Test_glPaintWalk_SkipsByPaintExtent) {
+		return
+	}
 	test.NewTempApp(t)
 
 	text := canvas.NewText("File Transfer", color.White)
@@ -38,6 +41,9 @@ func Test_glPaintWalk_SkipsByPaintExtent(t *testing.T) {
 // across the origin, a shadow's blur or content scrolled past it, is not
 // painted unclipped over the retained canvas.
 func Test_glPaintWalk_EmptyRegionSkipsEverything(t *testing.T) {
+	if onLoop(t, Test_glPaintWalk_EmptyRegionSkipsEverything) {
+		return
+	}
 	test.NewTempApp(t)
 
 	shadow := canvas.NewBoxShadow(color.NRGBA{A: 0x40}, 8)
@@ -52,6 +58,9 @@ func Test_glPaintWalk_EmptyRegionSkipsEverything(t *testing.T) {
 // skipped by where its world transform draws it, not by where it would be
 // without the transform.
 func Test_glPaintWalk_SkipsByWorldTransform(t *testing.T) {
+	if onLoop(t, Test_glPaintWalk_SkipsByWorldTransform) {
+		return
+	}
 	test.NewTempApp(t)
 
 	rect := canvas.NewRectangle(color.White)
