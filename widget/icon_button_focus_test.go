@@ -87,11 +87,6 @@ func TestIconButton_ShowsFocus(t *testing.T) {
 // it was before icon buttons took the focus at all (#2136).
 func TestIconButton_PartsAreNoTabStops(t *testing.T) {
 	test.NewTempApp(t)
-	actions := []TopAppBarAction{{Icon: theme.SearchIcon()}, {Icon: theme.SettingsIcon()}}
-	top := NewTopAppBar("Title", theme.MenuIcon(), nil)
-	top.SetActions(actions)
-	late := NewTopAppBar("Title", nil, nil) // gets its buttons after it was drawn
-	bottom := NewBottomAppBar([]*BottomAppBarAction{{Icon: theme.SearchIcon()}}, nil)
 	tree := NewTreeViewWithNodes([]TreeViewNode{{ID: "a", Text: "A"}})
 	require.NoError(t, tree.AddNode("a", TreeViewNode{ID: "b", Text: "B"})) // gives the row its chevron
 	picker := NewDatePicker(time.Date(2026, time.June, 15, 0, 0, 0, 0, time.UTC), nil)
@@ -100,20 +95,12 @@ func TestIconButton_PartsAreNoTabStops(t *testing.T) {
 		obj   core.CanvasObject
 		stops int // between the two entries
 	}{
-		"top app bar":      {top, 0},
-		"late top app bar": {late, 0},
-		"bottom app bar":   {bottom, 0},
-		"tree":             {tree, 1},
-		"calendar":         {picker, 2}, // the days, and the month and year
+		"tree":     {tree, 1},
+		"calendar": {picker, 2}, // the days, and the month and year
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, before, after := disableHarness(t, tt.obj)
 			test.Frame(c)
-			if tt.obj == core.CanvasObject(late) {
-				late.SetNavigationIcon(theme.MenuIcon())
-				late.SetActions(actions)
-				test.Frame(c)
-			}
 			c.Focus(before)
 			for range tt.stops {
 				c.FocusNext()

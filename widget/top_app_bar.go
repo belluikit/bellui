@@ -51,6 +51,9 @@ func (t *TopAppBar) AccessibleLabel() string { return t.title }
 
 // TopAppBar is an MD3 top application bar with title, navigation icon, and action icons.
 //
+// Tab stops at the bar once, and the arrow keys, Home and End move the focus
+// between its buttons.
+//
 // A disabled bar draws its navigation and action icons in the disabled
 // colours, and those buttons refuse every press. They are the bar's own, built
 // from its navigation icon and actions. The title keeps its colour: it takes no
@@ -200,23 +203,17 @@ func (t *TopAppBar) CreateRenderer() core.WidgetRenderer {
 
 	objects := []core.CanvasObject{bg, divider, title}
 
-	var navBtn *IconButton
-	if t.navigationIcon != nil {
-		navBtn = newPartIconButton(t.navigationIcon, t.fireNavigation)
-		objects = append(objects, navBtn)
-	}
-
 	r := &topAppBarRenderer{
 		BaseRenderer: internalWidget.NewBaseRenderer(objects),
 		bg:           bg,
 		divider:      divider,
 		title:        title,
-		navBtn:       navBtn,
 		bar:          t,
 	}
-	r.overflowBtn = newPartIconButton(theme.MoreVerticalIcon(), r.showOverflow)
+	r.row.shown = r.rowButtons
+	r.overflowBtn = r.row.newButton(theme.MoreVerticalIcon(), r.showOverflow)
 	r.overflowBtn.SetAccessibilityLabel(lang.L("More options"))
-	r.Refresh() // builds the action buttons
+	r.Refresh() // builds the other buttons
 	return r
 }
 
@@ -227,6 +224,7 @@ type topAppBarRenderer struct {
 	title      *canvas.Text
 	navBtn     *IconButton
 	actionBtns []*IconButton
+	row        buttonRow
 	bar        *TopAppBar
 
 	// actions is what actionBtns were last built from, so Layout folds
@@ -349,6 +347,14 @@ func (r *topAppBarRenderer) barButtons() []*IconButton {
 	return append(buttons, r.overflowBtn)
 }
 
+// rowButtons returns every button on the bar, in reading order.
+func (r *topAppBarRenderer) rowButtons() []*IconButton {
+	if r.navBtn == nil {
+		return r.barButtons()
+	}
+	return append([]*IconButton{r.navBtn}, r.barButtons()...)
+}
+
 // showOverflow opens the overflow menu under its button, listing the folded
 // actions by label and icon. On a disabled bar every item is disabled.
 func (r *topAppBarRenderer) showOverflow() {
@@ -444,7 +450,7 @@ func (r *topAppBarRenderer) Refresh() {
 	// Dynamically add/remove the navigation button.
 	changed := false
 	if r.bar.navigationIcon != nil && r.navBtn == nil {
-		r.navBtn = newPartIconButton(r.bar.navigationIcon, r.bar.fireNavigation)
+		r.navBtn = r.row.newButton(r.bar.navigationIcon, r.bar.fireNavigation)
 		r.navBtn.disabled = r.bar.Disabled()
 		changed = true
 	} else if r.bar.navigationIcon == nil && r.navBtn != nil {
@@ -456,25 +462,25 @@ func (r *topAppBarRenderer) Refresh() {
 		r.navBtn.Refresh()
 	}
 
-	// Rebuild action buttons only if the count changed.
-	if len(r.bar.actions) != len(r.actionBtns) {
-		r.actionBtns = nil
-		for _, a := range r.bar.actions {
-			btn := newPartIconButton(a.Icon, a.OnTapped)
-			btn.disabled = r.bar.Disabled()
-			btn.SetAccessibilityLabel(a.Label)
-			r.actionBtns = append(r.actionBtns, btn)
+	// The buttons there are stay, so that one keeps the focus when its action
+	// changes how many there are.
+	if count := len(r.bar.actions); count != len(r.actionBtns) {
+		if count < len(r.actionBtns) {
+			clear(r.actionBtns[count:])
+			r.actionBtns = r.actionBtns[:count]
+		}
+		for len(r.actionBtns) < count {
+			r.actionBtns = append(r.actionBtns, r.row.newButton(nil, nil))
 		}
 		r.folded = nil // Layout folds afresh
 		changed = true
-	} else {
-		for i, a := range r.bar.actions {
-			r.actionBtns[i].icon = a.Icon
-			r.actionBtns[i].onTapped = a.OnTapped
-			r.actionBtns[i].disabled = r.bar.Disabled()
-			r.actionBtns[i].SetAccessibilityLabel(a.Label)
-			r.actionBtns[i].Refresh()
-		}
+	}
+	for i, a := range r.bar.actions {
+		r.actionBtns[i].icon = a.Icon
+		r.actionBtns[i].onTapped = a.OnTapped
+		r.actionBtns[i].disabled = r.bar.Disabled()
+		r.actionBtns[i].SetAccessibilityLabel(a.Label)
+		r.actionBtns[i].Refresh()
 	}
 	r.actions = slices.Clone(r.bar.actions)
 	r.overflowBtn.Refresh() // never disabled: its menu's items are (#1456)
