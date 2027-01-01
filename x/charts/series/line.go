@@ -5,8 +5,6 @@ import (
 	"math"
 	"slices"
 
-	"github.com/belluikit/bellui/v2"
-
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
@@ -248,19 +246,19 @@ func (r *lineRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		line := edge(points[r.from:r.to])
 		switch {
 		case dashed:
-			objects = append(objects, dashedPolyline(line, lineColor, lineWidth, dashLen, gapLen, ctx.Viewport)...)
+			objects = append(objects, dashedPolyline(ctx.Pool, line, lineColor, lineWidth, dashLen, gapLen, ctx.Viewport)...)
 		case ls.Smooth && ls.Step == StepNone:
 			objects = append(objects, strokedPolylines(line, lineColor, lineWidth, ctx.Viewport)...)
 		default:
 			for i := 1; i < len(line); i++ {
-				if seg := newPooledClippedLine(ctx.Pool, line[i-1], line[i], lineColor, lineWidth, clipMinX, clipMinY, clipMaxX, clipMaxY); seg != nil {
+				if seg := clippedLine(ctx.Pool, line[i-1], line[i], lineColor, lineWidth, clipMinX, clipMinY, clipMaxX, clipMaxY); seg != nil {
 					objects = append(objects, seg)
 				}
 			}
 		}
 		// Across a gap, a dashed line to the next run
 		if ls.ConnectNulls && ri+1 < len(runs) {
-			objects = append(objects, renderDashedLineClipped(points[r.to-1], points[runs[ri+1].from],
+			objects = append(objects, renderDashedLineClipped(ctx.Pool, points[r.to-1], points[runs[ri+1].from],
 				lineColor, lineWidth, 6, 4, clipMinX, clipMinY, clipMaxX, clipMaxY)...)
 		}
 	}
@@ -302,7 +300,7 @@ func areaColor(style *AreaStyle, line color.Color) color.Color {
 
 // dashedPolyline draws a dashed line along pts, the dashes running on through
 // its corners.
-func dashedPolyline(pts []geo.Position, c color.Color, width, dashLen, gapLen float32, vp coord.Rect) []core.CanvasObject {
+func dashedPolyline(objs *pool.ObjectPool, pts []geo.Position, c color.Color, width, dashLen, gapLen float32, vp coord.Rect) []core.CanvasObject {
 	var objects []core.CanvasObject
 	const tiny = 1e-3 // too short to draw, and to move on by in a float32
 	if dashLen < 2*tiny {
@@ -318,7 +316,7 @@ func dashedPolyline(pts []geo.Position, c color.Color, width, dashLen, gapLen fl
 			if along < dashLen-tiny {
 				n := min(rest, dashLen-along)
 				a, b := pos/length, (pos+n)/length
-				if seg := newClippedLine(
+				if seg := clippedLine(objs,
 					geo.NewPos(p.X+(q.X-p.X)*a, p.Y+(q.Y-p.Y)*a),
 					geo.NewPos(p.X+(q.X-p.X)*b, p.Y+(q.Y-p.Y)*b),
 					c, width, vp.X, vp.Y, vp.X+vp.W, vp.Y+vp.H); seg != nil {
@@ -339,7 +337,8 @@ func dashedPolyline(pts []geo.Position, c color.Color, width, dashLen, gapLen fl
 	return objects
 }
 
-func newClippedLine(p1, p2 geo.Position, c color.Color, width, clipMinX, clipMinY, clipMaxX, clipMaxY float32) *canvas.Line {
+// clippedLine is the part of a line from p1 to p2 that is in the clip, or nil.
+func clippedLine(p *pool.ObjectPool, p1, p2 geo.Position, c color.Color, width, clipMinX, clipMinY, clipMaxX, clipMaxY float32) *canvas.Line {
 	cx1, cy1, cx2, cy2, visible := mathutil.ClipLineToRect(
 		p1.X, p1.Y, p2.X, p2.Y,
 		clipMinX, clipMinY, clipMaxX, clipMaxY,
@@ -347,30 +346,7 @@ func newClippedLine(p1, p2 geo.Position, c color.Color, width, clipMinX, clipMin
 	if !visible {
 		return nil
 	}
-	return bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
-		l.SetPosition1(geo.NewPos(cx1, cy1))
-		l.SetPosition2(geo.NewPos(cx2, cy2))
-		l.SetStrokeWidth(width)
-	})
-}
-
-// newPooledClippedLine is like newClippedLine but uses the pool when available.
-func newPooledClippedLine(p *pool.ObjectPool, p1, p2 geo.Position, c color.Color, width, clipMinX, clipMinY, clipMaxX, clipMaxY float32) *canvas.Line {
-	cx1, cy1, cx2, cy2, visible := mathutil.ClipLineToRect(
-		p1.X, p1.Y, p2.X, p2.Y,
-		clipMinX, clipMinY, clipMaxX, clipMaxY,
-	)
-	if !visible {
-		return nil
-	}
-	if p != nil {
-		return p.Line(geo.NewPos(cx1, cy1), geo.NewPos(cx2, cy2), c, width)
-	}
-	return bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
-		l.SetPosition1(geo.NewPos(cx1, cy1))
-		l.SetPosition2(geo.NewPos(cx2, cy2))
-		l.SetStrokeWidth(width)
-	})
+	return p.Line(geo.NewPos(cx1, cy1), geo.NewPos(cx2, cy2), c, width)
 }
 
 // resolveDash returns the dash and gap lengths from a Dash pattern.
@@ -392,7 +368,7 @@ func resolveDash(dash []float32) (dashLen, gapLen float32) {
 }
 
 // renderDashedLineClipped draws a dashed line clipped to a rectangle.
-func renderDashedLineClipped(p1, p2 geo.Position, c color.Color, width, dashLen, gapLen, clipMinX, clipMinY, clipMaxX, clipMaxY float32) []core.CanvasObject {
+func renderDashedLineClipped(p *pool.ObjectPool, p1, p2 geo.Position, c color.Color, width, dashLen, gapLen, clipMinX, clipMinY, clipMaxX, clipMaxY float32) []core.CanvasObject {
 	dx := p2.X - p1.X
 	dy := p2.Y - p1.Y
 	length := float32(math.Sqrt(float64(dx*dx + dy*dy)))
@@ -411,7 +387,7 @@ func renderDashedLineClipped(p1, p2 geo.Position, c color.Color, width, dashLen,
 		}
 		sp := geo.NewPos(p1.X+ux*pos, p1.Y+uy*pos)
 		ep := geo.NewPos(p1.X+ux*end, p1.Y+uy*end)
-		if seg := newClippedLine(sp, ep, c, width, clipMinX, clipMinY, clipMaxX, clipMaxY); seg != nil {
+		if seg := clippedLine(p, sp, ep, c, width, clipMinX, clipMinY, clipMaxX, clipMaxY); seg != nil {
 			objects = append(objects, seg)
 		}
 		pos = end + gapLen

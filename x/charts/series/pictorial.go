@@ -3,7 +3,6 @@ package series
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 
 	"github.com/belluikit/bellui/x/charts/v2/internal/mathutil"
@@ -107,15 +106,11 @@ func (r *pictorialRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 			switch ps.Symbol {
 			case SymbolCircle:
-				circle := canvas.NewCircle(fillColor)
-				circle.SetPosition1(place.pos(cx-half, sy))
-				circle.SetPosition2(place.pos(cx+half, sy+symSize))
+				circle := ctx.Pool.Circle(place.pos(cx, sy+half), half, fillColor)
 				objects = append(objects, circle)
 			default:
-				rect := canvas.NewRectangle(fillColor)
+				rect := ctx.Pool.Rect(place.pos(cx-categoryW*0.3, sy), place.size(categoryW*0.6, symSize), fillColor)
 				rect.SetCornerRadius(2)
-				rect.Move(place.pos(cx-categoryW*0.3, sy))
-				rect.Resize(place.size(categoryW*0.6, symSize))
 				objects = append(objects, rect)
 			}
 		}

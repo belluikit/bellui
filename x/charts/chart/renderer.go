@@ -436,8 +436,7 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 	var objects []core.CanvasObject
 
 	// Background
-	bg := canvas.NewRectangle(resolver.BackgroundColor())
-	bg.Resize(size)
+	bg := r.pool.Rect(geo.Position{}, size, resolver.BackgroundColor())
 	objects = append(objects, bg)
 
 	// Classify series: cartesian (line, bar, scatter, candlestick) vs self-layout (pie, radar, gauge) vs 3D
@@ -1573,11 +1572,7 @@ func (r *chartRenderer) renderXAxis(cfg axis.Config, xScale axis.Scale, plotRect
 	if splitLines {
 		for _, tick := range splitTicks(cfg, xScale) {
 			px := plotRect.X + tickNorm(tick, cfg.Inverse)*plotRect.W
-			splits = append(splits, bellui.With(canvas.NewLine(gridColor), func(l *canvas.Line) {
-				l.SetPosition1(geo.NewPos(px, plotRect.Y))
-				l.SetPosition2(geo.NewPos(px, plotRect.Y+plotRect.H))
-				l.SetStrokeWidth(0.5)
-			}))
+			splits = append(splits, r.pool.Line(geo.NewPos(px, plotRect.Y), geo.NewPos(px, plotRect.Y+plotRect.H), gridColor, 0.5))
 		}
 	}
 	ticks := xScale.Ticks()
@@ -1588,16 +1583,11 @@ func (r *chartRenderer) renderXAxis(cfg axis.Config, xScale axis.Scale, plotRect
 		px := plotRect.X + tickNorm(tick, cfg.Inverse)*plotRect.W
 
 		if !cfg.Hide.Ticks {
-			marks = append(marks, bellui.With(canvas.NewLine(lineColor), func(l *canvas.Line) {
-				l.SetPosition1(geo.NewPos(px, y))
-				l.SetPosition2(geo.NewPos(px, y+4*dir))
-				l.SetStrokeWidth(1)
-			}))
+			marks = append(marks, r.pool.Line(geo.NewPos(px, y), geo.NewPos(px, y+4*dir), lineColor, 1))
 		}
 
 		if !cfg.Hide.Labels {
-			label := canvas.NewText(tick.Label, labelColor)
-			label.SetTextSize(labelSize)
+			label := r.pool.Text(tick.Label, labelColor, labelSize)
 			label.SetAlignment(bellui.TextAlignCenter)
 			estWidth := textWidth(tick.Label, labelSize)
 			label.Move(geo.NewPos(px-estWidth/2, labelY(axisLabelGap, axisRow(labelSize))))
@@ -1608,17 +1598,12 @@ func (r *chartRenderer) renderXAxis(cfg axis.Config, xScale axis.Scale, plotRect
 
 	objects = append(objects, splits...)
 	if !cfg.Hide.Line {
-		objects = append(objects, bellui.With(canvas.NewLine(lineColor), func(l *canvas.Line) {
-			l.SetPosition1(geo.NewPos(plotRect.X, y))
-			l.SetPosition2(geo.NewPos(plotRect.X+plotRect.W, y))
-			l.SetStrokeWidth(1)
-		}))
+		objects = append(objects, r.pool.Line(geo.NewPos(plotRect.X, y), geo.NewPos(plotRect.X+plotRect.W, y), lineColor, 1))
 	}
 	objects = append(objects, marks...)
 
 	if cfg.Name != "" {
-		name := canvas.NewText(cfg.Name, labelColor)
-		name.SetTextSize(labelSize)
+		name := r.pool.Text(cfg.Name, labelColor, labelSize)
 		name.SetAlignment(bellui.TextAlignCenter)
 		name.Move(geo.NewPos(plotRect.X, labelY(axisLabelGap+axisRow(labelSize), axisRow(labelSize))))
 		name.Resize(geo.NewSize(plotRect.W, axisRow(labelSize)))
@@ -1682,21 +1667,13 @@ func (r *chartRenderer) renderYAxis(cfg axis.Config, yScale axis.Scale, index in
 	}
 
 	if !cfg.Hide.Line {
-		objects = append(objects, bellui.With(canvas.NewLine(lineColor), func(l *canvas.Line) {
-			l.SetPosition1(geo.NewPos(x, plotRect.Y))
-			l.SetPosition2(geo.NewPos(x, plotRect.Y+plotRect.H))
-			l.SetStrokeWidth(1)
-		}))
+		objects = append(objects, r.pool.Line(geo.NewPos(x, plotRect.Y), geo.NewPos(x, plotRect.Y+plotRect.H), lineColor, 1))
 	}
 
 	gridLine := func(tick axis.Tick) {
 		// Screen Y grows downwards, so the top of the axis is norm 1.
 		py := plotRect.Y + (1-tickNorm(tick, cfg.Inverse))*plotRect.H
-		objects = append(objects, bellui.With(canvas.NewLine(gridColor), func(l *canvas.Line) {
-			l.SetPosition1(geo.NewPos(plotRect.X, py))
-			l.SetPosition2(geo.NewPos(plotRect.X+plotRect.W, py))
-			l.SetStrokeWidth(0.5)
-		}))
+		objects = append(objects, r.pool.Line(geo.NewPos(plotRect.X, py), geo.NewPos(plotRect.X+plotRect.W, py), gridColor, 0.5))
 	}
 	// A category axis's grid lines sit between its ticks, so they are drawn
 	// first. Any other axis draws each one with its tick, in the order it
@@ -1717,17 +1694,12 @@ func (r *chartRenderer) renderYAxis(cfg axis.Config, yScale axis.Scale, index in
 		}
 
 		if right && !cfg.Hide.Ticks {
-			objects = append(objects, bellui.With(canvas.NewLine(lineColor), func(l *canvas.Line) {
-				l.SetPosition1(geo.NewPos(x, py))
-				l.SetPosition2(geo.NewPos(x+4, py))
-				l.SetStrokeWidth(1)
-			}))
+			objects = append(objects, r.pool.Line(geo.NewPos(x, py), geo.NewPos(x+4, py), lineColor, 1))
 		}
 		if cfg.Hide.Labels {
 			continue
 		}
-		label := canvas.NewText(tick.Label, labelColor)
-		label.SetTextSize(labelSize)
+		label := r.pool.Text(tick.Label, labelColor, labelSize)
 		if right {
 			label.SetAlignment(bellui.TextAlignLeading)
 			label.Move(geo.NewPos(x+axisLabelGap, py-labelSize/2))
@@ -1741,8 +1713,7 @@ func (r *chartRenderer) renderYAxis(cfg axis.Config, yScale axis.Scale, index in
 	}
 
 	if cfg.Name != "" {
-		name := canvas.NewText(cfg.Name, labelColor)
-		name.SetTextSize(labelSize)
+		name := r.pool.Text(cfg.Name, labelColor, labelSize)
 		ny := plotRect.Y - yNameRise(labelSize)
 		if xAxisOnTop(topX) {
 			ny -= axisOffset(topX) + xAxisExtent(topX, labelSize)

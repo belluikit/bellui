@@ -148,8 +148,7 @@ func heatmapLabels(ctx RenderContext, hs *HeatmapSeries, vp, cells coord.Rect) [
 	c := backgroundLabelColor(ctx, color.NRGBA{R: 180, G: 180, B: 180, A: 255})
 	var objects []core.CanvasObject
 	label := func(text string, x, y, w float32, align bellui.TextAlign) {
-		t := canvas.NewText(text, c)
-		t.SetTextSize(heatgrid.LabelSize)
+		t := ctx.Pool.Text(text, c, heatgrid.LabelSize)
 		t.SetAlignment(align)
 		t.Move(geo.NewPos(x, y))
 		t.Resize(geo.NewSize(w, heatgrid.LabelSize+2))

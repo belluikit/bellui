@@ -218,7 +218,7 @@ func TestDashedPolyline_Terminates(t *testing.T) {
 		pts = append(pts, geo.NewPos(float32(i)*0.3711, float32(i%7)*0.0017))
 	}
 	for _, d := range [][2]float32{{6, 4}, {0.3, 0.1}, {5, 0}, {1e-5, 1e-5}, {1e-5, 5}, {3, 1e-5}} {
-		dashedPolyline(pts[:200], color.White, 1, d[0], d[1], coord.Rect{W: 800, H: 10})
+		dashedPolyline(nil, pts[:200], color.White, 1, d[0], d[1], coord.Rect{W: 800, H: 10})
 	}
 }
 
