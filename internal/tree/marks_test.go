@@ -147,8 +147,9 @@ func (l *counts) Layout(objs []core.CanvasObject, size geo.Size) {
 	l.under.Layout(objs, size)
 }
 
-// TestMarks_HundredAdds pins that 100 Add calls lay the box out once. Each did
-// before, over all that was added so far: 3.3 ms.
+// TestMarks_HundredAdds pins that 100 Add calls lay the box out once, and on a
+// canvas twice more as a window does: for its children, and to fit it. Each call
+// did before, over all that was added so far: 3.3 ms.
 func TestMarks_HundredAdds(t *testing.T) {
 	add := func(l *counts, on bool) (*counts, core.CanvasObject) {
 		box := container.New(l)
@@ -173,7 +174,7 @@ func TestMarks_HundredAdds(t *testing.T) {
 	for _, on := range []bool{true, false} {
 		l, last := add(&counts{under: layout.NewVBoxLayout()}, on)
 		assert.Greater(t, last.Position().Y, float32(1000))
-		assert.Equal(t, 1, l.n, "on a canvas: %v", on)
+		assert.Equal(t, map[bool]int{false: 1, true: 3}[on], l.n, "on a canvas: %v", on)
 	}
 }
 

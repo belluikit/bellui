@@ -517,6 +517,7 @@ func TestRichEntry_ReadOnlyDropsAComposition(t *testing.T) {
 		e := widget.NewRichEntry()
 		e.SetSegments([]widget.RichTextSegment{plain("abc")})
 		w := test.NewTempWindow(t, e)
+		w.Resize(geo.NewSize(200, 100)) // room for what is composed, or it grows
 		test.Frame(w.Canvas())
 		return e, w.Canvas()
 	}

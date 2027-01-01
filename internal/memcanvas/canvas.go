@@ -54,6 +54,12 @@ type WindowlessCanvas interface {
 // (SetPainter, Hovered, FocusManager, TabEscape, ObjectTrees) exist for the two packages
 // that wrap it.
 type Canvas struct {
+	// FixedSize keeps EnsureMinSize from making the canvas larger than it is, as
+	// for a screen or a window that the user can't resize.
+	FixedSize bool
+	// minSizes are the smallest sizes that EnsureMinSize found last.
+	minSizes map[core.CanvasObject]geo.Size
+
 	size    geo.Size
 	resized bool
 	scale   float32

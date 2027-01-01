@@ -111,6 +111,7 @@ func TestThemeOverride_TextIsMeasuredInItsFont(t *testing.T) {
 		back := canvas.NewRectangle(color.White)
 		w := test.NewTempWindow(t, container.NewWithoutLayout(back, root))
 		w.SetPadded(false)
+		w.SetFixedSize(true) // or it grows past the background
 		w.Resize(geo.NewSize(400, 400))
 		back.Resize(geo.NewSize(400, 400))
 		root.Resize(geo.NewSize(200, 400))

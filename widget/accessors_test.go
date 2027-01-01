@@ -114,11 +114,13 @@ func checkSettersIn[W core.CanvasObject](t *testing.T, size geo.Size, hold func(
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
 			var box *bellui.Container
+			var win bellui.Window
 			show := func(w W) core.Canvas {
 				box = hold(w)
-				win := test.NewTempWindow(t, box)
+				win = test.NewTempWindow(t, box)
 				win.Resize(size)
 				test.Frame(win.Canvas())
+				win.Resize(size) // it grew if the widget needs more
 				return win.Canvas()
 			}
 			fresh := make()
@@ -135,9 +137,9 @@ func checkSettersIn[W core.CanvasObject](t *testing.T, size geo.Size, hold func(
 			if !unseen[tt.name] && !reflect.DeepEqual(want, c.Capture()) {
 				assert.NotZero(t, *draws(w), "nothing asked for it to be drawn")
 			}
-			// A window gives the widget its new height here. The test driver
-			// doesn't. This only resizes: a Refresh would hide a missing one.
-			box.Layout().Layout(box.Objects(), box.Size())
+			// The window may have grown, and would stay so. This only resizes: a
+			// Refresh would hide a missing one.
+			win.Resize(size)
 			got := c.Capture()
 			assert.True(t, reflect.DeepEqual(want, got), "the change is not shown")
 			if !unseen[tt.name] {
