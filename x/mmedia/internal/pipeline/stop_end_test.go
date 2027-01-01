@@ -49,8 +49,16 @@ func stopPausedClip(t *testing.T, ends *atomic.Int64) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("no frame was shown")
 	}
-	if !eventually(p.sourceEnded) {
-		t.Fatal("the clip was not decoded")
+	// The decoder marks the source ended before it queues the end marker. A
+	// decoder that stalled between the two left the marker out of the queue
+	// when Stop came, and such a try could not report an end with the fix for
+	// #2140 taken out. So wait for the marker: with the first frame held, the
+	// queue holds the other decoded frames and the marker.
+	if !eventually(func() bool {
+		pool := p.pool.Load()
+		return p.sourceEnded() && pool != nil && int64(len(pool.queue)) == p.framesDecoded.Load()
+	}) {
+		t.Fatal("the clip was not decoded to its end marker")
 	}
 	passes := p.pausedPasses.Load()
 	p.Pause()
