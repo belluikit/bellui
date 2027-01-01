@@ -25,6 +25,7 @@ import (
 var (
 	_ event.Draggable         = (*WheelPicker)(nil)
 	_ event.Tappable          = (*WheelPicker)(nil)
+	_ event.Focusable         = (*WheelPicker)(nil)
 	_ core.Accessible         = (*WheelPicker)(nil)
 	_ core.AccessibleValuer   = (*WheelPicker)(nil)
 	_ core.AccessibleActioner = (*WheelPicker)(nil)
@@ -44,6 +45,10 @@ var (
 // first. Without it the wheel stops at both ends, and a drag past them meets
 // resistance. A ring shows each item once, so one with fewer items than
 // [WheelPicker.VisibleItems] leaves the rest of the wheel empty.
+//
+// Tab reaches the wheel. Down spins it to the item drawn below the selected one and Up
+// to the one above, Right and Left to the one on that side of a horizontal wheel, and
+// Home and End to the first and the last.
 //
 // A change of selection is reported once, when the wheel settles, not while it
 // spins. Assistive technology reads the wheel as an adjustable
@@ -73,6 +78,8 @@ type WheelPicker struct {
 	drag     float32 // finger travel along the axis, points
 	speed    dragSpeed
 	settling *bellui.Animation
+	target   int // where it settles, which with Wrap can be past the ends
+	focused  bool
 }
 
 type wheelAxis uint8
@@ -479,6 +486,9 @@ func (w *WheelPicker) Tapped(e *event.PointEvent) {
 	if w.Disabled() || len(w.items) == 0 {
 		return
 	}
+	if !w.focused {
+		focusIfNotMobile(w.super())
+	}
 	p := w.pitch()
 	if p <= 0 {
 		return
@@ -493,6 +503,63 @@ func (w *WheelPicker) Tapped(e *event.PointEvent) {
 	}
 }
 
+// FocusGained is called when the wheel gains the keyboard focus.
+//
+// Since: 2.0
+func (w *WheelPicker) FocusGained() {
+	w.focused = true
+	w.Refresh()
+}
+
+// FocusLost is called when the wheel loses the keyboard focus.
+//
+// Since: 2.0
+func (w *WheelPicker) FocusLost() {
+	w.focused = false
+	w.Refresh()
+}
+
+// TypedRune does nothing: the wheel takes no text.
+//
+// Since: 2.0
+func (w *WheelPicker) TypedRune(rune) {}
+
+// TypedKey spins the wheel: an arrow key to the next item on the side it points to,
+// Home to the first and End to the last. A key that comes while the wheel spins goes
+// on from where it is spinning to, so a key that is held keeps it going.
+//
+// Since: 2.0
+func (w *WheelPicker) TypedKey(ev *event.KeyEvent) {
+	if w.Disabled() || w.dragging || len(w.items) == 0 {
+		return
+	}
+	// The items of a horizontal wheel run left to right in both directions.
+	back, on := event.KeyUp, event.KeyDown
+	if !w.vertical() {
+		back, on = event.KeyLeft, event.KeyRight
+	}
+	from := w.selected
+	if w.settling != nil {
+		from = w.target
+	}
+	switch ev.Name {
+	case back:
+		w.settleTo(from - 1)
+	case on:
+		w.settleTo(from + 1)
+	case event.KeyHome:
+		w.settleTo(0)
+	case event.KeyEnd:
+		w.settleTo(len(w.items) - 1)
+	}
+}
+
+// NoSoftKeyboard reports true: the wheel takes keys but never text, so a phone shows
+// no on-screen keyboard for it.
+//
+// Since: 2.0
+func (w *WheelPicker) NoSoftKeyboard() bool { return true }
+
 // settleTo spins the wheel to item i, the index taken around the ring with
 // Wrap and clamped without it, and selects it when it arrives. Animations off
 // in the app settings, it moves there at once.
@@ -501,6 +568,7 @@ func (w *WheelPicker) settleTo(i int) {
 	if !w.wrap {
 		i = w.normalise(i)
 	}
+	w.target = i
 	from, to := w.pos, float32(i)
 	finish := func() {
 		w.settling = nil
@@ -640,16 +708,34 @@ func (w *WheelPicker) CreateRenderer() core.WidgetRenderer {
 	// Items moving in and out at the ends are cut at the wheel's edge.
 	track := &bellui.Container{}
 	track.SetClipToBounds(true)
-	r := &wheelPickerRenderer{BaseRenderer: internalWidget.NewBaseRenderer([]core.CanvasObject{track}), track: track, wheel: w}
+	focus := canvas.NewRectangle(nil)
+	focus.Hide()
+	r := &wheelPickerRenderer{
+		BaseRenderer: internalWidget.NewBaseRenderer([]core.CanvasObject{focus, track}),
+		focus:        focus,
+		track:        track,
+		wheel:        w,
+	}
 	r.syncSlots()
+	r.syncFocus()
 	return r
 }
 
 type wheelPickerRenderer struct {
 	internalWidget.BaseRenderer
+	focus *canvas.Rectangle // behind the selected item, while the wheel has the focus
 	track *bellui.Container
 	wheel *WheelPicker
 	slots []*wheelSlot
+}
+
+// syncFocus shows the focus, or hides it.
+func (r *wheelPickerRenderer) syncFocus() {
+	th := r.wheel.Theme()
+	r.focus.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNameForeground, bellui.CurrentApp().Settings().ThemeVariant())))
+	r.focus.SetCornerRadius(th.Size(theme.SizeNameShapeSmall))
+	internalWidget.ShowIf(r.focus, r.wheel.focused && !r.wheel.Disabled())
+	r.focus.Refresh()
 }
 
 // syncSlots gives each item a slot, keeping the slots of items still there.
@@ -768,6 +854,14 @@ func (r *wheelPickerRenderer) MinSize() geo.Size {
 
 func (r *wheelPickerRenderer) Layout(size geo.Size) {
 	r.track.Resize(size)
+	p := r.wheel.pitch()
+	if r.wheel.vertical() {
+		r.focus.Move(geo.NewPos(0, (size.Height-p)/2))
+		r.focus.Resize(geo.NewSize(size.Width, p))
+	} else {
+		r.focus.Move(geo.NewPos((size.Width-p)/2, 0))
+		r.focus.Resize(geo.NewSize(p, size.Height))
+	}
 	r.layoutItems()
 }
 
@@ -830,6 +924,7 @@ func (r *wheelPickerRenderer) layoutItems() {
 func (r *wheelPickerRenderer) Refresh() {
 	w := r.wheel
 	r.syncSlots()
+	r.syncFocus()
 	w.rest()
 	r.Layout(w.Size())
 	canvas.Refresh(w.super())

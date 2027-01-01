@@ -19,6 +19,12 @@ import (
 	"github.com/belluikit/bellui/v2/theme"
 )
 
+var (
+	_ event.Tappable    = (*AuthButton)(nil)
+	_ event.Hoverable   = (*AuthButton)(nil)
+	_ event.Activatable = (*AuthButton)(nil)
+)
+
 // AuthButton is a branded sign-in button that triggers an OIDC or OAuth 2.0
 // authentication flow for a specific provider. It displays the provider's
 // logo and brand-compliant colors.
@@ -26,12 +32,15 @@ import (
 // Supported providers: "google", "microsoft", "apple", "github", "okta",
 // "keycloak", and "custom".
 //
+// Tab reaches it and Space presses it.
+//
 // A disabled AuthButton keeps its place in the disabled look and takes no tap
 // (#1212). Disabling it does not cancel a sign-in already running; call
 // CancelAuth for that.
 type AuthButton struct {
 	DisableableWidget
 	pressTarget
+	spaceKey
 
 	provider string
 	clientID string
@@ -259,6 +268,38 @@ func (b *AuthButton) fireError(err error) {
 // If an authentication is already in progress, or the button is disabled, the
 // tap is ignored.
 func (b *AuthButton) Tapped(ev *event.PointEvent) {
+	dropFocus(b.super())
+	b.activate(ev)
+}
+
+// FocusGained is called when the button gains the keyboard focus.
+//
+// Since: 2.0
+func (b *AuthButton) FocusGained() {
+	b.focused = true
+	b.Refresh()
+}
+
+// FocusLost is called when the button loses the keyboard focus.
+//
+// Since: 2.0
+func (b *AuthButton) FocusLost() {
+	b.focused = false
+	b.Refresh()
+}
+
+// TypedKey presses the button on Space. The button keeps the focus.
+//
+// Since: 2.0
+func (b *AuthButton) TypedKey(ev *event.KeyEvent) {
+	if ev.Name == event.KeySpace {
+		b.activate(nil)
+	}
+}
+
+// activate shows a press and starts the sign-in. ev is nil for a press that is not
+// a pointer's.
+func (b *AuthButton) activate(ev *event.PointEvent) {
 	if b.Disabled() {
 		return
 	}
@@ -466,7 +507,11 @@ func (r *authButtonRenderer) sync() {
 func (r *authButtonRenderer) applyColors() {
 	preset := r.btn.preset()
 	if !r.btn.Disabled() {
-		r.bg.SetFillColor(preset.BgColor)
+		var bg color.Color = preset.BgColor
+		if r.btn.focused {
+			bg = blendColor(bg, theme.StateLayerFocus(preset.TextColor))
+		}
+		r.bg.SetFillColor(bg)
 		r.label.SetColor(preset.TextColor)
 		if r.logoImg != nil {
 			r.logoImg.SetResource(r.logo)
