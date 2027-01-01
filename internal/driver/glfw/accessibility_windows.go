@@ -18,6 +18,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/driver"
 )
 
 // a11yElement pairs the native UIA provider with the stable handle the C
@@ -318,7 +319,7 @@ func (w *window) applyWinA11yProps(ref C.WinAccessibilityElementRef, n *accessib
 
 	controlType := a11yControlType(n.Role)
 	_, tappable := n.Object.(event.Tappable)
-	_, focusable := n.Object.(event.Focusable)
+	focusable := driver.TakesFocus(n.Object)
 	_, texter := n.Object.(core.AccessibleTexter)
 	toggleState := a11yToggleState(n)
 

@@ -960,6 +960,7 @@ func newRowHoverButton(icon bellui.Resource, row *treeViewItem, tapped func()) *
 	b := &rowHoverButton{row: row}
 	b.icon = icon
 	b.onTapped = tapped
+	b.notFocusable = true // the tree takes the keys for its rows
 	b.ExtendBaseWidget(b)
 	return b
 }

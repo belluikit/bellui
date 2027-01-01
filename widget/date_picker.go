@@ -506,7 +506,7 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 	monthBtn.picker = d
 	monthBtn.ExtendBaseWidget(monthBtn)
 
-	prevBtn := NewIconButton(theme.NavigateBackIcon(), func() {
+	prevBtn := newPartIconButton(theme.NavigateBackIcon(), func() {
 		if d.Disabled() {
 			return
 		}
@@ -516,7 +516,7 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 		d.showMonth(-1)
 	})
 	prevBtn.SetAccessibilityLabel(lang.L("Previous month"))
-	nextBtn := NewIconButton(theme.NavigateNextIcon(), func() {
+	nextBtn := newPartIconButton(theme.NavigateNextIcon(), func() {
 		if d.Disabled() {
 			return
 		}

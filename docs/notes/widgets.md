@@ -196,7 +196,7 @@ Full Material Design 3 component coverage (36 components):
 **Actions:**
 - `widget.Button` — 5 MD3 styles via `ButtonStyle`: `ButtonStyleFilled`, `ButtonStyleFilledTonal`, `ButtonStyleElevated`, `ButtonStyleOutlined`, `ButtonStyleText`. Pill-shaped (height/2 radius), 40dp min height. Shader-based radial ripple on tap.
 - `widget.FAB` — Floating Action Button. `NewFAB(icon, tapped)` for standard (56dp circle), `NewExtendedFAB(text, icon, tapped)` for pill with label. 4 styles: `FABStylePrimary`, `Surface`, `Secondary`, `Tertiary`.
-- `widget.IconButton` — Icon-only button. 4 styles: `IconButtonStyleStandard`, `Filled`, `FilledTonal`, `Outlined`. 40dp circle, 24dp icon.
+- `widget.IconButton` — Icon-only button. 4 styles: `IconButtonStyleStandard`, `Filled`, `FilledTonal`, `Outlined`. 40dp circle, 24dp icon. Tab reaches it and Space presses it, and it keeps the focus (#2136). One that is a part of another widget is made with `newPartIconButton` and stays out: the app bars' buttons, the calendar's month arrows and a tree row's buttons. Whether the bars and the calendar should have them as Tab stops is open in #2136. `internal/driver.TakesFocus` is the one place that reads it, for the Tab walk, a click on the desktop and the screen reader bridges.
 - `widget.SegmentedButton` — Toggle group of 2-5 segments. `NewSegmentedButton(items, changed)`. Per-corner radius (pill outer ends, flat inner edges). Selected = SecondaryContainer fill.
 - `widget.ButtonGroup` — Connected group of buttons sharing visual space. `NewButtonGroup(buttons...)`.
 - `widget.SplitButton` — Primary action + dropdown arrow menu. `NewSplitButton(text, tapped, menuItems)`. Pill shape with divider.

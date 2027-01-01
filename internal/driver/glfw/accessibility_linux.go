@@ -9,9 +9,9 @@ import (
 	"github.com/godbus/dbus/v5"
 
 	"github.com/belluikit/bellui/v2/core"
-	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/scale"
 )
 
@@ -403,7 +403,7 @@ func (p *atspiProvider) applyNodeLocked(rc *atspiReconcile, n *atspiNode, sn *ac
 	n.parent = p.ref(parent.path)
 	n.level = sn.Level
 
-	_, focusableObj := nodeInterface[event.Focusable](sn.Object)
+	focusableObj := driver.TakesFocus(sn.Object)
 	in := decodeNodeState(sn)
 	in.focusable = focusableObj || sn.State.Has(core.StateFocused)
 	n.focusable = in.focusable

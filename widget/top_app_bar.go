@@ -202,7 +202,7 @@ func (t *TopAppBar) CreateRenderer() core.WidgetRenderer {
 
 	var navBtn *IconButton
 	if t.navigationIcon != nil {
-		navBtn = NewIconButton(t.navigationIcon, t.fireNavigation)
+		navBtn = newPartIconButton(t.navigationIcon, t.fireNavigation)
 		objects = append(objects, navBtn)
 	}
 
@@ -214,7 +214,7 @@ func (t *TopAppBar) CreateRenderer() core.WidgetRenderer {
 		navBtn:       navBtn,
 		bar:          t,
 	}
-	r.overflowBtn = NewIconButton(theme.MoreVerticalIcon(), r.showOverflow)
+	r.overflowBtn = newPartIconButton(theme.MoreVerticalIcon(), r.showOverflow)
 	r.overflowBtn.SetAccessibilityLabel(lang.L("More options"))
 	r.Refresh() // builds the action buttons
 	return r
@@ -444,7 +444,7 @@ func (r *topAppBarRenderer) Refresh() {
 	// Dynamically add/remove the navigation button.
 	changed := false
 	if r.bar.navigationIcon != nil && r.navBtn == nil {
-		r.navBtn = NewIconButton(r.bar.navigationIcon, r.bar.fireNavigation)
+		r.navBtn = newPartIconButton(r.bar.navigationIcon, r.bar.fireNavigation)
 		r.navBtn.disabled = r.bar.Disabled()
 		changed = true
 	} else if r.bar.navigationIcon == nil && r.navBtn != nil {
@@ -460,7 +460,7 @@ func (r *topAppBarRenderer) Refresh() {
 	if len(r.bar.actions) != len(r.actionBtns) {
 		r.actionBtns = nil
 		for _, a := range r.bar.actions {
-			btn := NewIconButton(a.Icon, a.OnTapped)
+			btn := newPartIconButton(a.Icon, a.OnTapped)
 			btn.disabled = r.bar.Disabled()
 			btn.SetAccessibilityLabel(a.Label)
 			r.actionBtns = append(r.actionBtns, btn)

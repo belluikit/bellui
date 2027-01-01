@@ -76,6 +76,8 @@ func (s IconButtonSize) dims(th bellui.Theme) (container, icon float32) {
 
 var (
 	_ event.Tappable          = (*IconButton)(nil)
+	_ event.Focusable         = (*IconButton)(nil)
+	_ event.Activatable       = (*IconButton)(nil)
 	_ event.Hoverable         = (*IconButton)(nil)
 	_ mobile.Touchable        = (*IconButton)(nil)
 	_ desktop.Mouseable       = (*IconButton)(nil)
@@ -113,13 +115,25 @@ type IconButton struct {
 	onTapped        func()
 	tappedListeners listen.List[func()]
 
-	hovered bool
+	hovered, focused bool
+
+	// notFocusable keeps a button that is a part of another widget from taking
+	// the keyboard focus.
+	notFocusable bool
 }
 
 // NewIconButton creates a standard icon button.
 func NewIconButton(icon bellui.Resource, tapped func()) *IconButton {
 	b := &IconButton{icon: icon, onTapped: tapped}
 	b.ExtendBaseWidget(b)
+	return b
+}
+
+// newPartIconButton creates an icon button that is a part of another widget and
+// takes no keyboard focus.
+func newPartIconButton(icon bellui.Resource, tapped func()) *IconButton {
+	b := NewIconButton(icon, tapped)
+	b.notFocusable = true
 	return b
 }
 
@@ -243,7 +257,21 @@ func (b *IconButton) fireTapped() {
 	b.tappedListeners.Each(func(tapped func()) { tapped() })
 }
 
+// Tapped is called when the button is tapped, and calls the handler and the
+// listeners.
 func (b *IconButton) Tapped(ev *event.PointEvent) {
+	if !b.notFocusable {
+		// The desktop driver leaves the focus alone for a click on a focusable.
+		if c := bellui.CurrentApp().Driver().CanvasForObject(b.super()); c != nil {
+			c.Focus(nil)
+		}
+	}
+	b.activate(ev)
+}
+
+// activate shows a press and calls the handler and the listeners, unless the
+// button is disabled. ev is nil for a press of a key.
+func (b *IconButton) activate(ev *event.PointEvent) {
 	if b.Disabled() {
 		return
 	}
@@ -257,6 +285,56 @@ func (b *IconButton) Tapped(ev *event.PointEvent) {
 	}
 	b.fireTapped()
 }
+
+// FocusGained is called when the button gains the keyboard focus.
+//
+// Since: 2.0
+func (b *IconButton) FocusGained() {
+	b.focused = true
+	b.Refresh()
+}
+
+// FocusLost is called when the button loses the keyboard focus.
+//
+// Since: 2.0
+func (b *IconButton) FocusLost() {
+	b.focused = false
+	b.Refresh()
+}
+
+// TypedRune does nothing: the button takes no text.
+//
+// Since: 2.0
+func (b *IconButton) TypedRune(rune) {}
+
+// TypedKey presses the button on Space. The button keeps the focus, so Space can
+// press it again.
+//
+// Since: 2.0
+func (b *IconButton) TypedKey(ev *event.KeyEvent) {
+	if ev.Name == event.KeySpace {
+		b.activate(nil)
+	}
+}
+
+// ActivatedByKey reports that Space activates the button.
+//
+// Since: 2.0
+func (b *IconButton) ActivatedByKey(ev *event.KeyEvent) bool {
+	return ev.Name == event.KeySpace
+}
+
+// NoSoftKeyboard reports true: the button takes keys but never text, so a phone
+// shows no on-screen keyboard for it.
+//
+// Since: 2.0
+func (b *IconButton) NoSoftKeyboard() bool { return true }
+
+// NotFocusable reports whether the button is a part of another widget, such as an
+// app bar or a tree's row, and takes no keyboard focus.
+//
+// Since: 2.0
+func (b *IconButton) NotFocusable() bool { return b.notFocusable }
 
 func (b *IconButton) HoverIn(*event.HoverEvent)    { b.hovered = true; b.Refresh() }
 func (b *IconButton) HoverMoved(*event.HoverEvent) {}
@@ -399,14 +477,20 @@ func (r *iconButtonRenderer) Refresh() {
 		r.bg.SetStrokeColor(nil)
 	}
 
+	var layer color.Color
+	if r.btn.focused {
+		layer = theme.StateLayerFocus(th.Color(fgColorName, v))
+	} else if r.btn.hovered {
+		layer = theme.StateLayerHover(th.Color(fgColorName, v))
+	}
 	if bgColorName != "" {
 		bg := th.Color(bgColorName, v)
-		if r.btn.hovered {
-			bg = blendColor(bg, theme.StateLayerHover(th.Color(fgColorName, v)))
+		if layer != nil {
+			bg = blendColor(bg, layer)
 		}
 		r.bg.SetFillColor(bg)
-	} else if r.btn.hovered {
-		r.bg.SetFillColor(theme.StateLayerHover(th.Color(fgColorName, v)))
+	} else if layer != nil {
+		r.bg.SetFillColor(layer)
 	}
 
 	if r.btn.Disabled() {
