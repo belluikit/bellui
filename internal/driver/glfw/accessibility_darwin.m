@@ -925,6 +925,7 @@ bool AccessibilityElementUpdate(AccessibilityElementRef ref, AccessibilityElemen
         }
         if (e.selected != p->selected) {
             bool becameSelected = (e.selected == 0 && p->selected == 1);
+            bool otherwise = (e.selected == 1) != (p->selected == 1);
             e.selected = p->selected;
             changed = true;
             if (!fresh && becameSelected) {
@@ -943,6 +944,9 @@ bool AccessibilityElementUpdate(AccessibilityElementRef ref, AccessibilityElemen
                             ? NSAccessibilitySelectedCellsChangedNotification
                             : NSAccessibilitySelectedRowsChangedNotification);
                 }
+            } else if (!fresh && otherwise && e.role == BelluiAXRoleButton) {
+                // A chip or a navigation item: no container tells of it (#2022).
+                NSAccessibilityPostNotification(e, NSAccessibilityValueChangedNotification);
             }
         }
         if (e.selStart != p->selStart || e.selEnd != p->selEnd) {
