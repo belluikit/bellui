@@ -170,8 +170,8 @@ func (d *SearchMatchSpanDecorator) Spans() []DecoratedSpan {
 var defaultSpanColor = color.NRGBA{R: 220, G: 50, B: 50, A: 255}
 
 // spanObjects renders a single DecoratedSpan over one of its per-row
-// rectangles (already in viewport coordinates).
-func spanObjects(span DecoratedSpan, rect geo.Rectangle) []core.CanvasObject {
+// rectangles (already in viewport coordinates), on a canvas of the given scale.
+func spanObjects(span DecoratedSpan, rect geo.Rectangle, scale float32) []core.CanvasObject {
 	col := span.Color
 	if col == nil {
 		col = defaultSpanColor
@@ -181,6 +181,7 @@ func spanObjects(span DecoratedSpan, rect geo.Rectangle) []core.CanvasObject {
 	case SpanBackground:
 		if span.Opaque {
 			col = toOpaque(col)
+			rect = covering(rect, scale)
 		}
 		r := canvas.NewRectangle(col)
 		r.Move(rect.Pos)
@@ -207,6 +208,17 @@ func spanObjects(span DecoratedSpan, rect geo.Rectangle) []core.CanvasObject {
 		return underlineObjects(rect.Pos.X, rect.Pos.X+rect.Size.Width,
 			rect.Pos.Y+rect.Size.Height, rect.Size.Height, span.UnderlineStyle, col)
 	}
+}
+
+// covering grows a box that hides text on every side, so that nothing of a letter
+// shows beside it (#2276). The GPU painters put the box and the letters on whole
+// pixels separately. The box loses up to half a pixel by that, and a letter with its
+// smoothed edge can reach almost two at its side, and one above and below. The rest
+// is for a wide letter, which goes a little past its cell. More would hide the bottom
+// of the letters in the line above.
+func covering(rect geo.Rectangle, scale float32) geo.Rectangle {
+	x, y := 2.5/scale+rect.Size.Height/40, 1.5/scale
+	return geo.NewRectangle(rect.Pos.X-x, rect.Pos.Y-y, rect.Size.Width+2*x, rect.Size.Height+2*y)
 }
 
 // underlineObjects builds the canvas objects for an underline spanning

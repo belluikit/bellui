@@ -251,6 +251,10 @@ func (r *decoratorOverlayRenderer) renderSpans() {
 	if len(d.spanDecorators) == 0 || d.getRangeRects == nil {
 		return
 	}
+	scale := float32(1)
+	if c := bellui.CurrentApp().Driver().CanvasForObject(d); c != nil && c.Scale() > 0 {
+		scale = c.Scale()
+	}
 	for i, sd := range d.spanDecorators {
 		dim := d.disabled && i >= d.ownSpansFrom
 		for _, span := range sd.Spans() {
@@ -258,7 +262,7 @@ func (r *decoratorOverlayRenderer) renderSpans() {
 				span = dimSpan(span)
 			}
 			for _, rect := range d.getRangeRects(span.Range) {
-				r.objects = append(r.objects, spanObjects(span, rect)...)
+				r.objects = append(r.objects, spanObjects(span, rect, scale)...)
 			}
 		}
 	}

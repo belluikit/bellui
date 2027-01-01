@@ -5,6 +5,7 @@ import (
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // TextRange is a half-open [Start, End) range over the document, in 0-based
@@ -241,6 +242,10 @@ func (e *Editor) RangeRects(r TextRange) []geo.Rectangle {
 	// Raw read (pre-rebrand tracker #129): decorator render path — see positionAtPoint.
 	lines := strings.Split(e.entry.Text(), "\n")
 
+	// A caret straddles the boundary between two characters, half its width to
+	// the left of it. The text of a range begins and ends at the boundaries.
+	straddle := e.entry.Theme().Size(theme.SizeNameInputBorder) / 2
+
 	var rects []geo.Rectangle
 	for row := r.StartRow; row <= r.EndRow; row++ {
 		if row < 0 || row >= len(lines) {
@@ -273,7 +278,7 @@ func (e *Editor) RangeRects(r TextRange) []geo.Rectangle {
 			w = left.Size.Width
 		}
 		rects = append(rects, geo.NewRectangle(
-			left.Pos.X-e.scrollX,
+			left.Pos.X+straddle-e.scrollX,
 			left.Pos.Y-e.scrollY,
 			w,
 			left.Size.Height,

@@ -6,6 +6,7 @@ import (
 
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -70,7 +71,7 @@ func TestSpanObjects(t *testing.T) {
 	blue := color.NRGBA{B: 0xff, A: 0x40}
 
 	t.Run("background is a filled rect", func(t *testing.T) {
-		objs := spanObjects(DecoratedSpan{Kind: SpanBackground, Color: blue}, rect)
+		objs := spanObjects(DecoratedSpan{Kind: SpanBackground, Color: blue}, rect, 1)
 		if len(objs) != 1 {
 			t.Fatalf("expected 1 object, got %d", len(objs))
 		}
@@ -84,15 +85,35 @@ func TestSpanObjects(t *testing.T) {
 	})
 
 	t.Run("opaque background forces full alpha", func(t *testing.T) {
-		objs := spanObjects(DecoratedSpan{Kind: SpanBackground, Color: blue, Opaque: true}, rect)
+		objs := spanObjects(DecoratedSpan{Kind: SpanBackground, Color: blue, Opaque: true}, rect, 1)
 		r := objs[0].(*canvas.Rectangle)
 		if _, _, _, a := r.FillColor().RGBA(); a != 0xffff {
 			t.Errorf("opaque background should be fully opaque, got alpha %d", a>>8)
 		}
 	})
 
+	t.Run("opaque background covers the pixels around the text", func(t *testing.T) {
+		for _, scale := range []float32{0.8, 1, 1.3, 2, 3} {
+			at := spanObjects(DecoratedSpan{Kind: SpanBackground, Opaque: true}, rect, scale)[0]
+			left, top := (rect.Pos.X-at.Position().X)*scale, (rect.Pos.Y-at.Position().Y)*scale
+			right := (at.Position().X + at.Size().Width - rect.Pos.X - rect.Size.Width) * scale
+			bottom := (at.Position().Y + at.Size().Height - rect.Pos.Y - rect.Size.Height) * scale
+			for side, px := range map[string]float32{"left": left, "right": right} {
+				if px < 2.5 || px > 2.5+scale {
+					t.Errorf("scale %v: %v pixels on the %s, want 2.5 and a little", scale, px, side)
+				}
+			}
+			if min(top, bottom) < 1.49 || max(top, bottom) > 1.51 {
+				t.Errorf("scale %v: %v pixels above and %v below, want 1.5", scale, top, bottom)
+			}
+		}
+		if at := spanObjects(DecoratedSpan{Kind: SpanBackground}, rect, 1)[0]; at.Position() != rect.Pos || at.Size() != rect.Size {
+			t.Errorf("a translucent background is %v at %v, want the range's own %v", at.Size(), at.Position(), rect)
+		}
+	})
+
 	t.Run("box strokes without filling", func(t *testing.T) {
-		objs := spanObjects(DecoratedSpan{Kind: SpanBox, Color: blue}, rect)
+		objs := spanObjects(DecoratedSpan{Kind: SpanBox, Color: blue}, rect, 1)
 		r := objs[0].(*canvas.Rectangle)
 		if r.StrokeWidth() <= 0 || r.StrokeColor() == nil {
 			t.Error("box should have a stroke")
@@ -100,14 +121,14 @@ func TestSpanObjects(t *testing.T) {
 	})
 
 	t.Run("strike-through is a line", func(t *testing.T) {
-		objs := spanObjects(DecoratedSpan{Kind: SpanStrikeThrough, Color: blue}, rect)
+		objs := spanObjects(DecoratedSpan{Kind: SpanStrikeThrough, Color: blue}, rect, 1)
 		if _, ok := objs[0].(*canvas.Line); !ok {
 			t.Fatalf("expected *canvas.Line, got %T", objs[0])
 		}
 	})
 
 	t.Run("nil color falls back to default", func(t *testing.T) {
-		objs := spanObjects(DecoratedSpan{Kind: SpanBackground}, rect)
+		objs := spanObjects(DecoratedSpan{Kind: SpanBackground}, rect, 1)
 		r := objs[0].(*canvas.Rectangle)
 		if r.FillColor() != color.Color(defaultSpanColor) {
 			t.Error("nil span color should fall back to defaultSpanColor")
@@ -196,5 +217,29 @@ func TestApplyHighlighter_RichRunPassthrough(t *testing.T) {
 	}
 	if r.UnderlineColor != color.Color(red) {
 		t.Error("underline color not passed through")
+	}
+}
+
+// The box over a redacted range is given in pixels of the canvas it is on (#2276).
+func TestRedactionBox_KnowsTheScale(t *testing.T) {
+	test.NewTempApp(t)
+	for _, scale := range []float32{1, 2} {
+		e := NewEditor()
+		e.SetText("key = secret")
+		w := test.NewTempWindow(t, e)
+		w.Canvas().(test.WindowlessCanvas).SetScale(scale)
+		w.Resize(geo.NewSize(400, 300))
+		test.Frame(w.Canvas())
+		secret := TextRange{StartCol: 6, EndCol: 12}
+		e.SetRedactions([]TextRange{secret})
+		test.Frame(w.Canvas())
+
+		text := e.RangeRects(secret)[0]
+		want := covering(text, scale)
+		objects := test.WidgetRenderer(e.decOverlay).Objects()
+		box := objects[len(objects)-1]
+		if box.Position() != want.Pos || box.Size() != want.Size {
+			t.Errorf("scale %v: the box is %v at %v, want %v", scale, box.Size(), box.Position(), want)
+		}
 	}
 }
