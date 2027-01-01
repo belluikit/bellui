@@ -1,0 +1,90 @@
+name: speech probe (throwaway, #2022)
+on:
+  push:
+    branches: [tmp/2022-speech]
+permissions:
+  contents: read
+jobs:
+  nvda:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-go@v7
+        with: {go-version: stable}
+      - name: Build new and old
+        shell: bash
+        env: {CGO_LDFLAGS: "", CGO_CFLAGS: ""}
+        run: |
+          go build -tags accessibility -o new.exe ./hack/selprobe
+          git checkout 328ecea9efd55eb1561c199d1f7c4b5a08606b2d -- internal/driver/glfw/accessibility_windows.c
+          go build -tags accessibility -o old.exe ./hack/selprobe
+      - name: NVDA
+        shell: pwsh
+        run: |
+          curl.exe -fsSL -o nvda_setup.exe https://download.nvaccess.org/releases/2026.1.1/nvda_2026.1.1.exe
+          Start-Process .\nvda_setup.exe -ArgumentList '--create-portable-silent','--portable-path',"$PWD\nvda",'--minimal' -Wait
+          Get-ChildItem nvda\nvda.exe
+          Add-Type 'using System;using System.Runtime.InteropServices;public class N{[DllImport("user32.dll")]public static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();}'
+          $cfg = "$PWD\cfg"; $plug = "$cfg\scratchpad\globalPlugins\speechcapture"
+          New-Item -ItemType Directory -Force $plug | Out-Null
+          Copy-Item hack\a11yprobe\windows\speechcapture\__init__.py $plug
+          "schemaVersion = 13`n[development]`n`tenableScratchpadDir = True`n[general]`n`tshowWelcomeDialogAtStartup = False`n`taskToExit = False`n`tplayStartAndExitSounds = False`n[update]`n`tautoCheck = False`n[speech]`n`tsynth = silence`n" | Set-Content "$cfg\nvda.ini" -Encoding ascii
+          foreach ($v in 'old','new') {
+            $env:NVDA_SPEECH_LOG = "$PWD\$v.speech"
+            Start-Process nvda\nvda.exe -ArgumentList '-c',$cfg,'--minimal'
+            Start-Sleep 10
+            $p = Start-Process ".\$v.exe" -PassThru -RedirectStandardOutput "$v.marks" -RedirectStandardError "$v.err"
+            Start-Sleep 6
+            $p.Refresh(); $ok = [N]::SetForegroundWindow($p.MainWindowHandle)
+            Write-Host "$v foreground: $ok $([N]::GetForegroundWindow() -eq $p.MainWindowHandle)"
+            $p.WaitForExit(70000) | Out-Null
+            Stop-Process -Name nvda -Force; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+            Write-Host "######## $v"
+            (Get-Content "$v.speech"), (Get-Content "$v.marks") | ForEach-Object { $_ } | Where-Object { $_ -match '^\d+\t' } | Sort-Object { [long]($_ -split "`t")[0] } | ForEach-Object { $f = $_ -split "`t",3; "RESULT $($f[1]) $($f[2])" }
+            Get-Content "$v.err" -Tail 5
+          }
+  voiceover:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-go@v7
+        with: {go-version: stable}
+      - name: Build new and old
+        run: |
+          go build -tags accessibility -o new ./hack/selprobe
+          git checkout 328ecea9efd55eb1561c199d1f7c4b5a08606b2d -- internal/driver/glfw/accessibility_darwin.m
+          go build -tags accessibility -o old ./hack/selprobe
+      - name: VoiceOver
+        run: |
+          csrutil status
+          printf a | sudo tee /private/var/db/Accessibility/.VoiceOverAppleScriptEnabled >/dev/null
+          G="$HOME/Library/Group Containers/group.com.apple.VoiceOver/Library/Preferences/com.apple.VoiceOver4/default"
+          for d in com.apple.VoiceOver4/default "$G"; do
+            defaults write "$d" SCREnableAppleScript -bool true || true
+            defaults write "$d" SCRShouldAnnounceKeyCommands -bool false || true
+          done
+          defaults write com.apple.VoiceOverTraining doNotShowSplashScreen -bool true
+          cat > listen.js <<'J'
+          ObjC.import('Foundation');
+          const vo = Application('VoiceOver'); let last = null, err = 0;
+          const end = Date.now() + 52000;
+          while (Date.now() < end) {
+            let s; try { s = vo.lastPhrase.content(); } catch (e) { s = 'ERR ' + e; if (++err > 30) break; }
+            if (s !== last) { last = s; $.NSFileHandle.fileHandleWithStandardOutput.writeData($(Date.now() + '\tSPEAK\t' + String(s).replace(/\n/g, ' ') + '\n').dataUsingEncoding(4)); }
+            delay(0.05);
+          }
+          J
+          for v in old new; do
+            /System/Library/CoreServices/VoiceOver.app/Contents/MacOS/VoiceOverStarter & sleep 8
+            ./$v > $v.marks 2> $v.err & P=$!; sleep 5
+            osascript -e 'tell application "System Events" to set frontmost of (first process whose unix id is '$P') to true' || true
+            osascript -l JavaScript listen.js > $v.speech 2>&1 || true
+            wait $P || true
+            echo "######## $v"; cat $v.speech $v.marks | sort -n | awk -F'\t' '{print "RESULT", $2, $3, $1%1000000}'; tail -5 $v.err
+            pkill -x VoiceOver || true; sleep 3
+          done
+          screencapture -x shot.png || true
