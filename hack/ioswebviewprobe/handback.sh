@@ -5,6 +5,10 @@
 #   bellui package -os iossimulator --app-id io.bellui.ioswebviewprobe   (in this directory)
 #   hack/ioswebviewprobe/handback.sh ioswebviewprobe.app [rounds]
 #
+# The simulator loses none even without the fix for #2302, where an iPad lost 13 of 60.
+# So run it on a device before a change of the focus code goes in: launch the probe
+# there with devicectl, and the tap driver with an .xctestrun made for a device.
+#
 # UDID picks a simulator (default: the first one booted).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)

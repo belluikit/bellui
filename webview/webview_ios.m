@@ -159,6 +159,7 @@ static UIView *belluiFindFirstResponder(UIView *view) {
 @property(retain) BelluiWebViewClip *clip; // set on main once built
 @property(assign) uint64_t token;
 @property(assign) BOOL shadowFocus;
+@property(assign) int focusAsks; // focus requests that have not run yet; @synchronized
 @property(assign) BOOL shadowCanGoBack;
 @property(assign) BOOL shadowCanGoForward;
 @end
@@ -325,12 +326,41 @@ void belluiWebViewNavigateDecided(uintptr_t decision, bool allow) {
 @implementation BelluiWebViewHandle
 @end
 
+// belluiAskFocus records a focus request that is about to be queued. HasFocus
+// answers with what was asked for until the request has run. The host asks again
+// on the next frame, which can come first, and the old answer reads there as the
+// page having just taken the focus: the host then unfocused the Entry the focus
+// was being given to (#2302, as on Android in #2280).
+static void belluiAskFocus(BelluiWebViewHandle *h, BOOL take) {
+    @synchronized(h) {
+        [h setFocusAsks:[h focusAsks] + 1];
+        [h setShadowFocus:take];
+    }
+}
+
+// belluiFocusAskDone is called when a request has run.
+static void belluiFocusAskDone(BelluiWebViewHandle *h) {
+    @synchronized(h) {
+        [h setFocusAsks:[h focusAsks] - 1];
+    }
+}
+
+// belluiSawFocus records the focus as it was found. A request still waiting has
+// the last word.
+static void belluiSawFocus(BelluiWebViewHandle *h, BOOL focused) {
+    @synchronized(h) {
+        if ([h focusAsks] == 0) {
+            [h setShadowFocus:focused];
+        }
+    }
+}
+
 // belluiRefreshShadows re-reads the queryable state on the main thread.
 static void belluiRefreshShadows(BelluiWebViewHandle *h) {
     BelluiWebViewClip *clip = [h clip];
     WKWebView *web = [clip webView];
     if (!web) {
-        [h setShadowFocus:NO];
+        belluiSawFocus(h, NO);
         [h setShadowCanGoBack:NO];
         [h setShadowCanGoForward:NO];
         return;
@@ -342,7 +372,7 @@ static void belluiRefreshShadows(BelluiWebViewHandle *h) {
         [responder resignFirstResponder];
         responder = belluiFindFirstResponder(web);
     }
-    [h setShadowFocus:responder != nil];
+    belluiSawFocus(h, responder != nil);
     [h setShadowCanGoBack:[web canGoBack]];
     [h setShadowCanGoForward:[web canGoForward]];
 }
@@ -625,8 +655,10 @@ bool belluiWebViewTakeFocus(void *handle) {
     if (![h clip]) {
         return false;
     }
+    belluiAskFocus(h, YES);
     dispatch_async(dispatch_get_main_queue(), ^{
         [[[h clip] webView] becomeFirstResponder];
+        belluiFocusAskDone(h);
         belluiRefreshShadows(h);
     });
     // Optimistic, like the Android backend's shadow state: the poll corrects
@@ -639,6 +671,7 @@ bool belluiWebViewResignFocus(void *handle) {
         return false;
     }
     BelluiWebViewHandle *h = (BelluiWebViewHandle *)handle;
+    belluiAskFocus(h, NO);
     dispatch_async(dispatch_get_main_queue(), ^{
         // Resign whichever view inside the web view actually holds it —
         // WKWebView installs its own content view, so resigning the WKWebView
@@ -653,6 +686,7 @@ bool belluiWebViewResignFocus(void *handle) {
         // bellui's own keyboard input goes through BelluiTextInputView, which
         // claims the responder only while an entry is focused. Claiming it
         // here would raise the software keyboard with nothing being edited.
+        belluiFocusAskDone(h);
         belluiRefreshShadows(h);
     });
     return true;
