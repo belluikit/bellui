@@ -15,6 +15,7 @@ import (
 	internalapp "github.com/belluikit/bellui/v2/internal/app"
 	internalclipboard "github.com/belluikit/bellui/v2/internal/clipboard"
 	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/internal/thread"
 )
 
 // Web (wasm/js) drag-out via the browser's HTML5 Drag and Drop API (pre-rebrand tracker #857).
@@ -57,16 +58,17 @@ func installNativeDragOut(w *window) {
 	// decides whether the following mousemove starts a native drag — so it is the
 	// only place we can arm draggable in time. glfw-js delivers its own mouse
 	// events asynchronously (runOnMainAsync), which is too late.
-	w.listen(canvasEl, "mousedown", func(ev js.Value) { armDragOut(w, canvasEl, []js.Value{ev}) })
+	// It listens in the capture phase to come before glfw-js's own listener, which
+	// in a mounted widget is on the canvas too.
+	w.listen(canvasEl, "mousedown", func(ev js.Value) { armDragOut(w, canvasEl, []js.Value{ev}) }, true)
 	w.listen(canvasEl, "dragstart", func(ev js.Value) { onDragStart(canvasEl, []js.Value{ev}) })
 	w.listen(canvasEl, "dragend", func(ev js.Value) { onDragEnd(canvasEl, []js.Value{ev}) })
 }
 
 // armDragOut hit-tests the bellui tree at the pointer and arms a native drag when
 // the deepest draggable implements desktop.DragOutProvider. It runs
-// synchronously in the DOM mousedown callback; the hit-test is pure computation
-// (no channel ops) so it is safe to run inline on the single-threaded web
-// runtime without the runOnMainAsync deadlock the async callbacks avoid (pre-rebrand tracker #113).
+// synchronously in the DOM mousedown callback, so the hit-test only looks
+// (askTree).
 func armDragOut(w *window, canvasEl js.Value, args []js.Value) {
 	// Default to not-a-drag-source so ordinary in-canvas drags are untouched.
 	canvasEl.Set("draggable", false)
@@ -80,17 +82,23 @@ func armDragOut(w *window, canvasEl js.Value, args []js.Value) {
 		return
 	}
 
-	pos := clientToBellui(w, ev)
+	var obj core.CanvasObject
 	// Find the deepest event.Draggable under the pointer; only arm a native drag
 	// when that top-most draggable is itself a DragOutProvider — so a plain
 	// draggable sitting over a provider still gets its in-canvas drag.
-	obj, _, _ := w.findObjectAtPositionMatching(w.canvas, pos, func(o core.CanvasObject) bool {
-		_, ok := o.(event.Draggable)
-		return ok
+	askTree(func() {
+		obj, _, _ = w.findObjectAtPositionMatching(w.canvas, clientToBellui(w, ev), func(o core.CanvasObject) bool {
+			_, ok := o.(event.Draggable)
+			return ok
+		})
 	})
 	if p, ok := obj.(desktop.DragOutProvider); ok {
 		dragOut.provider = p
 		canvasEl.Set("draggable", true)
+		// glfw-js cancels every press, and the browser starts no drag from a
+		// cancelled one. This comes before its listener (installNativeDragOut), so
+		// make this press one that can't be cancelled.
+		ev.Set("preventDefault", js.Global().Get("Function").New())
 	}
 }
 
@@ -113,7 +121,11 @@ func onDragStart(canvasEl js.Value, args []js.Value) {
 		return
 	}
 	ev := args[0]
-	data, ok := dragOut.provider.DragOutData()
+	var data desktop.DragData
+	var ok bool
+	// This is the app's code, which may use widgets as anywhere else. Off the main
+	// goroutine that would wait for it, and the browser waits for this (#2349).
+	thread.AsMain(func() { data, ok = dragOut.provider.DragOutData() })
 	dragOut.provider = nil
 	if !ok {
 		canvasEl.Set("draggable", false)
@@ -142,7 +154,9 @@ func onDragStart(canvasEl js.Value, args []js.Value) {
 	// the drag ghost, not as a droppable image flavor (browser limit).
 	img := data.Image
 	if img == nil && data.DragImageObject != nil {
-		img = renderDragGhost(data.DragImageObject)
+		// All of it is laid out and drawn here, and nothing else is: a capture
+		// brings every widget that waits for it up to date (askTree).
+		askTree(func() { img = renderDragGhost(data.DragImageObject) })
 	}
 	if img != nil {
 		if el, iw, ih := imageToCanvasElement(img); el.Truthy() {
@@ -158,6 +172,13 @@ func onDragStart(canvasEl js.Value, args []js.Value) {
 // payload's OnCompleted on the main goroutine, then clears the drag state.
 func onDragEnd(canvasEl js.Value, args []js.Value) {
 	canvasEl.Set("draggable", false)
+	if len(args) > 0 {
+		// The browser keeps the release for itself, so the button stayed down here.
+		canvasEl.Call("dispatchEvent", js.Global().Get("MouseEvent").New("mouseup", map[string]any{
+			"button": 0, "bubbles": true, "cancelable": true,
+			"clientX": args[0].Get("clientX"), "clientY": args[0].Get("clientY"),
+		}))
+	}
 	if !dragOut.active {
 		dragOut.provider = nil
 		return

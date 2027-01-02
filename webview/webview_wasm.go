@@ -237,7 +237,7 @@ func (w *WebView) attachRaw(win bellui.Window) error {
 
 	w.onReply = js.FuncOf(func(_ js.Value, args []js.Value) any {
 		if len(args) > 0 {
-			w.sandboxMessage(args[0])
+			bellui.Do(func() { w.sandboxMessage(args[0]) })
 		}
 		return nil
 	})
@@ -246,7 +246,7 @@ func (w *WebView) attachRaw(win bellui.Window) error {
 	if w.shim != "" {
 		w.onWindowMessage = js.FuncOf(func(_ js.Value, args []js.Value) any {
 			if len(args) > 0 {
-				w.pageMessage(args[0])
+				bellui.Do(func() { w.pageMessage(args[0]) })
 			}
 			return nil
 		})
@@ -283,6 +283,11 @@ func (w *WebView) destroyRaw() {
 }
 
 // ---- page callbacks ----
+//
+// The browser calls these on a goroutine of its own and goes on only when they
+// return. What they tell the app is posted to the main goroutine, as the app's
+// callbacks use widgets, and one that waited for the main goroutine here would hang
+// the page (#2349).
 
 // frameLoaded runs when the frame's document has finished loading. It is both
 // where the bridge shim is (re)installed — so it survives navigation, exactly
@@ -299,7 +304,12 @@ func (w *WebView) frameLoaded() {
 			bellui.LogError("webview: bridge unavailable for cross-origin content", err)
 		}
 	}
-	w.deliverLoad(LoadStateComplete, w.currentURL(), "")
+	url := w.currentURL()
+	bellui.Do(func() {
+		if w.frame.Truthy() { // not destroyed meanwhile
+			w.deliverLoad(LoadStateComplete, url, "")
+		}
+	})
 }
 
 // pageMessage handles a window "message" event, which is how the page-side shim
@@ -309,6 +319,9 @@ func (w *WebView) pageMessage(event js.Value) {
 	// post one. Only our own frame's are ours: without this check another frame
 	// could impersonate the page and reach the app's Handle functions with an
 	// origin it does not have.
+	if !w.frame.Truthy() {
+		return // destroyed meanwhile
+	}
 	if src := event.Get("source"); !src.Truthy() || !src.Equal(w.frame.Get("contentWindow")) {
 		return
 	}

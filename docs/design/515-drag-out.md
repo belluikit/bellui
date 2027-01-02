@@ -150,6 +150,11 @@ instead: on mousedown it hit-tests the bellui tree, and if the deepest
 the canvas element draggable for that gesture; `dragstart` then pulls
 `DragOutData()` into `dataTransfer`, and `dragend` reports the outcome.
 
+Two things the browser needs for it (#2349). glfw-js cancels every press, and a
+cancelled press starts no drag, so the one on a drag source is made uncancellable.
+And the browser keeps the release that ends the drag for itself, so `dragend` sends
+the canvas a `mouseup`.
+
 ## Threading & lifecycle
 
 - Called on the main goroutine from `Dragged`. macOS/Wayland are non-blocking

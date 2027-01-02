@@ -19,7 +19,6 @@ import (
 	"github.com/belluikit/bellui/v2/internal/gpu"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
-	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/belluikit/glfw-js"
@@ -312,8 +311,14 @@ func (w *window) createViewport(width, height int) (*glfw.Window, error) {
 	if err != nil {
 		return nil, err
 	}
-	v.SetTabCallback(w.tabLeaves)
-	v.SetWheelCallback(w.usesWheel)
+	v.SetTabCallback(func(back bool) (leaves bool) {
+		askTree(func() { leaves = w.tabLeaves(back) })
+		return leaves
+	})
+	v.SetWheelCallback(func(x, y, xoff, yoff float64) (used bool) {
+		askTree(func() { used = w.usesWheel(x, y, xoff, yoff) })
+		return used
+	})
 	v.SetOutsideCallback(func() { runOnMainAsync(w.pressedOutside) })
 	return v, nil
 }
@@ -331,8 +336,7 @@ func (w *window) pageChanged() {
 
 // tabLeaves reports whether Tab, or with back Shift+Tab, goes on to what
 // follows the canvas on the page. It runs inside the browser's key event, as
-// the browser moves its focus right after. The main goroutine waits for
-// something meanwhile, so what is read here is not in the middle of a change.
+// the browser moves its focus right after. Call it in askTree.
 func (w *window) tabLeaves(back bool) bool {
 	c := w.canvas
 	if c.blockingOverlay() != nil {
@@ -387,7 +391,9 @@ func (w *window) shareSwipes(canvas js.Value) {
 	w.listen(canvas, "touchmove", func(ev js.Value) {
 		if !decided {
 			decided = true
-			ours = ev.Get("touches").Length() > 1 || w.usesSwipe(origin, at(ev), pointer)
+			askTree(func() {
+				ours = ev.Get("touches").Length() > 1 || w.usesSwipe(origin, at(ev), pointer)
+			})
 		}
 		if ours && ev.Get("cancelable").Bool() {
 			ev.Call("preventDefault")
@@ -396,13 +402,8 @@ func (w *window) shareSwipes(canvas js.Value) {
 }
 
 // usesSwipe reports whether a finger that went from one point to the other
-// drags or scrolls something of the widget's.
+// drags or scrolls something of the widget's. Call it in askTree.
 func (w *window) usesSwipe(from, to geo.Position, pointer int) bool {
-	// The browser waits for the answer and this is not the main goroutine, so a
-	// widget redrawn here waited for the main loop, which hung the app (#2242).
-	// Nothing is brought up to date: the finger is on what was drawn last.
-	tree.Begin()
-	defer tree.End()
 	w.ensureTouchHandler() // main may not have come to the first touch yet
 	delta := geo.NewDelta(to.X-from.X, to.Y-from.Y)
 	return w.touch.DragUsed(from, delta, pointer) || w.scrollsAt(from, delta, event.ScrollSourceTouch)
@@ -410,7 +411,7 @@ func (w *window) usesSwipe(from, to geo.Position, pointer int) bool {
 
 // usesWheel reports whether something under the pointer scrolls with a turn of
 // the wheel. Any other turn is the page's. As tabLeaves, it runs inside the
-// browser's event.
+// browser's event. Call it in askTree.
 func (w *window) usesWheel(x, y, xoff, yoff float64) bool {
 	pos := geo.NewPos(scale.ToBelluiCoordinate(w.canvas, int(x)), scale.ToBelluiCoordinate(w.canvas, int(y)))
 	return w.scrollsAt(pos, wheelDelta(xoff, yoff), event.ScrollSourceMouseWheel)
