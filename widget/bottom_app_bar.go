@@ -146,7 +146,7 @@ func (b *BottomAppBar) CreateRenderer() core.WidgetRenderer {
 		bg:           bg,
 		bar:          b,
 	}
-	r.row.shown = func() []*IconButton { return r.actionBtns }
+	r.row.Shown = func() []*IconButton { return r.actionBtns }
 	r.Refresh() // populates the buttons and FAB from the bar
 	return r
 }

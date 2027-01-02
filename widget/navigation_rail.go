@@ -191,6 +191,8 @@ func (n *NavigationRail) CreateRenderer() core.WidgetRenderer {
 		bg:           bg,
 		rail:         n,
 	}
+	r.row.Shown = func() []*navRailItemWidget { return r.items }
+	r.row.Chosen = func() (*navRailItemWidget, bool) { return itemAt(r.items, n.selected) }
 	r.Refresh() // populates the item widgets from Items
 	return r
 }
@@ -198,6 +200,7 @@ func (n *NavigationRail) CreateRenderer() core.WidgetRenderer {
 type navRailItemWidget struct {
 	DisableableWidget
 	pressTarget
+	internalWidget.RowFocus[*navRailItemWidget]
 	item      *NavigationRailItem
 	selected  bool
 	showLabel bool
@@ -205,6 +208,12 @@ type navRailItemWidget struct {
 }
 
 func (w *navRailItemWidget) Tapped(ev *event.PointEvent) {
+	dropFocus(w)
+	w.pick(ev)
+}
+
+// pick selects the destination. ev is nil for a press that is not a tap.
+func (w *navRailItemWidget) pick(ev *event.PointEvent) {
 	if w.onTap != nil && !w.Disabled() {
 		internalWidget.TapPress(&w.pressTarget, ev)
 		w.onTap()
@@ -254,7 +263,7 @@ func (w *navRailItemWidget) AccessibleActions() []core.AccessibleAction {
 // PerformAccessibleAction selects the destination like a tap would.
 func (w *navRailItemWidget) PerformAccessibleAction(name string) {
 	if name == core.ActionSelect {
-		w.Tapped(nil)
+		w.pick(nil)
 	}
 }
 
@@ -354,6 +363,10 @@ func (r *navRailItemRenderer) Refresh() {
 		r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	}
 
+	if r.item.HasFocus {
+		r.indicator.SetFillColor(blendColor(r.indicator.FillColor(), theme.StateLayerFocus(th.Color(iconColor, v))))
+	}
+
 	r.indicator.Refresh()
 	setColoredIcon(r.icon, r.item.item.Icon, iconColor)
 	r.label.Refresh()
@@ -365,6 +378,7 @@ type navRailRenderer struct {
 	internalWidget.BaseRenderer
 	bg    *canvas.Rectangle
 	items []*navRailItemWidget
+	row   focusRow[*navRailItemWidget]
 	rail  *NavigationRail
 }
 
@@ -435,6 +449,7 @@ func (r *navRailRenderer) updateItems() {
 					rail.Refresh()
 				},
 			}
+			w.RowFocus = navFocus(&r.row, w, func() { w.pick(nil) })
 			w.ExtendBaseWidget(w)
 			r.items = append(r.items, w)
 			continue
@@ -448,4 +463,5 @@ func (r *navRailRenderer) updateItems() {
 		objects = append(objects, item)
 	}
 	r.SetObjects(objects)
+	r.row.ItemsChanged(r.rail.super())
 }

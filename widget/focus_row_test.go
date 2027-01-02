@@ -19,9 +19,9 @@ import (
 func rowButtonsOf(bar core.Widget) []*IconButton {
 	switch r := cache.Renderer(bar).(type) {
 	case *topAppBarRenderer:
-		return r.row.shown()
+		return r.row.Shown()
 	case *bottomAppBarRenderer:
-		return r.row.shown()
+		return r.row.Shown()
 	}
 	return nil
 }

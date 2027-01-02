@@ -210,7 +210,7 @@ func (t *TopAppBar) CreateRenderer() core.WidgetRenderer {
 		title:        title,
 		bar:          t,
 	}
-	r.row.shown = r.rowButtons
+	r.row.Shown = r.rowButtons
 	r.overflowBtn = newRowButton(&r.row, theme.MoreVerticalIcon(), r.showOverflow)
 	r.overflowBtn.SetAccessibilityLabel(lang.L("More options"))
 	r.Refresh() // builds the other buttons

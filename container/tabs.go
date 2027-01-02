@@ -592,6 +592,7 @@ var (
 type tabButton struct {
 	widget.DisableableWidget
 	intwidget.PressTarget
+	intwidget.RowFocus[*tabButton]
 	hovered       bool
 	icon          bellui.Resource
 	iconPosition  buttonIconPosition
@@ -607,6 +608,42 @@ type tabButton struct {
 // belongsTo reports whether b was made for t. A tab moved here from other tabs
 // brings their button, which selects there and may be hidden in their overflow.
 func (b *tabButton) belongsTo(t baseTabs) bool { return b != nil && b.tabs == t }
+
+// newTabButton creates the button of a tab of t. row is the row of t's buttons, and
+// closed is nil for a tab the user cannot close.
+func newTabButton(t baseTabs, row *intwidget.FocusRow[*tabButton], tapped, closed func()) *tabButton {
+	b := &tabButton{onTapped: tapped, onClosed: closed, tabs: t}
+	b.RowFocus = intwidget.RowFocus[*tabButton]{Row: row, Item: b, Press: func() { b.activate(nil) }}
+	b.ExtendBaseWidget(b)
+	return b
+}
+
+// setUpTabRow makes the tabs in t's bar one stop for Tab, which comes to the
+// selected one. The arrow keys move the focus alone, and Space selects (#2352).
+func setUpTabRow(t baseTabs, row *intwidget.FocusRow[*tabButton]) {
+	takesFocus := func(ti *TabItem) bool {
+		return ti.button.belongsTo(t) && ti.button.Visible() && !ti.Disabled()
+	}
+	row.Shown = func() []*tabButton {
+		var shown []*tabButton
+		if a, ok := t.(*AppTabs); ok && a.hideTabBar {
+			return nil
+		}
+		for _, ti := range t.tabItems() {
+			if takesFocus(ti) {
+				shown = append(shown, ti.button)
+			}
+		}
+		return shown
+	}
+	row.Chosen = func() (*tabButton, bool) {
+		ti := selected(t)
+		if ti == nil || !takesFocus(ti) {
+			return nil, false
+		}
+		return ti.button, true
+	}
+}
 
 func (b *tabButton) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
@@ -627,12 +664,8 @@ func (b *tabButton) CreateRenderer() core.WidgetRenderer {
 	label.SetTextStyle(style)
 
 	close := &tabCloseButton{
-		parent: b,
-		onTapped: func() {
-			if f := b.onClosed; f != nil {
-				f()
-			}
-		},
+		parent:   b,
+		onTapped: b.close,
 	}
 	close.ExtendBaseWidget(close)
 	close.Hide()
@@ -680,6 +713,29 @@ func (b *tabButton) HoverOut() {
 }
 
 func (b *tabButton) Tapped(ev *event.PointEvent) {
+	intwidget.DropFocus(b)
+	b.activate(ev)
+}
+
+// TypedKey selects the tab on Space and closes it on Delete and Backspace, if the
+// user can close it. The arrow keys, Home and End move the focus between the tabs.
+func (b *tabButton) TypedKey(ev *event.KeyEvent) {
+	if ev.Name == event.KeyDelete || ev.Name == event.KeyBackspace {
+		b.close()
+		return
+	}
+	b.RowFocus.TypedKey(ev)
+}
+
+// close closes the tab, if the user can close it.
+func (b *tabButton) close() {
+	if b.onClosed != nil && !b.inert() {
+		b.onClosed()
+	}
+}
+
+// activate selects the tab. ev is nil for a press that is not a tap.
+func (b *tabButton) activate(ev *event.PointEvent) {
 	if b.inert() {
 		return
 	}
@@ -721,15 +777,23 @@ func (b *tabButton) AccessibleState() core.AccessibleState {
 	return state
 }
 
-// AccessibleActions returns the "select" action.
+// AccessibleActions returns the "select" action, and "delete" for a tab that the
+// user can close.
 func (b *tabButton) AccessibleActions() []core.AccessibleAction {
-	return []core.AccessibleAction{{Name: core.ActionSelect, Description: "Select this tab"}}
+	actions := []core.AccessibleAction{{Name: core.ActionSelect, Description: "Select this tab"}}
+	if b.onClosed != nil {
+		actions = append(actions, core.AccessibleAction{Name: core.ActionDelete, Description: "Close this tab"})
+	}
+	return actions
 }
 
-// PerformAccessibleAction selects the tab like a tap would.
+// PerformAccessibleAction selects the tab like a tap would, or closes it.
 func (b *tabButton) PerformAccessibleAction(name string) {
-	if name == core.ActionSelect {
-		b.Tapped(nil)
+	switch name {
+	case core.ActionSelect:
+		b.activate(nil)
+	case core.ActionDelete:
+		b.close()
 	}
 }
 
@@ -829,8 +893,17 @@ func (r *tabButtonRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	inert := r.button.inert()
-	if r.button.hovered && !inert {
-		r.background.SetFillColor(th.Color(theme.ColorNameHover, v))
+	focused := r.button.HasFocus && !inert
+	if focused || (r.button.hovered && !inert) {
+		fill := th.Color(theme.ColorNameHover, v)
+		if focused {
+			content := theme.ColorNameForeground
+			if r.button.importance == widget.HighImportance {
+				content = theme.ColorNamePrimary
+			}
+			fill = theme.StateLayerFocus(th.Color(content, v))
+		}
+		r.background.SetFillColor(fill)
 		r.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 		r.background.Show()
 	} else {
@@ -882,9 +955,10 @@ func (r *tabButtonRenderer) Refresh() {
 		r.icon.Hide()
 	}
 
-	// A disabled tab shows no close button on hover: it cannot be closed.
+	// A tab with the focus shows its close button, as one under the pointer does. A
+	// disabled one shows none: it cannot be closed.
 	// On mobile, where it always shows, it stays, drawn disabled.
-	if r.button.onClosed != nil && (isMobile(r.button.tabs) || (!inert && (r.button.hovered || r.close.hovered))) {
+	if r.button.onClosed != nil && (isMobile(r.button.tabs) || (!inert && (focused || r.button.hovered || r.close.hovered))) {
 		r.close.Show()
 	} else {
 		r.close.Hide()

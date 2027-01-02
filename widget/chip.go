@@ -333,7 +333,7 @@ func (c *Chip) activate(e *event.PointEvent) {
 // Since: 2.0
 func (c *Chip) FocusGained() {
 	if c.row != nil {
-		c.row.last = c
+		c.row.Gained(c)
 	}
 	c.focused = true
 	c.Refresh()
@@ -343,6 +343,9 @@ func (c *Chip) FocusGained() {
 //
 // Since: 2.0
 func (c *Chip) FocusLost() {
+	if c.row != nil {
+		c.row.Lost(c)
+	}
 	c.focused = false
 	c.Refresh()
 }
@@ -365,7 +368,7 @@ func (c *Chip) TypedKey(ev *event.KeyEvent) {
 		}
 	default:
 		if c.row != nil {
-			c.row.typedKey(c, ev.Name)
+			c.row.TypedKey(c, ev.Name)
 		}
 	}
 }
@@ -381,7 +384,7 @@ func (c *Chip) NotFocusable() bool { return !c.takesTap() && !c.hasDelete() }
 // chips.
 //
 // Since: 2.0
-func (c *Chip) SkippedByTab() bool { return c.row != nil && c.row.stop() != c }
+func (c *Chip) SkippedByTab() bool { return c.row != nil && c.row.Skips(c) }
 
 // takesTap reports whether a tap does anything.
 func (c *Chip) takesTap() bool {

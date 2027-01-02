@@ -90,7 +90,9 @@ type NavigationDrawer struct {
 	disabled  bool
 	list      *bellui.Container   // the shown drawer's header, destinations and dividers
 	rows      []*drawerItemWidget // the shown drawer's destinations
-	headerBox *drawerHeaderBox    // holds the header in the shown drawer
+	row       focusRow[*drawerItemWidget]
+	scroll    *internalWidget.Scroll // holds the list in the shown drawer
+	headerBox *drawerHeaderBox       // holds the header in the shown drawer
 	cascade   internalWidget.DisableCascade
 }
 
@@ -145,6 +147,16 @@ func (d *NavigationDrawer) syncDisabled() {
 // NewNavigationDrawer creates a navigation drawer.
 func NewNavigationDrawer(items []*NavigationDrawerItem, changed func(int)) *NavigationDrawer {
 	d := &NavigationDrawer{items: slices.Clone(items), onChanged: changed, modal: true}
+	d.row.Shown = func() []*drawerItemWidget { return d.rows }
+	d.row.Chosen = func() (*drawerItemWidget, bool) {
+		for _, row := range d.rows {
+			if row.index == d.selected {
+				return row, true
+			}
+		}
+		return nil, false
+	}
+	d.row.Reveal = func(w *drawerItemWidget) { internalWidget.ScrollToShow(d.scroll, w) }
 	d.ExtendBaseWidget(d)
 	return d
 }
@@ -475,7 +487,8 @@ func (d *NavigationDrawer) show(c core.Canvas, slide bool) {
 	d.canvas = c
 	d.hideNow()
 
-	d.headerBox = nil
+	d.headerBox, d.rows = nil, nil
+	d.row.Reset()
 	d.list = bellui.NewContainer(layout.NewVBoxLayout(), d.build()...)
 
 	atRight := d.opensAtRight(c)
@@ -485,6 +498,7 @@ func (d *NavigationDrawer) show(c core.Canvas, slide bool) {
 	x, top, size := d.place(c)
 	// Scroll so destination lists taller than the canvas remain reachable.
 	scroll := internalWidget.NewScroll(d.inset)
+	d.scroll = scroll
 	scroll.SetInert(d.Disabled) // a disabled drawer's list does not scroll
 
 	d.popUp = NewPopUp(scroll, c)
@@ -512,8 +526,8 @@ func (d *NavigationDrawer) show(c core.Canvas, slide bool) {
 }
 
 // build makes the rows of the shown drawer, and returns them with the dividers
-// and the header. It keeps the header's box while the header is the same, so that
-// a focus in it stays.
+// and the header. It keeps the header's box while the header is the same, and the
+// rows it has, so that a focus in them stays.
 func (d *NavigationDrawer) build() []core.CanvasObject {
 	var objects []core.CanvasObject
 	switch {
@@ -527,17 +541,27 @@ func (d *NavigationDrawer) build() []core.CanvasObject {
 		objects = append(objects, d.headerBox)
 	}
 
+	had := d.rows
 	d.rows = nil
 	for i, item := range d.items {
 		if item.IsDivider {
 			objects = append(objects, NewSeparator())
 			continue
 		}
-		row := newDrawerItemWidget(d, item, i)
+		row, ok := itemAt(had, len(d.rows))
+		if ok {
+			row.item, row.index = item, i
+			row.look()
+		} else {
+			row = newDrawerItemWidget(d, item, i)
+		}
 		d.rows = append(d.rows, row)
 		objects = append(objects, row)
 	}
 	d.syncDisabled()
+	if d.popUp != nil {
+		d.row.ItemsChanged(d.popUp)
+	}
 	return objects
 }
 
@@ -765,6 +789,7 @@ func (d *NavigationDrawer) Toggle(c core.Canvas) {
 type drawerItemWidget struct {
 	DisableableWidget
 	pressTarget
+	internalWidget.RowFocus[*drawerItemWidget]
 	drawer   *NavigationDrawer
 	item     *NavigationDrawerItem
 	index    int // in the drawer's items
@@ -784,8 +809,9 @@ func newDrawerItemWidget(d *NavigationDrawer, item *NavigationDrawerItem, index 
 		bg:    canvas.NewRectangle(color.Transparent),
 		icon:  canvas.NewImageFromResource(nil),
 		label: canvas.NewText("", color.Transparent),
-		onTap: func() { d.pick(index) },
 	}
+	w.onTap = func() { d.pick(w.index) }
+	w.RowFocus = navFocus(&d.row, w, func() { w.pick(nil) })
 	w.bg.SetCornerRadius(28)
 	w.icon.SetFillMode(canvas.ImageFillContain)
 	w.label.SetTextSize(14)
@@ -805,6 +831,9 @@ func (w *drawerItemWidget) look() {
 	fg, bg := theme.ColorNameOnSurfaceVariant, color.Color(color.Transparent)
 	if w.selected {
 		fg, bg = theme.ColorNameOnSecondaryContainer, th.Color(theme.ColorNameSecondaryContainer, v)
+	}
+	if w.HasFocus {
+		bg = blendColor(bg, theme.StateLayerFocus(th.Color(fg, v)))
 	}
 	w.bg.SetFillColor(bg)
 	w.label.SetText(w.item.Label)
@@ -830,6 +859,11 @@ func (w *drawerItemWidget) look() {
 }
 
 func (w *drawerItemWidget) Tapped(ev *event.PointEvent) {
+	w.pick(ev) // it closes the drawer, and the focus in it goes with that
+}
+
+// pick selects the destination. ev is nil for a press that is not a tap.
+func (w *drawerItemWidget) pick(ev *event.PointEvent) {
 	if w.onTap != nil && !w.Disabled() {
 		internalWidget.TapPress(&w.pressTarget, ev)
 		w.onTap()
@@ -889,7 +923,7 @@ func (w *drawerItemWidget) AccessibleActions() []core.AccessibleAction {
 // PerformAccessibleAction selects the destination like a tap would.
 func (w *drawerItemWidget) PerformAccessibleAction(name string) {
 	if name == core.ActionSelect {
-		w.Tapped(nil)
+		w.pick(nil)
 	}
 }
 
