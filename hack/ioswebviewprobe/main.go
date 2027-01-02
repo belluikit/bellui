@@ -23,6 +23,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -47,6 +49,10 @@ const page = `data:text/html,` +
 func main() {
 	a := app.NewWithID("com.trendvidia.ioswebviewprobe")
 	w := a.NewWindow("webview #75")
+	if rounds, _ := strconv.Atoi(os.Getenv("IOSWEBVIEWPROBE_HANDBACK")); rounds > 0 {
+		handback(w, rounds)
+		return
+	}
 
 	logLbl := widget.NewLabel("")
 	logLbl.SetWrapping(bellui.TextWrapWord)
