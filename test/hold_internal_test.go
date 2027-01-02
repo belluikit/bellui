@@ -3,6 +3,7 @@
 package test
 
 import (
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -108,4 +109,63 @@ func TestRunHeld_UnclearWait(t *testing.T) {
 	go func() { runHeld(func() {}); close(done) }()
 	<-done
 	assert.GreaterOrEqual(t, time.Since(start), unclearWait)
+}
+
+// The last look at the test comes when it can't pass the call any more, or it wakes up
+// in between (#2348).
+func TestRunUnless_LooksWhileTheTestIsHeld(t *testing.T) {
+	NewTempApp(t)
+	call := &heldCall{f: func() { t.Error("it ran though the test went on") }, done: make(chan struct{})}
+	held.calls = append(held.calls, call)
+	defer func() { held.calls = nil }()
+	assert.False(t, call.runUnless(func() bool {
+		assert.NotZero(t, doOwner.Load(), "a widget's method doesn't wait for the call")
+		if !assert.False(t, doMutex.TryLock(), "a frame doesn't wait for the call") {
+			doMutex.Unlock()
+		}
+		return true
+	}))
+	assert.Same(t, call, firstHeld(), "it keeps its place")
+	assert.Zero(t, doOwner.Load())
+
+	ran := false
+	call.f = func() { ran = true }
+	assert.True(t, call.runUnless(func() bool { return false }))
+	assert.True(t, ran)
+	<-call.done
+}
+
+// A call keeps its place until it runs. One that was taken off the list while the lock
+// was busy let a later call run first, and an app whose calls wait for each other hung.
+func TestSyncPoint_TakesACallWhenItRuns(t *testing.T) {
+	NewTempApp(t)
+	var order []int
+	calls := []*heldCall{}
+	for i := range 2 {
+		calls = append(calls, &heldCall{f: func() { order = append(order, i) }, done: make(chan struct{})})
+	}
+	held.calls = slices.Clone(calls)
+	doMutex.Lock() // another goroutine is looking
+	early := make(chan bool)
+	go func() {
+		time.Sleep(50 * time.Millisecond) // the test is at the lock by now
+		early <- firstHeld() != calls[0]
+	}()
+	go func() {
+		took := <-early
+		doMutex.Unlock()
+		early <- took
+	}()
+	syncPoint()
+	assert.False(t, <-early, "it was taken before it could run")
+	assert.Equal(t, []int{0, 1}, order)
+
+	// Nor does one that is not first, or that finds the lock busy, hold anything up.
+	held.calls = slices.Clone(calls)
+	defer func() { held.calls = nil }()
+	no := func() bool { t.Error("it looked"); return true }
+	assert.False(t, calls[1].runUnless(no), "not its turn")
+	doMutex.Lock()
+	assert.False(t, calls[0].runUnless(no), "another call runs")
+	doMutex.Unlock()
 }
