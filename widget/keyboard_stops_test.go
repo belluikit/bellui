@@ -417,7 +417,10 @@ func TestWheelPicker_Keyboard(t *testing.T) {
 			back, on, other := event.KeyUp, event.KeyDown, event.KeyRight
 			if o == Horizontal {
 				back, on, other = event.KeyLeft, event.KeyRight, event.KeyDown
-				assert.Greater(t, items[1].Position().X, items[0].Position().X, "the next item is at the right")
+				if rtl {
+					back, on = on, back
+				}
+				assert.Equal(t, rtl, items[1].Position().X < items[0].Position().X, "where the next item is")
 			}
 			mark := cache.Renderer(w).(*wheelPickerRenderer).focus
 
