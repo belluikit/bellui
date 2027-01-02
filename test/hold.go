@@ -41,8 +41,10 @@ func runHeld(f func()) {
 		return
 	}
 	if isTestGoroutine() {
-		syncPoint() // what came before goes first
-		doSerialized(f)
+		doSerialized(func() {
+			runAllHeld() // what came before goes first
+			f()
+		})
 		return
 	}
 
@@ -77,22 +79,26 @@ func runHeld(f func()) {
 	}
 }
 
+// The caller is inside doSerialized, and took c off the list there: taken before, a
+// later call could get the lock first and run ahead of it.
 func (c *heldCall) run() {
 	defer close(c.done) // also when it panics or ends the test
-	doSerialized(c.f)
+	c.f()
 }
 
-// runUnless runs c on the goroutine that made it, unless it is not its turn or the
-// test went on. It asks that once the test can no longer pass it: a test that woke up
-// after it was seen to wait ran at the same time as the call (#2348).
+// runUnless runs c on the goroutine that made it, unless it is not its turn, another
+// call runs or the test went on. It asks the last once the test can no longer pass it:
+// a test that woke up after it was seen to wait ran at the same time as the call (#2348).
 func (c *heldCall) runUnless(wentOn func() bool) (ran bool) {
-	doSerialized(func() {
-		if wentOn() || !takeHeld(c) {
-			return
+	// It doesn't wait for the lock. Out of turn it would only be in the way.
+	if firstHeld() != c || !doMutex.TryLock() {
+		return false
+	}
+	whileOwner(func() {
+		if !wentOn() && takeHeld(c) {
+			ran = true
+			c.run()
 		}
-		ran = true
-		defer close(c.done)
-		c.f()
 	})
 	return ran
 }
@@ -124,12 +130,16 @@ func syncPoint() {
 	if doOwner.Load() == thread.GoroutineID() || !isTestGoroutine() {
 		return
 	}
+	doSerialized(runAllHeld) // which also lets one that is running end
+}
+
+// runAllHeld runs the calls that wait, in order. The caller is inside doSerialized.
+func runAllHeld() {
 	for call := firstHeld(); call != nil; call = firstHeld() {
 		if takeHeld(call) {
 			call.run()
 		}
 	}
-	awaitRunning()
 }
 
 // published ends what starts with a syncPoint. A call that runs while the test waits

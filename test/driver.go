@@ -103,7 +103,12 @@ func doSerialized(f func()) {
 	}
 
 	doMutex.Lock()
-	doOwner.Store(gid)
+	whileOwner(f)
+}
+
+// whileOwner runs f for a caller that has just locked doMutex, and unlocks it.
+func whileOwner(f func()) {
+	doOwner.Store(thread.GoroutineID())
 	defer func() {
 		doOwner.Store(0)
 		doMutex.Unlock()
