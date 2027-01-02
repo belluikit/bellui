@@ -235,6 +235,13 @@ dbus-monitor --address "$A11Y" \
   "type='signal',interface='org.a11y.atspi.Event.Window'"
 ```
 
+`busctl` asks the app directly. Orca goes through libatspi, which asks for more first
+and can fail where `busctl` works (#2023). So walk the tree through it too:
+
+```sh
+python3 hack/a11yprobe/linux/walk.py <pid>     # ends with "PASS nodes: N"
+```
+
 The final **Orca speech + focus-tracking** pass (window actually focused) is
 the human-in-the-loop acceptance step, like the darwin/UIA backends:
 
