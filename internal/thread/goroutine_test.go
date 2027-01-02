@@ -50,3 +50,26 @@ func BenchmarkStackGoroutineID(b *testing.B) {
 		stackGoroutineID()
 	}
 }
+
+// Inside AsMain the caller counts as the main goroutine, and the other one is back
+// after it, also when f panics.
+func TestAsMain(t *testing.T) {
+	was := mainGoroutineID.Load()
+	defer mainGoroutineID.Store(was)
+	SetMainGoroutine()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer func() { _ = recover() }()
+		AsMain(func() {
+			if !IsMainGoroutine() {
+				t.Error("the caller is not the main goroutine inside AsMain")
+			}
+			panic("f's")
+		})
+	}()
+	<-done
+	if !IsMainGoroutine() {
+		t.Error("the main goroutine is not back")
+	}
+}

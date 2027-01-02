@@ -18,6 +18,14 @@ func SetMainGoroutine() {
 	mainGoroutineID.Store(GoroutineID())
 }
 
+// AsMain runs f with the calling goroutine in the place of the main one. It is for
+// a driver that has to answer its platform at once, on another goroutine, while the
+// main one waits and can't run anything. f must not wait for the main goroutine.
+func AsMain(f func()) {
+	defer mainGoroutineID.Store(mainGoroutineID.Swap(GoroutineID()))
+	f()
+}
+
 // MainGoroutineRegistered reports whether SetMainGoroutine has been called.
 // IsMainGoroutine cannot answer this on mobile, where it reports true for every
 // goroutine until one is registered.

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/thread"
+	"github.com/belluikit/bellui/v2/internal/tree"
 
 	"github.com/belluikit/gl-js"
 	"github.com/belluikit/glfw-js"
@@ -78,6 +80,18 @@ func (d *gLDriver) runEventLoop() {
 // synchronously on main inside pollEvents.
 func runOnMainAsync(fn func()) {
 	runOnMainWithWait(fn, false)
+}
+
+// askTree runs f, which looks something up in the object tree to answer the browser
+// inside one of its events. The browser waits for the answer, so f can't be posted
+// to the main goroutine, and a widget redrawn here waited for that one: the app hung
+// (#2242, #2349). So nothing is brought up to date, and f finds what was drawn last,
+// which is what the user pointed at. The main goroutine waits for something
+// meanwhile, in the middle of nothing f reads.
+func askTree(f func()) {
+	tree.Begin()
+	defer tree.End()
+	thread.AsMain(f)
 }
 
 // inputWait is how long the browser gets to hand over waiting input when the app

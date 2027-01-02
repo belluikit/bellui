@@ -13,7 +13,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // These tests need a real DOM, so they run under a browser rather than node:
@@ -35,6 +37,7 @@ func newDOMView(t *testing.T, enableBridge bool) *WebView {
 	canvas := doc.Call("createElement", "canvas")
 	doc.Get("body").Call("appendChild", canvas)
 
+	test.NewTempApp(t)
 	w := New("")
 	if enableBridge {
 		w.EnableBridge(TrustAllOrigins())
@@ -258,6 +261,55 @@ func TestWasm_ForeignFrameCannotImpersonateThePage(t *testing.T) {
 	case m := <-got:
 		t.Fatalf("a message from another window was accepted: %s", m.Payload)
 	case <-time.After(500 * time.Millisecond):
+	}
+}
+
+// waitingApp keeps what is posted to the main goroutine until the test runs it.
+type waitingApp struct {
+	bellui.App
+	posted chan func()
+}
+
+func (a *waitingApp) Driver() bellui.Driver { return waitingDriver{a.App.Driver(), a.posted} }
+
+type waitingDriver struct {
+	bellui.Driver
+	posted chan func()
+}
+
+func (d waitingDriver) DoFromGoroutine(f func(), _ bool) { d.posted <- f }
+
+// The app's callbacks use widgets, so none may run inside the browser's event
+// (#2349).
+func TestWasm_CallbacksWaitForTheMainGoroutine(t *testing.T) {
+	w := newDOMView(t, true)
+	a := &waitingApp{App: bellui.CurrentApp(), posted: make(chan func(), 20)}
+	bellui.SetCurrentApp(a)
+	t.Cleanup(func() { bellui.SetCurrentApp(a.App) })
+
+	onMain, heard := false, map[string]bool{}
+	hear := func(what string) {
+		assert.True(t, onMain, "%s was told inside the browser's event", what)
+		heard[what] = true
+	}
+	w.SetOnMessage(func(Message) { hear("message") })
+	w.SetOnLoadChanged(func(e LoadEvent) {
+		if e.State == LoadStateComplete {
+			hear("load")
+		}
+	})
+	w.LoadHTML(`<script>addEventListener('load', () => bellui.post('hi'))</script>`, "")
+	w.EvalResult("1+1", func(json.RawMessage, error) { hear("eval") })
+
+	for late := time.After(5 * time.Second); len(heard) < 3; {
+		select {
+		case f := <-a.posted:
+			onMain = true
+			f()
+			onMain = false
+		case <-late:
+			t.Fatalf("heard only %v", heard)
+		}
 	}
 }
 
