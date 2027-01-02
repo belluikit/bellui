@@ -5,43 +5,46 @@ on:
 permissions:
   contents: read
 jobs:
-  nvda:
-    runs-on: windows-2025
+  voiceover:
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [old, new]
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with: {fetch-depth: 0, persist-credentials: false}
       - uses: actions/setup-go@v7
         with: {go-version: stable}
-      - name: Build new and old
-        shell: bash
-        env: {CGO_LDFLAGS: "", CGO_CFLAGS: ""}
+      - name: Build
         run: |
-          go build -tags accessibility -o new.exe ./hack/selprobe
-          git checkout 328ecea9efd55eb1561c199d1f7c4b5a08606b2d -- internal/driver/glfw/accessibility_windows.c
-          go build -tags accessibility -o old.exe ./hack/selprobe
-      - name: NVDA
-        shell: pwsh
+          if [ ${{ matrix.v }} = old ]; then git checkout 328ecea9efd55eb1561c199d1f7c4b5a08606b2d -- internal/driver/glfw/accessibility_darwin.m; fi
+          go build -tags accessibility -o probe ./hack/selprobe
+      - name: VoiceOver
         run: |
-          curl.exe -fsSL -o nvda_setup.exe https://download.nvaccess.org/releases/2026.1.1/nvda_2026.1.1.exe
-          Start-Process .\nvda_setup.exe -ArgumentList '--create-portable-silent','--portable-path',"$PWD\nvda",'--minimal' -Wait
-          Get-ChildItem nvda\nvda.exe
-          Add-Type 'using System;using System.Runtime.InteropServices;public class N{[DllImport("user32.dll")]public static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();}'
-          $cfg = "$PWD\cfg"; $plug = "$cfg\scratchpad\globalPlugins\speechcapture"
-          New-Item -ItemType Directory -Force $plug | Out-Null
-          Copy-Item hack\a11yprobe\windows\speechcapture\__init__.py $plug
-          "schemaVersion = 13`n[development]`n`tenableScratchpadDir = True`n[general]`n`tshowWelcomeDialogAtStartup = False`n`taskToExit = False`n`tplayStartAndExitSounds = False`n[update]`n`tautoCheck = False`n[speech]`n`tsynth = silence`n" | Set-Content "$cfg\nvda.ini" -Encoding ascii
-          foreach ($v in @('new')) {
-            $env:NVDA_SPEECH_LOG = "$PWD\$v.speech"
-            Start-Process nvda\nvda.exe -ArgumentList '-c',$cfg,'--minimal'
-            Start-Sleep 10
-            $p = Start-Process ".\$v.exe" -PassThru -RedirectStandardOutput "$v.marks" -RedirectStandardError "$v.err"
-            Start-Sleep 6
-            $p.Refresh(); $ok = [N]::SetForegroundWindow($p.MainWindowHandle)
-            Write-Host "$v foreground: $ok $([N]::GetForegroundWindow() -eq $p.MainWindowHandle)"
-            $p.WaitForExit(70000) | Out-Null
-            Stop-Process -Name nvda -Force; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 2
-            Write-Host "######## $v"
-            (Get-Content "$v.speech"), (Get-Content "$v.marks") | ForEach-Object { $_ } | Where-Object { $_ -match '^\d+\t' } | Sort-Object { [long]($_ -split "`t")[0] } | ForEach-Object { $f = $_ -split "`t",3; "RESULT $($f[1]) $($f[2])" }
-            Get-Content "$v.err" -Tail 5
-          }
+          printf a | sudo tee /private/var/db/Accessibility/.VoiceOverAppleScriptEnabled >/dev/null
+          G="$HOME/Library/Group Containers/group.com.apple.VoiceOver/Library/Preferences/com.apple.VoiceOver4/default"
+          for d in com.apple.VoiceOver4/default "$G"; do
+            defaults write "$d" SCREnableAppleScript -bool true || true
+            defaults write "$d" SCRCategories_SCRCategorySystemWide_SCRSpeechComponentSettings_SCRDisableSpeech -bool true || true
+          done
+          defaults write com.apple.VoiceOverTraining doNotShowSplashScreen -bool true
+          cat > listen.sh <<'J'
+          last=
+          while [ ! -e stop ]; do
+            s=$(perl -e 'alarm 3; exec @ARGV' osascript -e 'with timeout of 2 seconds' -e 'tell application "VoiceOver" to get content of last phrase' -e 'end timeout' 2>&1 | tr '\n' ' ') || true
+            if [ "$s" != "$last" ]; then last=$s; printf '%s\tSPEAK\t%s\n' $(perl -MTime::HiRes=time -e 'printf "%d", time*1000') "$s"; fi
+          done
+          J
+          mkdir shots
+          /System/Library/CoreServices/VoiceOver.app/Contents/MacOS/VoiceOverStarter & sleep 8
+          ./probe > marks 2> err & P=$!; sleep 5
+          osascript -e 'tell application "System Events" to set frontmost of (first process whose unix id is '$P') to true' || true
+          bash listen.sh > speech 2>&1 & L=$!
+          for i in $(seq -w 1 26); do screencapture -x -t jpg shots/$i-$(perl -MTime::HiRes=time -e 'printf "%d", time*1000').jpg || true; [ $i = 12 ] && (sample VoiceOver 1 -file shots/vo.txt >/dev/null 2>&1 &) ; sleep 1.6; done
+          wait $P || true; touch stop; wait $L || true
+          echo "######## ${{ matrix.v }}"; cat speech marks | sort -n | awk -F'\t' '{print "RESULT", $2, $3, $1%1000000}'; tail -5 err
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        with: {name: "shots-${{ matrix.v }}", path: shots, retention-days: 3}
