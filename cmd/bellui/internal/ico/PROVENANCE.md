@@ -30,6 +30,9 @@ Treat as owned code; patch here.
 ### Local modifications
 * Import path only (`github.com/fyne-io/image/ico` → this package).
 * Reformatted with `gofumpt`/`goimports` to match this repo's enforced house style.
+* `TestWriter` encodes into `t.TempDir()`, not over `testdata/new.ico` (#450),
+  which no test reads, so every test run rewrote that tracked file. It is no
+  longer tracked.
 
 This directory is a copy of the toolkit's `internal/ico`, since the command is a
 module of its own and can't import that (#2127). `TestIsTheToolkitsCopy` fails

@@ -44,3 +44,6 @@ Treat as owned code; patch here.
   joins, so a stroke with neither attribute was twice as thick as in a
   browser and had its outer corners cut off. rasterx's `Miter` already falls
   back to a bevel past the miter limit, as SVG does.
+* The tests write the images they draw into `t.TempDir()` (#450). Upstream
+  saved them over files in `testdata/`, which no test compares against, so
+  every test run rewrote tracked files. Those outputs are no longer tracked.

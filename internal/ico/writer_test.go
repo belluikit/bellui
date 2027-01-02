@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -28,7 +29,8 @@ func TestWriter(t *testing.T) {
 		t.Error(fn, err)
 	}
 
-	icoimg, _ := os.Create("testdata/new.ico")
+	icoimg, err := os.Create(filepath.Join(t.TempDir(), "new.ico"))
+	require.NoError(t, err)
 	defer icoimg.Close()
 
 	err = Encode(icoimg, m0)
