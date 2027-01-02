@@ -109,3 +109,27 @@ func TestRunHeld_UnclearWait(t *testing.T) {
 	<-done
 	assert.GreaterOrEqual(t, time.Since(start), unclearWait)
 }
+
+// The last look at the test comes when it can't pass the call any more, or it wakes up
+// in between (#2348).
+func TestRunUnless_LooksWhileTheTestIsHeld(t *testing.T) {
+	NewTempApp(t)
+	call := &heldCall{f: func() { t.Error("it ran though the test went on") }, done: make(chan struct{})}
+	held.calls = append(held.calls, call)
+	defer func() { held.calls = nil }()
+	assert.False(t, call.runUnless(func() bool {
+		assert.NotZero(t, doOwner.Load(), "a widget's method doesn't wait for the call")
+		if !assert.False(t, doMutex.TryLock(), "a frame doesn't wait for the call") {
+			doMutex.Unlock()
+		}
+		return true
+	}))
+	assert.Same(t, call, firstHeld(), "it keeps its place")
+	assert.Zero(t, doOwner.Load())
+
+	ran := false
+	call.f = func() { ran = true }
+	assert.True(t, call.runUnless(func() bool { return false }))
+	assert.True(t, ran)
+	<-call.done
+}
