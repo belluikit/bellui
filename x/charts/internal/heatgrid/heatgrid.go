@@ -4,8 +4,8 @@
 package heatgrid
 
 import (
-	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/internal/pool"
 )
 
 // LabelSize is the text size of the row and column labels.
@@ -17,9 +17,9 @@ const gap float32 = 4
 // Layout returns the rectangle the cells take within viewport: all of it
 // without labels, and the viewport less a band on the left for the row labels
 // (yLabels) and one at the bottom for the column labels (xLabels).
-func Layout(viewport coord.Rect, xLabels, yLabels []string) coord.Rect {
+func Layout(viewport coord.Rect, xLabels, yLabels []string, p *pool.ObjectPool) coord.Rect {
 	cells := viewport
-	if w := maxWidth(yLabels); w > 0 {
+	if w := maxWidth(yLabels, p); w > 0 {
 		cells.X += w + gap
 		cells.W -= w + gap
 	}
@@ -35,18 +35,13 @@ func Layout(viewport coord.Rect, xLabels, yLabels []string) coord.Rect {
 	return cells
 }
 
-// LabelWidth is the width a label takes at LabelSize.
-func LabelWidth(s string) float32 {
-	return bellui.MeasureText(s, LabelSize, bellui.TextStyle{}).Width
-}
-
 // Gap is the space between the labels and the cells.
 func Gap() float32 { return gap }
 
-func maxWidth(labels []string) float32 {
+func maxWidth(labels []string, p *pool.ObjectPool) float32 {
 	var w float32
 	for _, l := range labels {
-		if lw := LabelWidth(l); lw > w {
+		if lw := p.TextWidth(l, LabelSize); lw > w {
 			w = lw
 		}
 	}

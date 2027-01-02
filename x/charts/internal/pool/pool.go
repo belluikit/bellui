@@ -8,12 +8,15 @@ import (
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // ObjectPool manages reusable canvas objects. A nil pool has none, and makes a new
 // object each time.
 type ObjectPool struct {
+	chart     core.CanvasObject // what the objects are drawn in, or nil
 	lines     []*canvas.Line
 	rects     []*canvas.Rectangle
 	circles   []*canvas.Circle
@@ -30,6 +33,20 @@ type ObjectPool struct {
 // New creates an ObjectPool.
 func New() *ObjectPool {
 	return &ObjectPool{}
+}
+
+// NewFor makes the pool of chart, whose font its texts are measured in.
+func NewFor(chart core.CanvasObject) *ObjectPool {
+	return &ObjectPool{chart: chart}
+}
+
+// TextWidth returns the width of a plain text as the chart draws it.
+func (p *ObjectPool) TextWidth(text string, size float32) float32 {
+	var chart core.CanvasObject
+	if p != nil {
+		chart = p.chart
+	}
+	return theme.MeasureTextForWidget(text, size, bellui.TextStyle{}, chart).Width
 }
 
 // Reset returns all objects to the pool for reuse. Call at the start of each render cycle.

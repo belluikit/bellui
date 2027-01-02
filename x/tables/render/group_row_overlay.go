@@ -148,7 +148,9 @@ func (r *groupRowOverlayRenderer) refresh(size geo.Size) {
 		}
 
 		if idx >= len(r.rows) {
-			r.rows = append(r.rows, newGroupRowWidget(tc))
+			made := newGroupRowWidget(tc)
+			theme.MatchScope(r.widget, made.label) // it is measured before it is in the grid
+			r.rows = append(r.rows, made)
 			r.a11y = append(r.a11y, newGroupRowA11y(grid))
 		}
 		gw := r.rows[idx]
@@ -169,7 +171,9 @@ func (r *groupRowOverlayRenderer) refresh(size geo.Size) {
 				continue
 			}
 			if aggIdx >= len(r.aggTexts) {
-				r.aggTexts = append(r.aggTexts, newAggText())
+				text := newAggText()
+				theme.MatchScope(r.widget, text)
+				r.aggTexts = append(r.aggTexts, text)
 			}
 			t := r.aggTexts[aggIdx]
 			aggIdx++
@@ -311,7 +315,7 @@ func (g aggGeometry) column(col int) (x, w float32, inMain, ok bool) {
 // shown is false when none of it is visible.
 func (g aggGeometry) drawnExtent(t *canvas.Text, inMain bool) (left, right float32, shown bool) {
 	right = t.Position().X + t.Size().Width
-	textW := bellui.MeasureText(t.Text(), t.TextSize(), t.TextStyle()).Width
+	textW := theme.MeasureTextForWidget(t.Text(), t.TextSize(), t.TextStyle(), t).Width
 	if textW > t.Size().Width {
 		textW = t.Size().Width
 	}
@@ -344,7 +348,7 @@ func placeAggText(t *canvas.Text, text string, x, y, w, h float32, tc ThemeColor
 	if inner < 0 {
 		inner = 0
 	}
-	t.SetText(cell.TruncateText(text, inner, t.TextSize(), t.TextStyle()))
+	t.SetText(cell.TruncateTextForWidget(text, inner, t.TextSize(), t.TextStyle(), t))
 	t.SetColor(tc.GroupRowFg)
 	t.Move(geo.NewPos(x+inset, y+2))
 	t.Resize(geo.NewSize(inner, h-4))
@@ -389,7 +393,7 @@ func (g *groupRowWidget) update(key string, childCount int, expanded, disabled b
 	text := fmt.Sprintf("%s (%d)", key, childCount)
 	if room := pos.X + labelEnd - gap - labelX; labelEnd < pos.X+size.Width {
 		if room > 0 {
-			text = cell.TruncateText(text, room, g.label.TextSize(), g.label.TextStyle())
+			text = cell.TruncateTextForWidget(text, room, g.label.TextSize(), g.label.TextStyle(), g.label)
 		} else {
 			text = ""
 		}

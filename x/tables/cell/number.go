@@ -35,7 +35,7 @@ func (r *NumberRenderer) UpdateCell(obj core.CanvasObject, params Params) {
 	ts := theme.TextSize()
 	text := r.formatNumber(params.Value)
 	if params.CellWidth > 0 {
-		text = TruncateText(text, params.CellWidth, ts, bellui.TextStyle{})
+		text = TruncateTextForWidget(text, params.CellWidth, ts, bellui.TextStyle{}, t)
 	}
 	t.SetText(text)
 	t.SetAlignment(bellui.TextAlignTrailing)

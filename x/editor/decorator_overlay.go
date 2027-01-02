@@ -171,7 +171,7 @@ func (r *decoratorOverlayRenderer) renderRows() {
 	stride := d.stride
 	topPad := d.topOffset
 	if stride <= 0 {
-		stride = editorCharHeight()
+		stride = editorCharHeight(d)
 	}
 	if stride <= 0 {
 		return

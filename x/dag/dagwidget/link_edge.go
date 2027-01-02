@@ -283,7 +283,7 @@ func (r *linkEdgeRenderer) refreshLabel(zoom float32) {
 	r.label.SetTextSize(size)
 	r.label.SetColor(th.Color(theme.ColorNameForeground, v))
 
-	tsize := bellui.MeasureText(txt, size, r.label.TextStyle())
+	tsize := theme.MeasureTextForWidget(txt, size, r.label.TextStyle(), r.edge)
 	padX := 6 * zoom
 	padY := 2 * zoom
 	r.labelBG.SetFillColor(withAlpha(th.Color(theme.ColorNameBackground, v), 220))

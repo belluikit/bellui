@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // LineNumberGutter renders line numbers in the gutter area.
@@ -48,10 +49,15 @@ func (g *LineNumberGutter) Width(totalRows int, textSize float32) float32 {
 	}
 	digits := max(least, len(fmt.Sprint(totalRows)))
 	// Measure digit string plus trailing space for padding.
-	measured := bellui.MeasureText(
+	var in core.CanvasObject
+	if g.editor != nil {
+		in = g.editor
+	}
+	measured := theme.MeasureTextForWidget(
 		strings.Repeat("0", digits)+" ",
 		textSize,
 		bellui.TextStyle{Monospace: true},
+		in,
 	)
 	return measured.Width
 }

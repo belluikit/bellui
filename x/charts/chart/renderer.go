@@ -112,7 +112,7 @@ type chartRenderer struct {
 }
 
 func newChartRenderer(c *Chart) *chartRenderer {
-	r := &chartRenderer{chart: c, pool: pool.New()}
+	r := &chartRenderer{chart: c, pool: pool.NewFor(c)}
 	c.mu.Lock()
 	c.pendingDirty = dirtyFull
 	c.mu.Unlock()
@@ -1252,7 +1252,7 @@ func (r *chartRenderer) renderSelfLayout(
 			r.registerPieHitTest(hitTester, idx, ps, plotRect)
 		}
 		if hs, ok := s.(*series.HeatmapSeries); ok {
-			cells := heatgrid.Layout(plotRect, hs.XLabels, hs.YLabels) // where the renderer draws them
+			cells := heatgrid.Layout(plotRect, hs.XLabels, hs.YLabels, r.pool) // where the renderer draws them
 			hitTester.AddHeatmapSeries(idx, hs.SeriesName, cells, hs.Rows, hs.Cols, hs.Data, hs.XLabels, hs.YLabels)
 		}
 
@@ -1500,13 +1500,13 @@ func axisColors(cfg axis.Config, resolver *style.Resolver) (line, label color.Co
 // fittingTicks is every n-th tick of a category axis w wide, n the smallest
 // that keeps its labels from running into each other. Which ones stay goes by
 // the category, not by what is in view, so panning doesn't swap them.
-func fittingTicks(ticks []axis.Tick, w, labelSize float32) []axis.Tick {
+func (r *chartRenderer) fittingTicks(ticks []axis.Tick, w, labelSize float32) []axis.Tick {
 	if len(ticks) < 2 {
 		return ticks
 	}
 	var widest float32
 	for _, t := range ticks {
-		widest = max(widest, bellui.MeasureText(t.Label, labelSize, bellui.TextStyle{}).Width)
+		widest = max(widest, r.pool.TextWidth(t.Label, labelSize))
 	}
 	apart := float32(math.Abs(ticks[1].Norm-ticks[0].Norm)) * w
 	if widest == 0 || apart <= 0 {
@@ -1577,7 +1577,7 @@ func (r *chartRenderer) renderXAxis(cfg axis.Config, xScale axis.Scale, plotRect
 	}
 	ticks := xScale.Ticks()
 	if cfg.Type == axis.TypeCategory {
-		ticks = fittingTicks(ticks, plotRect.W, labelSize)
+		ticks = r.fittingTicks(ticks, plotRect.W, labelSize)
 	}
 	for _, tick := range ticks {
 		px := plotRect.X + tickNorm(tick, cfg.Inverse)*plotRect.W
@@ -1722,7 +1722,7 @@ func (r *chartRenderer) renderYAxis(cfg axis.Config, yScale axis.Scale, index in
 		// than the room beyond the axis moves in along its row, which is
 		// clear of the plot, so it is not drawn past the chart's edge and
 		// clipped there (#1836).
-		w := bellui.MeasureText(cfg.Name, labelSize, bellui.TextStyle{}).Width
+		w := r.pool.TextWidth(cfg.Name, labelSize)
 		if right {
 			name.SetAlignment(bellui.TextAlignLeading)
 			name.Move(geo.NewPos(max(0, min(x, chartWidth-w)), ny))

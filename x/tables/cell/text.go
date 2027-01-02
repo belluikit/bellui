@@ -43,7 +43,7 @@ func (r *TextRenderer) UpdateCell(obj core.CanvasObject, params Params) {
 	ts := theme.TextSize()
 	text := formatValue(params.Value)
 	if params.CellWidth > 0 {
-		text = TruncateText(text, params.CellWidth, ts, r.TextStyle)
+		text = TruncateTextForWidget(text, params.CellWidth, ts, r.TextStyle, t)
 	}
 	t.SetText(text)
 	t.SetAlignment(r.Alignment)
