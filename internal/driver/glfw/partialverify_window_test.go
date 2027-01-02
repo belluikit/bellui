@@ -48,7 +48,11 @@ func TestWindowedSurfaceCapture_PartialVerifySeesAOneFrameMiss(t *testing.T) {
 	status := widget.NewLabel("waiting")
 	box := &silentBox{}
 	box.ExtendBaseWidget(box)
-	w.SetContent(container.NewBorder(status, nil, nil, nil, container.NewCenter(box)))
+	// The content keeps its size when the box shows. On Linux the window can still be
+	// at its smallest here, and one that grew would repaint in full, with no fault in it.
+	room := canvas.NewRectangle(color.Transparent)
+	room.SetMinSize(geo.NewSize(180, 130))
+	w.SetContent(container.NewStack(room, container.NewBorder(status, nil, nil, nil, container.NewCenter(box))))
 	inLoop(func() { w.window.Show() })
 	w.Resize(geo.NewSize(200, 150))
 	ensureCanvasSizeOrSkip(t, w, geo.NewSize(200, 150))
