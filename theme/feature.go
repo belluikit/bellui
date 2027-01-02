@@ -6,7 +6,7 @@ import internaltheme "github.com/belluikit/bellui/v2/internal/theme"
 type RenderStyle = internaltheme.RenderStyle
 
 const (
-	// RenderStyleClassic is the original Bellui look. This is the default when the
+	// RenderStyleClassic is the original Fyne look. This is the default when the
 	// theme does not implement RenderStyleTheme.
 	RenderStyleClassic = internaltheme.RenderStyleClassic
 
