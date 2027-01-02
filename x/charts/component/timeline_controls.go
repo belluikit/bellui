@@ -153,7 +153,7 @@ func enable(w interface {
 func (t *TimelineControls) measure() {
 	var widest geo.Size
 	for i := range max(1, t.state.total) {
-		widest = widest.Max(bellui.MeasureText(t.stepName(i), t.Theme().Size(theme.SizeNameText), t.label.TextStyle()))
+		widest = widest.Max(theme.MeasureTextForWidget(t.stepName(i), t.Theme().Size(theme.SizeNameText), t.label.TextStyle(), t))
 	}
 	widest.Width += 2 * t.Theme().Size(theme.SizeNameInnerPadding)
 	t.sizer.SetMinSize(geo.NewSize(widest.Width, 0))

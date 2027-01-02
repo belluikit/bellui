@@ -277,7 +277,8 @@ func measureTextImpl(text string, fontSize float32, style TextStyle, source Reso
 }
 
 // MeasureText uses the current driver to calculate the size of text when rendered.
-// The font used will be read from the current app's theme.
+// The font used will be read from the current app's theme. A widget that measures its own
+// text calls theme.MeasureTextForWidget, which takes the font of the ThemeOverride it is in.
 //
 // If no app is running, falls back to the registered text measurement function
 // (registered automatically when the painter package is imported).

@@ -97,7 +97,7 @@ func (a *AnnotationWidget) contentMinSize() geo.Size {
 	needH := float32(len(lines))*lineH + 2*annotationPadding
 	needW := float32(0)
 	for _, line := range lines {
-		lw := bellui.MeasureText(line, annotationTextSize*z, bellui.TextStyle{}).Width / z
+		lw := theme.MeasureTextForWidget(line, annotationTextSize*z, bellui.TextStyle{}, a).Width / z
 		if lw > needW {
 			needW = lw
 		}

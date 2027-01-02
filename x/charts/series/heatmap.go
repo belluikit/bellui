@@ -132,7 +132,7 @@ func (r *heatmapRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	// The cells leave room for the row and column labels, which were only
 	// ever shown in the tooltip (#343). The chart hit-tests the same cells.
-	cells := heatgrid.Layout(vp, hs.XLabels, hs.YLabels)
+	cells := heatgrid.Layout(vp, hs.XLabels, hs.YLabels, ctx.Pool)
 	raster.Move(geo.NewPos(cells.X, cells.Y))
 	raster.Resize(geo.NewSize(cells.W, cells.H))
 	raster.SetScaleMode(canvas.ImageScalePixels)
@@ -167,7 +167,7 @@ func heatmapLabels(ctx RenderContext, hs *HeatmapSeries, vp, cells coord.Rect) [
 	}
 	var widest float32
 	for _, l := range hs.XLabels {
-		if w := heatgrid.LabelWidth(l); w > widest {
+		if w := ctx.Pool.TextWidth(l, heatgrid.LabelSize); w > widest {
 			widest = w
 		}
 	}

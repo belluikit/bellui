@@ -73,7 +73,7 @@ func (g *gutterWidget) MinSize() geo.Size {
 	w := g.gutterWidth()
 	s := g.stride
 	if s <= 0 {
-		s = editorCharHeight() // fallback before metrics are set
+		s = editorCharHeight(g) // fallback before metrics are set
 	}
 	return geo.NewSize(w, s)
 }
@@ -123,7 +123,7 @@ func (g *gutterWidget) Tapped(ev *event.PointEvent) {
 		} else {
 			stride := g.stride
 			if stride <= 0 {
-				stride = editorCharHeight()
+				stride = editorCharHeight(g)
 			}
 			if stride > 0 {
 				row = int((clickY - g.topOffset) / stride)
@@ -192,7 +192,7 @@ func (r *gutterWidgetRenderer) Refresh() {
 	gutterW := g.gutterWidth()
 	stride := g.stride
 	if stride <= 0 {
-		stride = editorCharHeight()
+		stride = editorCharHeight(g)
 	}
 
 	// Background.

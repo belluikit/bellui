@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // shown puts obj in a window of the test app.
@@ -296,5 +297,22 @@ func TestTimelineControls_SetLabels(t *testing.T) {
 	test.Frame(w.Canvas())
 	if got := c.label.Text(); got == "odd" || got == "1" {
 		t.Errorf("without labels it still shows %q", got)
+	}
+}
+
+type wideFontTheme struct{ bellui.Theme }
+
+func (wideFontTheme) Font(bellui.TextStyle) bellui.Resource { return theme.DefaultTextMonospaceFont() }
+
+// The widest name has room in a ThemeOverride with a wider font (bellui#2319).
+func TestThemeOverride_TimelineRoomForNames(t *testing.T) {
+	const long = "iiiiiiiiiiiiiiiiiiii"
+	_, c, _ := timelineOf(t, 2, TimelineConfig{}, "i", long)
+	w := test.NewTempWindow(t, container.NewThemeOverride(c, wideFontTheme{test.Theme()}))
+	w.Resize(geo.NewSize(500, 100))
+	test.Frame(w.Canvas())
+	want := theme.MeasureTextForWidget(long, theme.TextSize(), c.label.TextStyle(), c.label).Width
+	if got := c.label.Size().Width; got < want {
+		t.Errorf("the name needs %v and has %v", want, got)
 	}
 }

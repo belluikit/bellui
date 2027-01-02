@@ -145,7 +145,7 @@ func newColorChannelEntry(c *colorChannel) *colorChannelEntry {
 
 func (e *colorChannelEntry) MinSize() geo.Size {
 	// Ensure space for 3 digits
-	min := bellui.MeasureText("000", theme.TextSize(), bellui.TextStyle{})
+	min := theme.MeasureTextForWidget("000", theme.TextSize(), bellui.TextStyle{}, e)
 	min = min.Add(geo.NewSize(theme.Padding()*6, theme.Padding()*4))
 	return min.Max(e.Entry.MinSize())
 }

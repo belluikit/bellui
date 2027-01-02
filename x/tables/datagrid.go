@@ -15,6 +15,7 @@ import (
 	"github.com/belluikit/bellui/v2/driver/desktop"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/belluikit/bellui/x/tables/v2/cell"
@@ -1319,8 +1320,8 @@ func (g *DataGrid) OnResizeDrag(posX float32) {
 	if rc.def.HideHeaderText {
 		headerText = ""
 	}
-	headerMinW := bellui.MeasureText(headerText, g.Theme().Size(bellui.ThemeSizeName("text")),
-		bellui.TextStyle{Bold: true}).Width + g.cellPadding()*2
+	headerMinW := theme.MeasureTextForWidget(headerText, g.Theme().Size(bellui.ThemeSizeName("text")),
+		bellui.TextStyle{Bold: true}, g).Width + g.cellPadding()*2
 	minW := headerMinW
 	if minW < 40 {
 		minW = 40
@@ -3415,7 +3416,7 @@ func (g *DataGrid) truncatedCellTooltip(row, col int) string {
 
 	// Measure text width vs column width
 	textSize := g.Theme().Size(bellui.ThemeSizeName("text"))
-	measured := bellui.MeasureText(text, textSize, bellui.TextStyle{})
+	measured := theme.MeasureTextForWidget(text, textSize, bellui.TextStyle{}, g)
 	if measured.Width <= rc.width {
 		return "" // fits, no tooltip needed
 	}

@@ -145,7 +145,9 @@ func (r *pinnedCellsRenderer) obtainPinnedHost(typeName string, displayCol int) 
 		r.hostPool[typeName] = hosts[:len(hosts)-1]
 		return h
 	}
-	return newCellHost(r.widget.grid, r.widget.grid.PinnedCreateCell(displayCol), typeName)
+	content := r.widget.grid.PinnedCreateCell(displayCol)
+	theme.MatchScope(r.widget, content) // it is measured before it is in the grid
+	return newCellHost(r.widget.grid, content, typeName)
 }
 
 func (r *pinnedCellsRenderer) releasePinnedHost(typeName string, h *cellHost) {

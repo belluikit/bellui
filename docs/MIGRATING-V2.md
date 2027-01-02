@@ -372,6 +372,10 @@ a struct.
   isn't visible.
 - **A `ThemeOverride` applies only while it is in the window itself.** Its content put
   somewhere else doesn't take the theme along.
+- **A widget that measures its own text** calls
+  `theme.MeasureTextForWidget(text, size, style, w)`. `bellui.MeasureText` still
+  measures in the app's font, which is wrong in a `ThemeOverride` with another font.
+  A cell renderer for `x/tables` calls `cell.TruncateTextForWidget`.
 - **`Paned` keeps the weights it is given.** Before, laying it out changed them.
 - **`Navigation` keeps its pages** when it leaves the window and comes back, and
   those pushed before it was first drawn. Code that pushed them again has to stop.

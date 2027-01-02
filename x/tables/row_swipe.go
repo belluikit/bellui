@@ -403,7 +403,7 @@ func (s *rowSwipe) actionsAt(offset float32) []RowSwipeAction {
 
 // swipeActionWidth is the width of an action's button at rest.
 func (g *DataGrid) swipeActionWidth(a RowSwipeAction) float32 {
-	w := bellui.MeasureText(a.Label, g.swipeActionTextSize(), bellui.TextStyle{}).Width + 2*swipeActionPadding
+	w := theme.MeasureTextForWidget(a.Label, g.swipeActionTextSize(), bellui.TextStyle{}, g).Width + 2*swipeActionPadding
 	return geo.Max(swipeActionMinWidth, w)
 }
 

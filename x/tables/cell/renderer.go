@@ -3,6 +3,7 @@ package cell
 import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // RendererFactory creates and updates cell CanvasObjects for a column type.
@@ -39,18 +40,26 @@ type Params struct {
 }
 
 // TruncateText truncates text to fit within maxWidth pixels, appending "…"
-// if the text is too long. Uses bellui.MeasureText for accurate measurement.
+// if the text is too long. It measures in the app's font: a cell renderer calls
+// [TruncateTextForWidget].
 func TruncateText(text string, maxWidth float32, textSize float32, style bellui.TextStyle) string {
+	return TruncateTextForWidget(text, maxWidth, textSize, style, nil)
+}
+
+// TruncateTextForWidget is [TruncateText] for text that w draws: it measures in the font
+// of the theme override w is in. A cell renderer passes the object it fills.
+//
+// Since: 2.0
+func TruncateTextForWidget(text string, maxWidth, textSize float32, style bellui.TextStyle, w core.CanvasObject) string {
 	if maxWidth <= 0 || text == "" {
 		return text
 	}
-	measured := bellui.MeasureText(text, textSize, style)
-	if measured.Width <= maxWidth {
+	width := func(s string) float32 { return theme.MeasureTextForWidget(s, textSize, style, w).Width }
+	if width(text) <= maxWidth {
 		return text
 	}
 	ellipsis := "…"
-	ellipsisW := bellui.MeasureText(ellipsis, textSize, style).Width
-	available := maxWidth - ellipsisW
+	available := maxWidth - width(ellipsis)
 	if available <= 0 {
 		return ellipsis
 	}
@@ -60,8 +69,7 @@ func TruncateText(text string, maxWidth float32, textSize float32, style bellui.
 	lo, hi := 0, len(runes)
 	for lo < hi {
 		mid := (lo + hi + 1) / 2
-		w := bellui.MeasureText(string(runes[:mid]), textSize, style).Width
-		if w <= available {
+		if width(string(runes[:mid])) <= available {
 			lo = mid
 		} else {
 			hi = mid - 1

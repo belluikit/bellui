@@ -3,6 +3,8 @@ package theme
 import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 )
 
 const (
@@ -279,6 +281,16 @@ func Size(name bellui.ThemeSizeName) float32 {
 // Since: 1.0
 func SizeForWidget(name bellui.ThemeSizeName, w core.Widget) float32 {
 	return CurrentForWidget(w).Size(name)
+}
+
+// MeasureTextForWidget returns the size of text as w draws it: in the font of the theme
+// override w is in, or else in the app's. [bellui.MeasureText] knows no widget and always
+// measures in the app's font.
+//
+// Since: 2.0
+func MeasureTextForWidget(text string, size float32, style bellui.TextStyle, w core.CanvasObject) geo.Size {
+	measured, _ := cache.MeasureText(w, text, size, style, nil)
+	return measured
 }
 
 // TextHeadingSize returns the text size for header text.
