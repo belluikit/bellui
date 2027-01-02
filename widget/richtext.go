@@ -572,6 +572,7 @@ func (t *RichText) CreateRenderer() core.WidgetRenderer {
 
 	t.ExtendBaseWidget(t)
 	keptBy(t.selection, t.super())
+	t.selection.text = t.super()
 	r := &textRenderer{obj: t}
 
 	t.adoptSegments()

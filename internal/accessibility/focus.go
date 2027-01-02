@@ -2,7 +2,41 @@
 
 package accessibility
 
-import "github.com/belluikit/bellui/v2/core"
+import (
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/internal/driver"
+)
+
+// focusPart is implemented by an object that has the keyboard focus for another one,
+// whose node a screen reader knows: the selection layer of a selectable Label.
+type focusPart interface {
+	AccessibleFor() core.CanvasObject
+}
+
+// FocusedObject returns the object whose node has the focus while f has the keyboard
+// focus, or nil if f is nil.
+func FocusedObject(f event.Focusable) core.CanvasObject {
+	if p, ok := f.(focusPart); ok {
+		if obj := p.AccessibleFor(); obj != nil {
+			return obj
+		}
+	}
+	obj, _ := f.(core.CanvasObject)
+	return obj
+}
+
+// Focusable returns what takes the keyboard focus for n, or nil if nothing does.
+func (n *Node) Focusable() event.Focusable {
+	obj := n.Object
+	if n.focusPart != nil {
+		obj = n.focusPart
+	}
+	if !driver.TakesFocus(obj) {
+		return nil
+	}
+	return obj.(event.Focusable)
+}
 
 // ActiveDescendant returns the identity of the part that a focusable container
 // says the focus is on, or nil when it names none: the focus is then on obj

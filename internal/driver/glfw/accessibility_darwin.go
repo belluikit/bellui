@@ -132,7 +132,7 @@ func (w *window) updateAccessibility() {
 	var focusedObj core.CanvasObject
 	if curWindow == w {
 		if f := w.canvas.Focused(); f != nil {
-			focusedObj, _ = f.(core.CanvasObject)
+			focusedObj = accessibility.FocusedObject(f)
 		}
 	}
 
@@ -778,7 +778,7 @@ func belluiAccessibilitySetFocus(handle C.uintptr_t) {
 	if !ok {
 		return
 	}
-	if f, ok := t.node.Object.(event.Focusable); ok {
+	if f := t.node.Focusable(); f != nil {
 		t.win.canvas.Focus(f)
 	}
 }

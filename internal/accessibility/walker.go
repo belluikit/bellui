@@ -45,6 +45,10 @@ type Node struct {
 	// reader's scroll gesture to the right scroller (pre-rebrand tracker #762). Backends that do
 	// not scroll (desktop, where the AT scrolls by following focus) ignore it.
 	ScrollAncestor core.CanvasObject
+
+	// focusPart is the object inside Object that has the keyboard focus for it, or nil
+	// if Object has it itself. See [Node.Focusable].
+	focusPart core.CanvasObject
 }
 
 // BuildTree walks the given object trees and returns the accessible nodes
@@ -80,7 +84,16 @@ func BuildTree(roots ...core.CanvasObject) []*Node {
 				scrollStack = append(scrollStack, obj)
 			}
 
+			if p, ok := obj.(focusPart); ok && len(stack) > 0 {
+				if top := stack[len(stack)-1]; top.Object == p.AccessibleFor() {
+					top.focusPart = obj
+				}
+			}
+
 			snapshot, ok := core.SnapshotAccessible(obj)
+			if ok && snapshot.Role == core.RoleNone && snapshot.Label == "" {
+				ok = false // it means nothing by itself, only what is in it
+			}
 			if !ok {
 				// A container is never a node itself (it is not
 				// Accessible), so its nodes attach to the stack's top.
@@ -114,8 +127,9 @@ func BuildTree(roots ...core.CanvasObject) []*Node {
 					// A leaf control (button, checkbox, tab, ...) is one
 					// semantic unit: the accessible widgets its renderer is
 					// built from only paint it and would duplicate its label
-					// or value.
-					top.Children = nil
+					// or value. A control in it that Tab reaches is not one
+					// of those: a button on a tappable card (#2352).
+					top.Children = keepDescendants(top.Children, func(c *Node) bool { return c.Focusable() != nil })
 				} else if top.Role.NonInteractiveChildrenPresentational() {
 					// A text-bearing control drops the internal widgets that
 					// paint its value but keeps embedded interactive controls
@@ -192,13 +206,18 @@ func virtualToNode(parent *Node, v core.AccessibleVirtualNode) *Node {
 // actions or respond to taps survive; purely textual nodes are dropped,
 // hoisting any interactive descendants of their own into their place.
 func keepInteractiveDescendants(children []*Node) []*Node {
+	return keepDescendants(children, func(c *Node) bool { return len(c.Actions) > 0 || isTappable(c.Object) })
+}
+
+// keepDescendants returns the nodes nearest to the root that keep wants, in order.
+func keepDescendants(children []*Node, keep func(*Node) bool) []*Node {
 	var kept []*Node
 	for _, c := range children {
-		if len(c.Actions) > 0 || isTappable(c.Object) {
+		if keep(c) {
 			kept = append(kept, c)
 			continue
 		}
-		kept = append(kept, keepInteractiveDescendants(c.Children)...)
+		kept = append(kept, keepDescendants(c.Children, keep)...)
 	}
 	return kept
 }

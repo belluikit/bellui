@@ -1,6 +1,10 @@
 package widget
 
 import (
+	"image/color"
+	"strings"
+
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/driver/desktop"
@@ -10,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/same"
 	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Interactive wraps any CanvasObject and adds event handling via callbacks.
@@ -30,8 +35,12 @@ import (
 // — but only dispatches events when something hears them. As an
 // event.DragClaimer it takes a touch drag only while a drag has a handler or a
 // listener.
+//
+// While a tap is heard, Tab comes to it, a ring shows that it has the keyboard
+// focus, and Space taps it in the middle.
 type Interactive struct {
 	BaseWidget
+	spaceKey
 	content     core.CanvasObject
 	cursorStyle desktop.Cursor
 
@@ -434,12 +443,17 @@ func (i *Interactive) fireHoverOut() {
 func (i *Interactive) CreateRenderer() core.WidgetRenderer {
 	i.ExtendBaseWidget(i)
 	r := NewRenderer()
+	ring := newInteractiveRing()
 	show := func() {
-		if i.content == nil {
-			r.SetObjects(nil)
-			return
+		var objects []core.CanvasObject
+		if i.content != nil {
+			objects = append(objects, i.content)
 		}
-		r.SetObjects([]core.CanvasObject{i.content})
+		if i.focused {
+			drawInteractiveRing(ring, i.Theme())
+			objects = append(objects, ring)
+		}
+		r.SetObjects(objects)
 	}
 	show()
 	r.Refresh(func() {
@@ -453,7 +467,88 @@ func (i *Interactive) CreateRenderer() core.WidgetRenderer {
 // --- Tappable ---
 
 func (i *Interactive) Tapped(ev *event.PointEvent) {
+	if !i.NotFocusable() {
+		dropFocus(i.super())
+	}
 	i.fireTapped(ev)
+}
+
+// --- Focusable ---
+
+// FocusGained is called when the object gains the keyboard focus.
+//
+// Since: 2.0
+func (i *Interactive) FocusGained() {
+	i.focused = true
+	i.Refresh()
+}
+
+// FocusLost is called when the object loses the keyboard focus.
+//
+// Since: 2.0
+func (i *Interactive) FocusLost() {
+	i.focused = false
+	i.Refresh()
+}
+
+// TypedKey does what a tap in the middle of the object does on Space. The object
+// keeps the focus.
+//
+// Since: 2.0
+func (i *Interactive) TypedKey(ev *event.KeyEvent) {
+	if ev.Name != event.KeySpace || i.NotFocusable() {
+		return
+	}
+	size := i.Size()
+	middle := geo.NewPos(size.Width/2, size.Height/2)
+	i.fireTapped(&event.PointEvent{Position: middle, AbsolutePosition: bellui.AbsolutePositionForPoint(i.super(), middle)})
+}
+
+// NotFocusable reports whether the object takes no keyboard focus: nothing hears a
+// tap on it.
+//
+// Since: 2.0
+func (i *Interactive) NotFocusable() bool {
+	return i.onTapped == nil && i.tappedListeners.Empty()
+}
+
+// AccessibleRole returns [core.RoleButton] while a tap is heard, and else
+// [core.RoleNone].
+//
+// Since: 2.0
+func (i *Interactive) AccessibleRole() core.AccessibleRole {
+	if i.NotFocusable() {
+		return core.RoleNone
+	}
+	return core.RoleButton
+}
+
+// AccessibleLabel returns the texts in the wrapped object while a tap is heard. Call
+// SetAccessibilityLabel for another name.
+//
+// Since: 2.0
+func (i *Interactive) AccessibleLabel() string {
+	if i.NotFocusable() {
+		return ""
+	}
+	return strings.Join(accessibleTexts(i.content, nil), " ")
+}
+
+// accessibleTexts adds to texts what a screen reader calls o, or else what it calls the
+// objects in o. Controls are left out: they are read on their own.
+func accessibleTexts(o core.CanvasObject, texts []string) []string {
+	if _, control := o.(event.Focusable); o == nil || control || !o.Visible() {
+		return texts
+	}
+	if text := accessibleLabelOf(o); text != "" {
+		return append(texts, text)
+	}
+	if c, ok := o.(*bellui.Container); ok {
+		for _, child := range c.Objects() {
+			texts = accessibleTexts(child, texts)
+		}
+	}
+	return texts
 }
 
 // --- DoubleTappable ---
@@ -525,3 +620,44 @@ var (
 	_ event.Hoverable         = (*Interactive)(nil)
 	_ desktop.Cursorable      = (*Interactive)(nil)
 )
+
+// interactiveRingWidth is the width of each of the two lines around an Interactive with
+// the keyboard focus.
+const interactiveRingWidth = 2
+
+// interactiveRing lays out the two lines: one in the primary color, and one in the
+// background color inside it, so that they show over content of any color.
+type interactiveRing struct{}
+
+func newInteractiveRing() *bellui.Container {
+	lines := make([]core.CanvasObject, 2)
+	for i := range lines {
+		line := canvas.NewRectangle(color.Transparent)
+		line.SetStrokeWidth(interactiveRingWidth)
+		lines[i] = line
+	}
+	return bellui.NewContainer(interactiveRing{}, lines...)
+}
+
+// drawInteractiveRing gives the lines of ring the colors of th.
+func drawInteractiveRing(ring *bellui.Container, th bellui.Theme) {
+	v := bellui.CurrentApp().Settings().ThemeVariant()
+	lines := ring.Objects()
+	lines[0].(*canvas.Rectangle).SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+	lines[1].(*canvas.Rectangle).SetStrokeColor(th.Color(theme.ColorNameBackground, v))
+}
+
+// Layout puts one line inside the other.
+func (interactiveRing) Layout(lines []core.CanvasObject, size geo.Size) {
+	for i, line := range lines {
+		in := float32(i * interactiveRingWidth)
+		line.Move(geo.NewPos(in, in))
+		line.Resize(size.SubtractWidthHeight(2*in, 2*in))
+	}
+}
+
+// MinSize is zero: the content decides the size.
+func (interactiveRing) MinSize([]core.CanvasObject) geo.Size { return geo.Size{} }
+
+// HeightForWidth is zero, as MinSize is.
+func (interactiveRing) HeightForWidth([]core.CanvasObject, float32) float32 { return 0 }
