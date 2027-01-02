@@ -19,6 +19,69 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.20.1 — 2027-01-01
+
+This release fixes a crash on ordinary Khmer text on macOS, iOS and iPadOS, and
+other ways an app could stop. `Canvas.Capture` no longer ends the app on a
+Pixel 10, an app draws again after the graphics device was lost, a web app no
+longer freezes when the system switches between light and dark, and a
+single-instance app on Windows no longer hangs when it quits. In `x/tables`,
+undo, edits and pastes in a `DataGrid` go to the cell they were meant for after
+a sort or a filter. On Android, a screen reader finds the app again after Back.
+There are no API changes (checked with gorelease against v1.20.0).
+
+### Fixed
+
+* **Khmer text no longer crashes the app on macOS, iOS and iPadOS**
+  ([#2367](https://github.com/belluikit/bellui/pull/2367)) An ordinary Khmer
+  sentence was enough. Some Tibetan, malformed Devanagari, and a lone Arabic
+  mark could do the same. Fixed in `belluikit/typesetting` v0.5.1.
+* **Android: a screen reader finds the app again after Back**
+  ([#2293](https://github.com/belluikit/bellui/issues/2293)). Back closes an
+  app's activity, but its process often lives on. When the app was opened again,
+  it looked as before and a screen reader found nothing in it.
+* **Undo in a `DataGrid` changes the cell that was edited**
+  ([#2282](https://github.com/belluikit/bellui/issues/2282)). After a sort, a filter or a
+  moved column it wrote the old value into the cell that was shown in that place, and so
+  did redo. While the edited cell isn't shown, as its row is filtered out or on another
+  page, both do nothing and keep the edit until it is shown again.
+* **What is typed or pasted in a `DataGrid` goes to the cell it was meant for**
+  ([#2282](https://github.com/belluikit/bellui/issues/2282)). When a sort, new data or a
+  moved column put another cell in the place of an open editor or of the selected cell,
+  the edit or paste changed that one. The editor and the cursor now go along with their
+  cell, and an editor whose cell is no longer shown closes without a change.
+* **`Canvas.Capture` no longer ends the app on a Pixel 10**
+  ([#2271](https://github.com/belluikit/bellui/issues/2271)). Waiting for the GPU
+  failed at once on that phone, and the WebGPU library turned the error into a
+  crash. A capture that the GPU doesn't finish within 5 seconds now returns nil.
+* **A screen reader that presses a `Hyperlink` runs its `OnTapped`**
+  ([#2221](https://github.com/belluikit/bellui/pull/2221)). It opened the URL
+  instead, even when the app had set a handler of its own.
+* **An app no longer crashes when a frame starts after the graphics device was
+  lost**, as after a driver reset
+  ([#2177](https://github.com/belluikit/bellui/issues/2177)). It makes a new
+  device and draws again.
+* **A web app no longer freezes when the browser loses the graphics device**
+  ([#2177](https://github.com/belluikit/bellui/issues/2177)). The app went on
+  running, but its picture never changed again until the page was reloaded. Now
+  it makes a new device and draws again.
+* **Text wraps again after a change of theme**
+  ([#2173](https://github.com/belluikit/bellui/issues/2173)). Wrapped text that
+  kept its width kept its old lines when a new theme had another text size or
+  font.
+* **A web app no longer freezes when the system switches between light and
+  dark** ([#2149](https://github.com/belluikit/bellui/issues/2149)). The page
+  stopped answering, usually at the second switch. The app now takes the new
+  setting on its own main loop, as it does on the other platforms.
+* **The README no longer says widgets are safe to use from any goroutine**
+  ([#2118](https://github.com/belluikit/bellui/issues/2118)). Most widget
+  methods never were. From a goroutine other than the main one, change or read
+  widgets inside `bellui.Do` or `bellui.DoAndWait`. The few methods that move
+  themselves to the main goroutine still do, and their documentation says so.
+* **Windows: a single-instance app no longer hangs when it quits**
+  ([#19](https://github.com/belluikit/bellui/issues/19)). It could, if it was started again
+  at that moment.
+
 ## v1.20.0 — 2026-12-26
 
 This release makes the calendar work from the keyboard and with screen
