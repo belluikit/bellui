@@ -146,7 +146,7 @@ func verbForRole(r core.AccessibleRole) (string, bool) {
 		return core.ActionPress, true
 	case core.RoleCheckbox, core.RoleSwitch:
 		return core.ActionToggle, true
-	case core.RoleListItem, core.RoleTreeItem, core.RoleTab, core.RoleTableCell:
+	case core.RoleRadioButton, core.RoleListItem, core.RoleTreeItem, core.RoleTab, core.RoleTableCell:
 		return core.ActionSelect, true
 	}
 	return "", false

@@ -89,8 +89,8 @@ func TestA11ySelectable_Widgets(t *testing.T) {
 	off := widget.NewChip("Jazz", nil)
 	off.SetStyle(widget.ChipStyleFilter)
 	chips := test.NewTempWindow(t, container.NewVBox(on, off))
-	assert.Equal(t, 1, a11ySelectable(a11yNodeNamed(t, chips.Canvas(), core.RoleButton, "Rock")))
-	assert.Equal(t, -1, a11ySelectable(a11yNodeNamed(t, chips.Canvas(), core.RoleButton, "Jazz")))
+	assert.Equal(t, 1, a11yToggleState(a11yNodeNamed(t, chips.Canvas(), core.RoleCheckbox, "Rock")))
+	assert.Equal(t, 0, a11yToggleState(a11yNodeNamed(t, chips.Canvas(), core.RoleCheckbox, "Jazz")))
 
 	nav := test.NewTempWindow(t, widget.NewLabel("content"))
 	nav.Resize(geo.NewSize(400, 600))

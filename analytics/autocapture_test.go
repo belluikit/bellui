@@ -107,6 +107,7 @@ func TestAutoCapture_RoleToVerb(t *testing.T) {
 		{core.RoleMenuItem, core.ActionPress, true},
 		{core.RoleCheckbox, core.ActionToggle, true},
 		{core.RoleSwitch, core.ActionToggle, true},
+		{core.RoleRadioButton, core.ActionSelect, true},
 		{core.RoleListItem, core.ActionSelect, true},
 		{core.RoleTreeItem, core.ActionSelect, true},
 		{core.RoleTab, core.ActionSelect, true},
