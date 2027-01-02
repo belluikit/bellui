@@ -229,3 +229,33 @@ func TestDo_NoRaceWithWhatTheTestDidBeforeItWaits(t *testing.T) {
 		})
 	}
 }
+
+// A test that wakes up just when a call starts doesn't run beside it (#2348). Here it
+// wakes up all the time; -race reports the two when they meet.
+func TestDo_TheTestWakesUpAsACallStarts(t *testing.T) {
+	test.NewTempApp(t)
+	label := widget.NewLabel("")
+	w := test.NewTempWindow(t, label)
+	var inCall atomic.Bool
+	var left atomic.Int32
+	for range 8 {
+		left.Add(1)
+		go func() {
+			defer left.Add(-1)
+			for range 40 {
+				bellui.Do(func() {
+					inCall.Store(true)
+					label.SetText(label.Text() + "x")
+					inCall.Store(false)
+				})
+			}
+		}()
+	}
+	for left.Load() > 0 {
+		time.Sleep(time.Microsecond)
+		test.Frame(w.Canvas())
+		assert.False(t, inCall.Load(), "the test went on during the call")
+		label.SetText("")
+		test.Frame(w.Canvas())
+	}
+}

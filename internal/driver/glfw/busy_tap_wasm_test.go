@@ -108,7 +108,8 @@ func TestAfterBrowserTurn_BusyMeanwhile(t *testing.T) {
 	var got []string
 	done := make(chan struct{})
 	js.Global().Call("setTimeout", js.FuncOf(func(js.Value, []js.Value) any {
-		// Input that takes the browser a few timers to hand over.
+		// Input that takes the browser a few timers to hand over. It holds back
+		// timers set by one another, so these take about 15 ms (#2251).
 		var step js.Func
 		left := 3
 		step = js.FuncOf(func(js.Value, []js.Value) any {

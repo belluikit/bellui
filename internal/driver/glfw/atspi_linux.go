@@ -315,8 +315,12 @@ func (n *atspiNode) GrabFocus() (bool, *dbus.Error) {
 
 func (n *atspiNode) GetLocale(uint32) (string, *dbus.Error) { return "en_US.UTF-8", nil }
 
+// GetApplicationBusAddress answers with no address: the app has no private bus of
+// its own. With the accessibility bus's address here, libatspi, which Orca uses,
+// opened a second connection to it without registering there. The bus dropped that
+// connection, and the app had no name and -1 children (#2023).
 func (n *atspiNode) GetApplicationBusAddress() (string, *dbus.Error) {
-	return n.p.busAddr, nil
+	return "", nil
 }
 
 // --- org.freedesktop.DBus.Properties -------------------------------------
@@ -437,7 +441,6 @@ type atspiProvider struct {
 	mu      sync.Mutex
 	conn    *dbus.Conn
 	busName string
-	busAddr string
 	appID   int32
 
 	root     *atspiNode
@@ -489,7 +492,6 @@ func newAtspiProvider() *atspiProvider {
 	p := &atspiProvider{
 		conn:    conn,
 		busName: conn.Names()[0],
-		busAddr: addr,
 		nodes:   map[dbus.ObjectPath]*atspiNode{},
 		wins:    map[*window]*atspiWinState{},
 	}

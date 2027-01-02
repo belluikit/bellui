@@ -1,7 +1,3 @@
-// RTL row-width math diverges under GOOS=js (#168); tagged out while that
-// is root-caused, not as the fix.
-//go:build !wasm
-
 package widget
 
 import (
@@ -28,7 +24,3 @@ func TestRichText_RTLRowWithLink_WidthIncludesBox(t *testing.T) {
 	assert.InDelta(t, textW+boxW, rich.rowWidth(0, textSize), 1.0,
 		"row width must be the RTL text plus the link box")
 }
-
-// TestRichText_RTLRowWithLink_SelectionFillsBox confirms a selection of the whole
-// row reaches the link box at the visual right edge, while a selection that omits
-// the box's owning rune does not.

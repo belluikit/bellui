@@ -22,9 +22,10 @@ func main() {
 	radio := widget.NewRadioGroup([]string{"Small", "Large"}, nil)
 	seg := widget.NewSegmentedButton([]string{"Day", "Week"}, nil)
 	chips := widget.NewChipGroup([]string{"Rock", "Jazz", "Pop"}, true, nil)
+	one := widget.NewChipGroup([]string{"Hot", "Cold"}, false, nil)
 	list := widget.NewList(func() int { return 3 }, func() core.CanvasObject { return widget.NewLabel("") },
 		func(i int, o core.CanvasObject) { o.(*widget.Label).SetText(fmt.Sprint("Row ", i)) })
-	w.SetContent(container.NewBorder(container.NewVBox(first, check, radio, seg, chips), nil, nil, nil, list))
+	w.SetContent(container.NewBorder(container.NewVBox(first, check, radio, seg, one, chips), nil, nil, nil, list))
 	w.Resize(geo.NewSize(400, 500))
 	next := func() { w.Canvas().FocusNext() }
 	steps := []struct {
@@ -41,6 +42,9 @@ func main() {
 		{"select Rock", func() { chips.SetSelected([]string{"Rock"}) }},
 		{"deselect Rock", func() { chips.SetSelected(nil) }},
 		{"select Rock again", func() { chips.SetSelected([]string{"Rock"}) }},
+		{"focus the single choice", func() { w.Canvas().FocusPrevious() }},
+		{"select Hot", func() { one.SetSelected([]string{"Hot"}) }},
+		{"deselect Hot", func() { one.SetSelected(nil) }},
 		{"focus list", func() { w.Canvas().Focus(list) }},
 		{"select row 1", func() { list.Select(1) }},
 		{"select row 2", func() { list.Select(2) }},

@@ -517,3 +517,23 @@ func TestChipGroup_ExcludedRenders(t *testing.T) {
 		})
 	}
 }
+
+// The chips are radio buttons to a screen reader where one can be selected, and
+// checkboxes where more can, also once that changes (#2022).
+func TestChipGroup_AccessibleRole(t *testing.T) {
+	test.NewTempApp(t)
+	g := widget.NewChipGroup([]string{"Rock", "Jazz"}, false, nil)
+	test.NewTempWindow(t, g)
+	roles := func() (roles []core.AccessibleRole) {
+		for _, c := range chipsOf(t, g) {
+			roles = append(roles, c.AccessibleRole())
+		}
+		return roles
+	}
+	assert.Equal(t, []core.AccessibleRole{core.RoleRadioButton, core.RoleRadioButton}, roles())
+	g.SetMultiple(true)
+	assert.Equal(t, []core.AccessibleRole{core.RoleCheckbox, core.RoleCheckbox}, roles())
+	g.SetMultiple(false)
+	g.SetOptions([]string{"Pop"})
+	assert.Equal(t, []core.AccessibleRole{core.RoleRadioButton}, roles())
+}

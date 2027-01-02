@@ -39,8 +39,20 @@ var (
 	_ core.Disableable        = (*Chip)(nil)
 )
 
-// AccessibleRole returns [core.RoleButton].
-func (c *Chip) AccessibleRole() core.AccessibleRole { return core.RoleButton }
+// AccessibleRole returns [core.RoleCheckbox] for a filter chip, or
+// [core.RoleRadioButton] for one in a [ChipGroup] where only one can be selected,
+// as screen readers don't say it when a button under them is selected (#2022). Any
+// other chip is a [core.RoleButton].
+func (c *Chip) AccessibleRole() core.AccessibleRole {
+	switch {
+	case c.style != ChipStyleFilter:
+		return core.RoleButton
+	case c.oneOf:
+		return core.RoleRadioButton
+	default:
+		return core.RoleCheckbox
+	}
+}
 
 // AccessibleLabel returns the chip text. An excluded chip in a ChipGroup
 // adds that it is excluded ("Rock, excluded"): core.AccessibleState has no
@@ -52,12 +64,12 @@ func (c *Chip) AccessibleLabel() string {
 	return c.text
 }
 
-// AccessibleState reports a selected filter chip as selected, so a screen
+// AccessibleState reports a selected filter chip as checked, so a screen
 // reader can tell it from an unselected one (#1348). The tree adds the
 // disabled state itself.
 func (c *Chip) AccessibleState() core.AccessibleState {
 	if c.style == ChipStyleFilter && c.selected {
-		return core.StateSelected
+		return core.StateChecked
 	}
 	return 0
 }
@@ -104,6 +116,8 @@ type Chip struct {
 	// excluded is set by an excludable ChipGroup for an option it excludes
 	// (#1383).
 	excluded bool
+	// oneOf is set by a ChipGroup where only one option can be selected.
+	oneOf bool
 }
 
 // NewChip creates an assist/suggestion chip.
