@@ -46,6 +46,9 @@ var (
 // resistance. A ring shows each item once, so one with fewer items than
 // [WheelPicker.VisibleItems] leaves the rest of the wheel empty.
 //
+// A horizontal wheel runs from right to left where the layout does: the first item is
+// at the right end, and the next one is to the left of the selected one.
+//
 // Tab reaches the wheel. Down spins it to the item drawn below the selected one and Up
 // to the one above, Right and Left to the one on that side of a horizontal wheel, and
 // Home and End to the first and the last.
@@ -376,10 +379,18 @@ func (w *WheelPicker) edgeOpacity() float32 {
 
 func (w *WheelPicker) vertical() bool { return w.orientation == Vertical }
 
-// along and across are the components of d along and across the wheel's axis.
+// mirrored reports whether the items run from right to left. It holds outside a layout
+// too, where the events and the frames of a spin come.
+func (w *WheelPicker) mirrored() bool { return !w.vertical() && isRTLAt(w.super()) }
+
+// along and across are the components of d along and across the wheel's axis. Along is
+// positive towards the later items.
 func (w *WheelPicker) along(d geo.Delta) float32 {
-	if w.vertical() {
+	switch {
+	case w.vertical():
 		return d.DY
+	case w.mirrored():
+		return -d.DX
 	}
 	return d.DX
 }
@@ -496,7 +507,7 @@ func (w *WheelPicker) Tapped(e *event.PointEvent) {
 	s := w.Size()
 	off := e.Position.Y - s.Height/2
 	if !w.vertical() {
-		off = e.Position.X - s.Width/2
+		off = w.along(geo.Delta{DX: e.Position.X - s.Width/2})
 	}
 	if steps := int(math.Round(float64(off / p))); steps != 0 {
 		w.settleTo(w.selected + steps)
@@ -533,9 +544,11 @@ func (w *WheelPicker) TypedKey(ev *event.KeyEvent) {
 	if w.Disabled() || w.dragging || len(w.items) == 0 {
 		return
 	}
-	// The items of a horizontal wheel run left to right in both directions.
 	back, on := event.KeyUp, event.KeyDown
-	if !w.vertical() {
+	switch {
+	case w.mirrored():
+		back, on = event.KeyRight, event.KeyLeft
+	case !w.vertical():
 		back, on = event.KeyLeft, event.KeyRight
 	}
 	from := w.selected
@@ -880,6 +893,10 @@ func (r *wheelPickerRenderer) layoutItems() {
 	pitch := w.pitch()
 	half := float32(w.visible()) / 2
 	shrink, fade := w.edgeScale(), w.edgeOpacity()
+	step := pitch // from an item to the next one
+	if w.mirrored() {
+		step = -pitch
+	}
 	slot := r.itemSize()
 	if w.vertical() {
 		slot.Width = geo.Max(slot.Width, size.Width)
@@ -910,9 +927,9 @@ func (r *wheelPickerRenderer) layoutItems() {
 		is := geo.NewSize(geo.Min(ms.Width, slot.Width), geo.Min(ms.Height, slot.Height))
 		cx, cy := size.Width/2, size.Height/2
 		if w.vertical() {
-			cy += d * pitch
+			cy += d * step
 		} else {
-			cx += d * pitch
+			cx += d * step
 		}
 		it.Move(geo.NewPos(cx-is.Width/2, cy-is.Height/2))
 		it.Resize(is)
