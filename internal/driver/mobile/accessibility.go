@@ -297,7 +297,7 @@ func (w *window) mobileA11yGather() (nodes []mobileA11yNode, removed []uintptr) 
 
 	var focusedObj core.CanvasObject
 	if f := c.Focused(); f != nil {
-		focusedObj, _ = f.(core.CanvasObject)
+		focusedObj = accessibility.FocusedObject(f)
 	}
 
 	a11yMu.Lock()

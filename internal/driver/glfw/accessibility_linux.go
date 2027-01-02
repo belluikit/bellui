@@ -11,7 +11,6 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/accessibility"
-	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/scale"
 )
 
@@ -188,7 +187,7 @@ func (p *atspiProvider) reconcileWindowLocked(w *window, events *[]func()) {
 	var focusedObj core.CanvasObject
 	if curWindow == w {
 		if f := w.canvas.Focused(); f != nil {
-			focusedObj, _ = f.(core.CanvasObject)
+			focusedObj = accessibility.FocusedObject(f)
 		}
 	}
 
@@ -403,9 +402,9 @@ func (p *atspiProvider) applyNodeLocked(rc *atspiReconcile, n *atspiNode, sn *ac
 	n.parent = p.ref(parent.path)
 	n.level = sn.Level
 
-	focusableObj := driver.TakesFocus(sn.Object)
+	n.focus = sn.Focusable()
 	in := decodeNodeState(sn)
-	in.focusable = focusableObj || sn.State.Has(core.StateFocused)
+	in.focusable = n.focus != nil || sn.State.Has(core.StateFocused)
 	n.focusable = in.focusable
 	was := n.states
 	n.states = atspiStates(&in, focused)

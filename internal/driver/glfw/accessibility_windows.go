@@ -18,7 +18,6 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/accessibility"
-	"github.com/belluikit/bellui/v2/internal/driver"
 )
 
 // a11yElement pairs the native UIA provider with the stable handle the C
@@ -118,7 +117,7 @@ func (w *window) updateAccessibility() {
 	var focusedObj core.CanvasObject
 	if curWindow == w {
 		if f := w.canvas.Focused(); f != nil {
-			focusedObj, _ = f.(core.CanvasObject)
+			focusedObj = accessibility.FocusedObject(f)
 		}
 	}
 
@@ -319,7 +318,7 @@ func (w *window) applyWinA11yProps(ref C.WinAccessibilityElementRef, n *accessib
 
 	controlType := a11yControlType(n.Role)
 	_, tappable := n.Object.(event.Tappable)
-	focusable := driver.TakesFocus(n.Object)
+	focusable := n.Focusable() != nil
 	_, texter := n.Object.(core.AccessibleTexter)
 	toggleState := a11yToggleState(n)
 
@@ -685,7 +684,7 @@ func belluiWinA11ySetFocus(handle C.uintptr_t) {
 	if !ok {
 		return
 	}
-	if f, ok := t.node.Object.(event.Focusable); ok {
+	if f := t.node.Focusable(); f != nil {
 		t.win.canvas.Focus(f)
 	}
 }

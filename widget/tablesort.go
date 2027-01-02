@@ -343,7 +343,12 @@ func (h *tableSortHeader) AccessibleRole() core.AccessibleRole {
 }
 
 // AccessibleLabel returns the title, with the arrow of the direction it is sorted in.
-func (h *tableSortHeader) AccessibleLabel() string { return h.label.Text() }
+func (h *tableSortHeader) AccessibleLabel() string {
+	if h.onTapped == nil {
+		return "" // a screen reader reads the label in it
+	}
+	return h.label.Text()
+}
 
 func (h *tableSortHeader) CreateRenderer() core.WidgetRenderer {
 	h.ExtendBaseWidget(h)

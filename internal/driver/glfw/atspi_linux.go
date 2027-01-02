@@ -101,6 +101,7 @@ type atspiNode struct {
 
 	// Reconcile back-references for the reverse (AT → app) path.
 	obj         core.CanvasObject
+	focus       event.Focusable // what takes the keyboard focus for obj, or nil
 	pressAction string
 	focusable   bool
 
@@ -298,17 +299,14 @@ func (n *atspiNode) GetAlpha() (float64, *dbus.Error) { return 1.0, nil }
 
 func (n *atspiNode) GrabFocus() (bool, *dbus.Error) {
 	n.p.mu.Lock()
-	obj := n.obj
+	focus := n.focus
 	win := n.win
 	n.p.mu.Unlock()
-	if obj == nil || win == nil {
+	if focus == nil || win == nil {
 		return false, nil
 	}
-	if foc, ok := obj.(event.Focusable); ok {
-		bellui.Do(func() { win.canvas.Focus(foc) })
-		return true, nil
-	}
-	return false, nil
+	bellui.Do(func() { win.canvas.Focus(focus) })
+	return true, nil
 }
 
 // --- org.a11y.atspi.Application (root only) ------------------------------

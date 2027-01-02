@@ -334,7 +334,7 @@ func (l *Label) CreateRenderer() core.WidgetRenderer {
 	l.ExtendBaseWidget(l)
 	l.syncSegments()
 
-	l.selection = &focusSelectable{}
+	l.selection = &focusSelectable{text: l.super()}
 	l.selection.ExtendBaseWidget(l.selection)
 	keptBy(l.selection, l.super())
 	l.selection.focus = l.selection
@@ -731,35 +731,37 @@ func (r *labelRenderer) Refresh() {
 	sel.Refresh()
 }
 
+// focusSelectable is the selection layer of a selectable Label or RichText. It has the
+// keyboard focus for the text: Tab comes to it, and the shortcuts select all of the
+// text and copy what is selected (#2352).
 type focusSelectable struct {
 	selectable
+	text core.CanvasObject // the Label or RichText
 }
 
-// Disabled returns true so that the focus manager skips this widget during
-// tab traversal, while still allowing direct focus via mouse click for
-// text selection (SelectableWhenDisabled lets it take the focus).
-func (f *focusSelectable) Disabled() bool {
-	return true
-}
+// AccessibleFor returns the Label or RichText. A screen reader knows the text by it,
+// and is told that it has the focus while the layer has.
+func (f *focusSelectable) AccessibleFor() core.CanvasObject { return f.text }
 
-// SelectableWhenDisabled lets a Label's or RichText's selection layer take the
-// focus a selection needs, though it reports itself disabled to skip Tab
-// (core.SelectableWhenDisabled, #1251).
+var _ core.SelectableWhenDisabled = (*focusSelectable)(nil)
+
+// SelectableWhenDisabled lets the text be selected with the pointer inside a disabled
+// widget (#1251). Tab skips it there.
 func (f *focusSelectable) SelectableWhenDisabled() bool { return true }
 
-func (f *focusSelectable) Disable() {
-}
+// NoSoftKeyboard reports true: the text can't be changed.
+func (f *focusSelectable) NoSoftKeyboard() bool { return true }
 
-func (f *focusSelectable) Enable() {
-}
-
+// FocusGained shows the selection, and marks the text as the one with the focus unless
+// the user pointed at it.
 func (f *focusSelectable) FocusGained() {
 	f.focussed = true
+	f.marked = !f.grabbing
 	f.Refresh()
 }
 
 func (f *focusSelectable) FocusLost() {
-	f.focussed = false
+	f.focussed, f.marked = false, false
 	f.Refresh()
 }
 

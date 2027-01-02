@@ -79,8 +79,8 @@ func (f *FocusManager) Focus(obj event.Focusable) bool {
 				return true
 			}
 			// On mobile a disabled text *input* must not take focus (it would
-			// summon the soft keyboard), but a read-only selectable — which
-			// reports Disabled only to skip tab traversal — must, so touch
+			// summon the soft keyboard), but the selection layer of a Label
+			// must, inside a disabled widget too, so touch
 			// selection can show its highlight and handles (pre-rebrand tracker #944). The
 			// distinction is Keyboardable: only keyboard-summoning widgets
 			// stay excluded.

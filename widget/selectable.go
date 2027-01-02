@@ -41,6 +41,10 @@ type selectable struct {
 	theme    bellui.Theme
 	focus    event.Focusable
 
+	// marked draws the text as the one with the keyboard focus. A click gives it the
+	// focus too, for its selection, and that is not marked: grabbing is set then.
+	marked, grabbing bool
+
 	// host, when set, is an editor (RichEntry) that embeds this selectable purely
 	// as a selection-highlight/geometry layer and owns its own caret/selection
 	// model. Because a selectable is a child object that structurally implements
@@ -759,6 +763,8 @@ type selectableRenderer struct {
 	sel *selectable
 
 	selections []core.CanvasObject
+	mark       *canvas.Rectangle // behind text with the focus, made when first needed
+	objects    []core.CanvasObject
 }
 
 func (r *selectableRenderer) Destroy() {
@@ -776,12 +782,29 @@ func (r *selectableRenderer) MinSize() geo.Size {
 }
 
 func (r *selectableRenderer) Objects() []core.CanvasObject {
-	return r.selections
+	return r.objects
+}
+
+// updateMark lists the mark of the focus, if it shows, and the selection over it.
+func (r *selectableRenderer) updateMark() {
+	r.objects = r.selections
+	if !r.sel.marked {
+		return
+	}
+	if r.mark == nil {
+		r.mark = canvas.NewRectangle(nil)
+	}
+	th, v := r.sel.theme, bellui.CurrentApp().Settings().ThemeVariant()
+	r.mark.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNameOnSurface, v)))
+	r.mark.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
+	r.mark.Resize(r.sel.Size())
+	r.objects = append([]core.CanvasObject{r.mark}, r.selections...)
 }
 
 func (r *selectableRenderer) Refresh() {
 	tree.Mark(r.sel.holder)
 	r.buildSelection()
+	r.updateMark()
 	selections := r.selections
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
@@ -976,7 +999,9 @@ func (r *selectableRenderer) buildSelection() {
 
 func (s *selectable) grabFocus() {
 	if c := bellui.CurrentApp().Driver().CanvasForObject(s.focus.(core.CanvasObject)); c != nil {
+		s.grabbing = true
 		c.Focus(s.focus)
+		s.grabbing = false
 	}
 }
 
