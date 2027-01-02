@@ -1,6 +1,4 @@
-//go:build !gl && !wasm
-
-// (!wasm: these acquire a real WebGPU device; see canvas_fbo_test.go.)
+//go:build !gl
 
 package webgpu
 

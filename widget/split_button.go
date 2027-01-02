@@ -22,6 +22,7 @@ import (
 var (
 	_ event.Tappable          = (*SplitButton)(nil)
 	_ event.Hoverable         = (*SplitButton)(nil)
+	_ event.Activatable       = (*SplitButton)(nil)
 	_ core.Accessible         = (*SplitButton)(nil)
 	_ core.AccessibleActioner = (*SplitButton)(nil)
 )
@@ -32,21 +33,31 @@ func (s *SplitButton) AccessibleRole() core.AccessibleRole { return core.RoleBut
 // AccessibleLabel returns the button text.
 func (s *SplitButton) AccessibleLabel() string { return s.text }
 
-// AccessibleActions returns the "press" action.
+// AccessibleActions returns the "press" action of the primary half and, with a menu,
+// "expand", which opens it (#2335).
 func (s *SplitButton) AccessibleActions() []core.AccessibleAction {
-	return []core.AccessibleAction{{Name: core.ActionPress, Description: "Activate the button"}}
+	actions := []core.AccessibleAction{{Name: core.ActionPress, Description: "Activate the button"}}
+	if len(s.menuItems) > 0 {
+		actions = append(actions, core.AccessibleAction{Name: core.ActionExpand, Description: "Show the menu"})
+	}
+	return actions
 }
 
-// PerformAccessibleAction invokes the button's primary tap handler, as a tap
-// on its primary half does, pressed state included.
+// PerformAccessibleAction does what a tap on the primary half does for "press", and
+// one on the dropdown half for "expand", pressed state included.
 func (s *SplitButton) PerformAccessibleAction(name string) {
-	if name == core.ActionPress {
-		s.Tapped(nil)
+	switch name {
+	case core.ActionPress:
+		s.activate(nil, false)
+	case core.ActionExpand:
+		s.activate(nil, true)
 	}
 }
 
 // SplitButton is an MD3 button with a primary action and a dropdown arrow
 // that opens a menu of secondary actions.
+//
+// It is one stop for Tab. Space presses the primary action, and Down opens the menu.
 type SplitButton struct {
 	DisableableWidget
 	text      string
@@ -56,6 +67,7 @@ type SplitButton struct {
 	onTapped        func()
 	tappedListeners listen.List[func()]
 
+	spaceKey
 	pressTarget
 	pressDrop bool // the press began on the dropdown half
 	hovered   bool
@@ -165,11 +177,48 @@ func (s *SplitButton) fireTapped() {
 	s.tappedListeners.Each(func(tapped func()) { tapped() })
 }
 
+// Tapped is called when the button is tapped: on the primary half it calls the
+// handler and the listeners, and on the dropdown half it opens the menu.
 func (s *SplitButton) Tapped(e *event.PointEvent) {
+	dropFocus(s.super())
+	s.activate(e, e != nil && s.onDropAt(e.Position))
+}
+
+// FocusGained is called when the button gains the keyboard focus.
+//
+// Since: 2.0
+func (s *SplitButton) FocusGained() {
+	s.focused = true
+	s.Refresh()
+}
+
+// FocusLost is called when the button loses the keyboard focus.
+//
+// Since: 2.0
+func (s *SplitButton) FocusLost() {
+	s.focused = false
+	s.Refresh()
+}
+
+// TypedKey presses the primary action on Space and opens the menu on Down. The
+// button keeps the focus, and has it again when the menu closes.
+//
+// Since: 2.0
+func (s *SplitButton) TypedKey(ev *event.KeyEvent) {
+	switch ev.Name {
+	case event.KeySpace:
+		s.activate(nil, false)
+	case event.KeyDown:
+		s.activate(nil, true)
+	}
+}
+
+// activate shows a press on one half and does what that half does, unless the button
+// is disabled. e is nil for a press that is not a pointer's.
+func (s *SplitButton) activate(e *event.PointEvent, onDrop bool) {
 	if s.Disabled() {
 		return
 	}
-	onDrop := e != nil && s.onDropAt(e.Position)
 	s.pressDrop = onDrop
 	internalWidget.TapPress(&s.pressTarget, e)
 	if onDrop {
@@ -365,7 +414,9 @@ func (r *splitButtonRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	bgColor := th.Color(theme.ColorNamePrimary, v)
-	if r.btn.hovered {
+	if r.btn.focused {
+		bgColor = blendColor(bgColor, theme.StateLayerFocus(th.Color(theme.ColorNameForegroundOnPrimary, v)))
+	} else if r.btn.hovered {
 		bgColor = blendColor(bgColor, theme.StateLayerHover(th.Color(theme.ColorNameForegroundOnPrimary, v)))
 	}
 	if r.btn.Disabled() {

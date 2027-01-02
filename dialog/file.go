@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -690,14 +691,24 @@ func (f *fileDialog) setLocation(dir bellui.URI) error {
 	// Interleave with chevron separators
 	th := bellui.CurrentApp().Settings().Theme()
 	variant := bellui.CurrentApp().Settings().ThemeVariant()
+	c := bellui.CurrentApp().Driver().CanvasForObject(f.breadcrumb)
+	usedCrumb := false
+	if c != nil {
+		focused, _ := c.Focused().(core.CanvasObject)
+		usedCrumb = focused != nil && slices.Contains(f.breadcrumb.Objects(), focused)
+	}
 	kids.Set(f.breadcrumb, nil)
-	for i, c := range crumbs {
+	for i, crumb := range crumbs {
 		if i > 0 {
 			sep := canvas.NewText("›", th.Color(theme.ColorNameOnSurfaceVariant, variant))
 			sep.SetTextSize(th.Size(theme.SizeNameSubHeadingText))
 			f.breadcrumb.Add(sep)
 		}
-		f.breadcrumb.Add(c)
+		f.breadcrumb.Add(crumb)
+	}
+	if usedCrumb && len(crumbs) > 0 {
+		// The chip Space pressed is gone. The one for the same folder comes last.
+		c.Focus(crumbs[len(crumbs)-1].(event.Focusable))
 	}
 
 	f.breadcrumbScroll.Refresh()

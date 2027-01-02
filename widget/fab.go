@@ -34,6 +34,7 @@ const (
 var (
 	_ event.Tappable          = (*FAB)(nil)
 	_ event.Hoverable         = (*FAB)(nil)
+	_ event.Activatable       = (*FAB)(nil)
 	_ core.Accessible         = (*FAB)(nil)
 	_ core.AccessibleActioner = (*FAB)(nil)
 )
@@ -51,17 +52,19 @@ func (f *FAB) AccessibleActions() []core.AccessibleAction {
 
 // PerformAccessibleAction invokes the FAB's tap handler.
 func (f *FAB) PerformAccessibleAction(name string) {
-	if name == core.ActionPress && !f.Disabled() && f.hears() {
-		internalWidget.TapPress(&f.pressTarget, nil)
-		f.fireTapped()
+	if name == core.ActionPress {
+		f.activate(nil)
 	}
 }
 
 // FAB is a Material Design 3 Floating Action Button.
 // With a text it is an Extended FAB (icon + label), without one a standard FAB (icon only).
+//
+// Tab reaches it and Space presses it, unless a press would do nothing.
 type FAB struct {
 	DisableableWidget
 	pressTarget
+	spaceKey
 	icon  bellui.Resource
 	text  string // empty = regular FAB, non-empty = Extended FAB
 	style FABStyle
@@ -187,15 +190,55 @@ func (f *FAB) hears() bool {
 	return f.onTapped != nil || !f.tappedListeners.Empty()
 }
 
+// Tapped is called when the FAB is tapped, and calls the handler and the listeners.
 func (f *FAB) Tapped(ev *event.PointEvent) {
-	if f.Disabled() {
+	if !f.NotFocusable() {
+		dropFocus(f.super())
+	}
+	f.activate(ev)
+}
+
+// activate shows a press and calls the handler and the listeners, unless the FAB is
+// disabled. ev is nil for a press that is not a pointer's.
+func (f *FAB) activate(ev *event.PointEvent) {
+	if f.Disabled() || !f.hears() {
 		return
 	}
-	if f.hears() {
-		internalWidget.TapPress(&f.pressTarget, ev)
-		f.fireTapped()
+	internalWidget.TapPress(&f.pressTarget, ev)
+	f.fireTapped()
+}
+
+// FocusGained is called when the FAB gains the keyboard focus.
+//
+// Since: 2.0
+func (f *FAB) FocusGained() {
+	f.focused = true
+	f.Refresh()
+}
+
+// FocusLost is called when the FAB loses the keyboard focus.
+//
+// Since: 2.0
+func (f *FAB) FocusLost() {
+	f.focused = false
+	f.Refresh()
+}
+
+// TypedKey presses the FAB on Space. It keeps the focus, so Space can press it
+// again.
+//
+// Since: 2.0
+func (f *FAB) TypedKey(ev *event.KeyEvent) {
+	if ev.Name == event.KeySpace {
+		f.activate(nil)
 	}
 }
+
+// NotFocusable reports whether the FAB takes no keyboard focus, as one without a
+// handler or listener.
+//
+// Since: 2.0
+func (f *FAB) NotFocusable() bool { return !f.hears() }
 
 func (f *FAB) HoverIn(*event.HoverEvent)    { f.hovered = true; f.Refresh() }
 func (f *FAB) HoverMoved(*event.HoverEvent) {}
@@ -351,7 +394,9 @@ func (r *fabRenderer) Refresh() {
 	}
 
 	bg := th.Color(bgColor, v)
-	if r.fab.hovered && !disabled {
+	if r.fab.focused && !disabled {
+		bg = blendColor(bg, theme.StateLayerFocus(th.Color(fgColor, v)))
+	} else if r.fab.hovered && !disabled {
 		bg = blendColor(bg, theme.StateLayerHover(th.Color(fgColor, v)))
 	}
 

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/v2"
 )
@@ -77,14 +78,15 @@ func TestWatchFile(t *testing.T) {
 
 	select {
 	case <-called:
-	case <-time.After(100 * time.Millisecond):
+	case <-time.After(watchTime):
 		t.Error("File watcher callback was not called")
 	}
 }
 
 func TestFileWatcher_FileDeleted(t *testing.T) {
 	path := testPath("bellui-temp-watch.txt")
-	f, _ := os.Create(path)
+	f, err := os.Create(path)
+	require.NoError(t, err)
 	f.Close()
 	defer os.Remove(path)
 
@@ -105,16 +107,27 @@ func TestFileWatcher_FileDeleted(t *testing.T) {
 	}
 
 	defer watcher.Close()
-	os.Remove(path)
-	f, _ = os.Create(path)
+	require.NoError(t, os.Remove(path))
+	// Windows can keep a deleted file for a moment, and refuses to create one of
+	// its name until then. The deletion itself makes no callback, so a refusal that
+	// went unseen left nothing to wait for (#2190).
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		f, err := os.Create(path)
+		if assert.NoError(c, err) {
+			f.Close()
+		}
+	}, 5*time.Second, 10*time.Millisecond, "the deleted file could not be created again")
 
 	select {
 	case <-called:
-	case <-time.After(100 * time.Millisecond):
+	case <-time.After(watchTime):
 		t.Error("File watcher callback was not called")
 	}
-	f.Close()
 }
+
+// watchTime is how long a test waits for the watcher to report a change. It takes
+// a few milliseconds, but a busy CI machine took over 100 (#2190).
+const watchTime = 10 * time.Second
 
 func testPath(child string) string {
 	// TMPDIR would be more normal but fsnotify cannot watch that on macOS...

@@ -211,7 +211,7 @@ func (t *TopAppBar) CreateRenderer() core.WidgetRenderer {
 		bar:          t,
 	}
 	r.row.shown = r.rowButtons
-	r.overflowBtn = r.row.newButton(theme.MoreVerticalIcon(), r.showOverflow)
+	r.overflowBtn = newRowButton(&r.row, theme.MoreVerticalIcon(), r.showOverflow)
 	r.overflowBtn.SetAccessibilityLabel(lang.L("More options"))
 	r.Refresh() // builds the other buttons
 	return r
@@ -224,7 +224,7 @@ type topAppBarRenderer struct {
 	title      *canvas.Text
 	navBtn     *IconButton
 	actionBtns []*IconButton
-	row        buttonRow
+	row        focusRow[*IconButton]
 	bar        *TopAppBar
 
 	// actions is what actionBtns were last built from, so Layout folds
@@ -450,7 +450,7 @@ func (r *topAppBarRenderer) Refresh() {
 	// Dynamically add/remove the navigation button.
 	changed := false
 	if r.bar.navigationIcon != nil && r.navBtn == nil {
-		r.navBtn = r.row.newButton(r.bar.navigationIcon, r.bar.fireNavigation)
+		r.navBtn = newRowButton(&r.row, r.bar.navigationIcon, r.bar.fireNavigation)
 		r.navBtn.disabled = r.bar.Disabled()
 		changed = true
 	} else if r.bar.navigationIcon == nil && r.navBtn != nil {
@@ -470,7 +470,7 @@ func (r *topAppBarRenderer) Refresh() {
 			r.actionBtns = r.actionBtns[:count]
 		}
 		for len(r.actionBtns) < count {
-			r.actionBtns = append(r.actionBtns, r.row.newButton(nil, nil))
+			r.actionBtns = append(r.actionBtns, newRowButton(&r.row, nil, nil))
 		}
 		r.folded = nil // Layout folds afresh
 		changed = true

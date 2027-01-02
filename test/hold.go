@@ -41,8 +41,10 @@ func runHeld(f func()) {
 		return
 	}
 	if isTestGoroutine() {
-		syncPoint() // what came before goes first
-		doSerialized(f)
+		doSerialized(func() {
+			runAllHeld() // what came before goes first
+			f()
+		})
 		return
 	}
 
@@ -53,7 +55,7 @@ func runHeld(f func()) {
 
 	var unclearSince time.Time
 	for pause := 100 * time.Microsecond; ; pause = min(2*pause, 5*time.Millisecond) {
-		run := false
+		run, late := false, false
 		switch testActivity() {
 		case testWaits:
 			run = true
@@ -63,10 +65,10 @@ func runHeld(f func()) {
 			if unclearSince.IsZero() {
 				unclearSince = time.Now()
 			}
-			run = time.Since(unclearSince) > unclearWait
+			late = time.Since(unclearSince) > unclearWait
+			run = late
 		}
-		if run && takeHeld(call) {
-			call.run()
+		if run && call.runUnless(func() bool { return !late && testActivity() != testWaits }) {
 			return
 		}
 		select {
@@ -77,9 +79,28 @@ func runHeld(f func()) {
 	}
 }
 
+// The caller is inside doSerialized, and took c off the list there: taken before, a
+// later call could get the lock first and run ahead of it.
 func (c *heldCall) run() {
 	defer close(c.done) // also when it panics or ends the test
-	doSerialized(c.f)
+	c.f()
+}
+
+// runUnless runs c on the goroutine that made it, unless it is not its turn, another
+// call runs or the test went on. It asks the last once the test can no longer pass it:
+// a test that woke up after it was seen to wait ran at the same time as the call (#2348).
+func (c *heldCall) runUnless(wentOn func() bool) (ran bool) {
+	// It doesn't wait for the lock. Out of turn it would only be in the way.
+	if firstHeld() != c || !doMutex.TryLock() {
+		return false
+	}
+	whileOwner(func() {
+		if !wentOn() && takeHeld(c) {
+			ran = true
+			c.run()
+		}
+	})
+	return ran
 }
 
 // takeHeld takes want off the list, if it is the first there: calls run in order.
@@ -109,12 +130,16 @@ func syncPoint() {
 	if doOwner.Load() == thread.GoroutineID() || !isTestGoroutine() {
 		return
 	}
+	doSerialized(runAllHeld) // which also lets one that is running end
+}
+
+// runAllHeld runs the calls that wait, in order. The caller is inside doSerialized.
+func runAllHeld() {
 	for call := firstHeld(); call != nil; call = firstHeld() {
 		if takeHeld(call) {
 			call.run()
 		}
 	}
-	awaitRunning()
 }
 
 // published ends what starts with a syncPoint. A call that runs while the test waits

@@ -122,7 +122,7 @@ type IconButton struct {
 	notFocusable bool
 
 	// row is the row of buttons of a bar this one is in, or nil.
-	row *buttonRow
+	row *focusRow[*IconButton]
 }
 
 // NewIconButton creates a standard icon button.
@@ -264,10 +264,7 @@ func (b *IconButton) fireTapped() {
 // listeners.
 func (b *IconButton) Tapped(ev *event.PointEvent) {
 	if !b.notFocusable {
-		// The desktop driver leaves the focus alone for a click on a focusable.
-		if c := bellui.CurrentApp().Driver().CanvasForObject(b.super()); c != nil {
-			c.Focus(nil)
-		}
+		dropFocus(b.super())
 	}
 	b.activate(ev)
 }

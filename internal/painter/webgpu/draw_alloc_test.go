@@ -1,6 +1,6 @@
 //go:build !gl && !wasm
 
-// (!wasm: these acquire a real WebGPU device; see canvas_fbo_test.go.)
+// (!wasm: in a browser every call to WebGPU goes through syscall/js, which allocates.)
 
 package webgpu
 

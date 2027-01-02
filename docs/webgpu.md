@@ -145,6 +145,8 @@ Notes:
 - The wasm loader HTML must set `window.wasm = result` **before** `go.run(...)`
   (the zero-copy JS bridge reads `globalThis.wasm.instance.exports.mem.buffer`;
   the stock `wasm_exec.js` does not set it).
+- The painter's tests run on the browser's WebGPU too, under `wasmbrowsertest`.
+  Its page does not set `window.wasm`, so `glue_wasm_test.go` does.
 
 ### Android
 

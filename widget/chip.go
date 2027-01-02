@@ -33,6 +33,7 @@ const (
 var (
 	_ event.Tappable          = (*Chip)(nil)
 	_ event.Hoverable         = (*Chip)(nil)
+	_ event.Activatable       = (*Chip)(nil)
 	_ core.Accessible         = (*Chip)(nil)
 	_ core.AccessibleStateful = (*Chip)(nil)
 	_ core.Disableable        = (*Chip)(nil)
@@ -69,6 +70,9 @@ func (c *Chip) isExcluded() bool {
 
 // Chip is a compact MD3 element for selections, filters, or actions.
 //
+// Tab reaches it and Space does what a tap does. Delete and Backspace press the X of
+// an input chip. A chip that does nothing for a tap is passed over.
+//
 // A disabled chip keeps its place in the disabled look and takes no tap, on
 // the chip or on its delete X, and shows no hover or pressed state (#1212).
 type Chip struct {
@@ -88,6 +92,10 @@ type Chip struct {
 	deletedListeners listen.List[func()]
 	// onSelected is the function given to NewFilterChip.
 	onSelected func(bool)
+
+	spaceKey
+	// row is the group of chips this one is in, or nil.
+	row *focusRow[*Chip]
 
 	pressTarget
 	deletePress internalWidget.PressTarget // the delete X's own, on an input chip
@@ -275,22 +283,91 @@ func (c *Chip) AddDeletedListener(deleted func()) (remove func()) {
 // Tapped is called for a tap on the chip, or on the X of an input chip. It does
 // nothing while the chip is disabled.
 func (c *Chip) Tapped(e *event.PointEvent) {
+	if !c.NotFocusable() {
+		dropFocus(c.super())
+	}
 	if c.Disabled() {
 		return
 	}
 	// On an input chip a tap landing on the trailing delete (X) button fires
 	// a deletion rather than a tap; otherwise the X would be inert (pre-rebrand tracker #291).
 	if c.hasDelete() && e != nil && c.inDeleteRegion(e.Position.X) {
-		internalWidget.TapPress(&c.deletePress, nil)
-		c.onDeleted()
-		c.deletedListeners.Each(func(deleted func()) { deleted() })
+		c.delete()
 		return
 	}
+	c.activate(e)
+}
+
+// delete presses the X of an input chip.
+func (c *Chip) delete() {
+	internalWidget.TapPress(&c.deletePress, nil)
+	c.onDeleted()
+	c.deletedListeners.Each(func(deleted func()) { deleted() })
+}
+
+// activate shows a press on the chip and does what a tap on it does. e is nil for a
+// press of a key.
+func (c *Chip) activate(e *event.PointEvent) {
 	if c.takesTap() {
 		internalWidget.TapPress(&c.pressTarget, e)
 		c.fireTapped()
 	}
 }
+
+// FocusGained is called when the chip gains the keyboard focus.
+//
+// Since: 2.0
+func (c *Chip) FocusGained() {
+	if c.row != nil {
+		c.row.last = c
+	}
+	c.focused = true
+	c.Refresh()
+}
+
+// FocusLost is called when the chip loses the keyboard focus.
+//
+// Since: 2.0
+func (c *Chip) FocusLost() {
+	c.focused = false
+	c.Refresh()
+}
+
+// TypedKey does what a tap does on Space, and presses the X of an input chip on
+// Delete and Backspace. The chip keeps the focus. In a [ChipGroup] the arrow keys,
+// Home and End move the focus between the chips.
+//
+// Since: 2.0
+func (c *Chip) TypedKey(ev *event.KeyEvent) {
+	if c.Disabled() {
+		return
+	}
+	switch ev.Name {
+	case event.KeySpace:
+		c.activate(nil)
+	case event.KeyDelete, event.KeyBackspace:
+		if c.hasDelete() {
+			c.delete()
+		}
+	default:
+		if c.row != nil {
+			c.row.typedKey(c, ev.Name)
+		}
+	}
+}
+
+// NotFocusable reports whether the chip takes no keyboard focus, as one that only
+// shows a text.
+//
+// Since: 2.0
+func (c *Chip) NotFocusable() bool { return !c.takesTap() && !c.hasDelete() }
+
+// SkippedByTab reports whether Tab passes the chip although it can have the keyboard
+// focus: a [ChipGroup] is one stop, and the arrow keys move the focus to its other
+// chips.
+//
+// Since: 2.0
+func (c *Chip) SkippedByTab() bool { return c.row != nil && c.row.stop() != c }
 
 // takesTap reports whether a tap does anything.
 func (c *Chip) takesTap() bool {
@@ -617,8 +694,8 @@ func (r *chipRenderer) Refresh() {
 
 	if r.chip.style == ChipStyleFilter && r.chip.selected {
 		bgColor := th.Color(theme.ColorNameSecondaryContainer, v)
-		if r.chip.hovered {
-			bgColor = blendColor(bgColor, theme.StateLayerHover(th.Color(theme.ColorNameOnSecondaryContainer, v)))
+		if layer := r.stateLayer(th.Color(theme.ColorNameOnSecondaryContainer, v)); layer != nil {
+			bgColor = blendColor(bgColor, layer)
 		}
 		r.bg.SetFillColor(bgColor)
 		r.bg.SetStrokeWidth(0)
@@ -628,8 +705,8 @@ func (r *chipRenderer) Refresh() {
 		// error-coloured outline and cross around the struck-through label.
 		errColor := th.Color(theme.ColorNameError, v)
 		r.bg.SetFillColor(color.Transparent)
-		if r.chip.hovered {
-			r.bg.SetFillColor(theme.StateLayerHover(errColor))
+		if layer := r.stateLayer(errColor); layer != nil {
+			r.bg.SetFillColor(layer)
 		}
 		r.bg.SetStrokeWidth(1)
 		r.bg.SetStrokeColor(errColor)
@@ -639,8 +716,8 @@ func (r *chipRenderer) Refresh() {
 		r.bg.SetStrokeWidth(1)
 		r.bg.SetStrokeColor(th.Color(theme.ColorNameOutline, v))
 		r.label.SetColor(th.Color(theme.ColorNameOnSurface, v))
-		if r.chip.hovered {
-			r.bg.SetFillColor(theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v)))
+		if layer := r.stateLayer(th.Color(theme.ColorNameOnSurface, v)); layer != nil {
+			r.bg.SetFillColor(layer)
 		}
 	}
 
@@ -654,6 +731,18 @@ func (r *chipRenderer) Refresh() {
 	showPart(r.cross, theme.NewColoredResource(theme.CancelIcon(), theme.ColorNameError))
 	showPart(r.deleteBtn, theme.NewColoredResource(theme.CancelIcon(), theme.ColorNameOnSurfaceVariant))
 	r.relayout()
+}
+
+// stateLayer is the layer in the colour content that shows that the chip has the
+// keyboard focus or is under the pointer, or nil.
+func (r *chipRenderer) stateLayer(content color.Color) color.Color {
+	switch {
+	case r.chip.focused:
+		return theme.StateLayerFocus(content)
+	case r.chip.hovered:
+		return theme.StateLayerHover(content)
+	}
+	return nil
 }
 
 // refreshDisabled draws the MD3 disabled chip: label and icons in the

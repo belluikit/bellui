@@ -32,6 +32,13 @@ func TestWindow_PasswordButtonClicks(t *testing.T) {
 	bellui.SetCurrentApp(canvasApp{App: test.NewTempApp(t), d: d}) // the button asks the app for its canvas
 	w := createWindow("Password")
 	defer w.Close()
+	// The field also hides its password when the window loses the system's focus.
+	// That can go to another app at any time, and then every later click was off
+	// by one (#2330). This test is about the clicks, and
+	// TestWindow_FocusLossHidesPassword about the focus.
+	inLoop(func() {
+		w.viewport.SetFocusCallback(func(_ *glfw.Window, focused bool) { t.Log("left out: the system's focus,", focused) })
+	})
 	password, other := widget.NewPasswordEntry(), widget.NewEntry()
 	password.SetText("secret")
 	w.SetContent(container.NewVBox(password, other))

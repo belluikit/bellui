@@ -30,7 +30,7 @@ func (b *BottomAppBar) AccessibleLabel() string { return "" }
 // BottomAppBar is an MD3 bottom toolbar with action icons and an optional FAB.
 //
 // Tab stops at the action icons once, and the arrow keys, Home and End move the
-// focus between them.
+// focus between them. The FAB is a stop of its own, after them.
 //
 // A disabled bar draws its action icons in the disabled colours and refuses
 // every press, its FAB's included: Disable disables the FAB too, and Enable
@@ -155,7 +155,7 @@ type bottomAppBarRenderer struct {
 	internalWidget.BaseRenderer
 	bg         *canvas.Rectangle
 	actionBtns []*IconButton
-	row        buttonRow
+	row        focusRow[*IconButton]
 	bar        *BottomAppBar
 }
 
@@ -208,7 +208,7 @@ func (r *bottomAppBarRenderer) updateActions() {
 	}
 	for i, a := range r.bar.actions {
 		if i == len(r.actionBtns) {
-			btn := r.row.newButton(a.Icon, a.OnTapped)
+			btn := newRowButton(&r.row, a.Icon, a.OnTapped)
 			btn.disabled = r.bar.Disabled() // the buttons are the bar's own parts (#1214)
 			r.actionBtns = append(r.actionBtns, btn)
 			continue
