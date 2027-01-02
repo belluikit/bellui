@@ -30,21 +30,12 @@ jobs:
             defaults write "$d" SCRCategories_SCRCategorySystemWide_SCRSpeechComponentSettings_SCRDisableSpeech -bool true || true
           done
           defaults write com.apple.VoiceOverTraining doNotShowSplashScreen -bool true
-          cat > listen.sh <<'J'
-          last=
-          while [ ! -e stop ]; do
-            s=$(perl -e 'alarm 3; exec @ARGV' osascript -e 'with timeout of 2 seconds' -e 'tell application "VoiceOver" to get content of last phrase' -e 'end timeout' 2>&1 | tr '\n' ' ') || true
-            if [ "$s" != "$last" ]; then last=$s; printf '%s\tSPEAK\t%s\n' $(perl -MTime::HiRes=time -e 'printf "%d", time*1000') "$s"; fi
-          done
-          J
           mkdir shots
           /System/Library/CoreServices/VoiceOver.app/Contents/MacOS/VoiceOverStarter & sleep 8
           ./probe > marks 2> err & P=$!; sleep 5
           osascript -e 'tell application "System Events" to set frontmost of (first process whose unix id is '$P') to true' || true
-          bash listen.sh > speech 2>&1 & L=$!
-          for i in $(seq -w 1 26); do screencapture -x -t jpg shots/$i-$(perl -MTime::HiRes=time -e 'printf "%d", time*1000').jpg || true; [ $i = 12 ] && (sample VoiceOver 1 -file shots/vo.txt >/dev/null 2>&1 &) ; sleep 1.6; done
-          wait $P || true; touch stop; wait $L || true
-          echo "######## ${{ matrix.v }}"; cat speech marks | sort -n | awk -F'\t' '{print "RESULT", $2, $3, $1%1000000}'; tail -5 err
+          while kill -0 $P 2>/dev/null; do screencapture -x -t jpg shots/$(perl -MTime::HiRes=time -e 'printf "%d", time*1000').jpg || true; sleep 0.3; done
+          cp marks shots/; cat marks; tail -5 err; ls shots | wc -l
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
         with: {name: "shots-${{ matrix.v }}", path: shots, retention-days: 3}
