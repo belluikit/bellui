@@ -53,7 +53,7 @@ func init() {
 func NewContainer(layout core.Layout, objects ...core.CanvasObject) *Container {
 	own.Check()
 	c := &Container{layout: layout}
-	c.setObjects(slices.Clone(objects))
+	c.setObjects(nonNil(objects))
 	return c
 }
 
@@ -72,7 +72,7 @@ func (c *Container) Objects() []core.CanvasObject {
 // Since: 2.0
 func (c *Container) SetObjects(objects ...core.CanvasObject) {
 	own.Check()
-	c.setObjects(slices.Clone(objects))
+	c.setObjects(nonNil(objects))
 	c.arrange()
 	repaint(c)
 }
@@ -186,6 +186,12 @@ func (c *Container) redrawNow(what tree.Change) {
 }
 
 // setObjects is the one place the list of children changes.
+// nonNil returns a copy of objs without what is nil. SetObjects(nil) hands over one nil
+// object, and is meant as none (#2164).
+func nonNil(objs []core.CanvasObject) []core.CanvasObject {
+	return slices.DeleteFunc(slices.Clone(objs), func(o core.CanvasObject) bool { return o == nil })
+}
+
 func (c *Container) setObjects(objs []core.CanvasObject) {
 	c.objects = objs
 	tree.Mark(c)

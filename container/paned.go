@@ -45,7 +45,7 @@ type Paned struct {
 func NewHPaned(panels ...core.CanvasObject) *Paned {
 	p := &Paned{
 		horizontal: true,
-		panels:     slices.Clone(panels),
+		panels:     nonNil(panels),
 	}
 	p.initWeights()
 	p.BaseWidget.ExtendBaseWidget(p)
@@ -59,11 +59,18 @@ func NewHPaned(panels ...core.CanvasObject) *Paned {
 func NewVPaned(panels ...core.CanvasObject) *Paned {
 	p := &Paned{
 		horizontal: false,
-		panels:     slices.Clone(panels),
+		panels:     nonNil(panels),
 	}
 	p.initWeights()
 	p.BaseWidget.ExtendBaseWidget(p)
 	return p
+}
+
+// nonNil returns a copy of list without what is nil. SetPanels(nil) hands over one nil
+// panel, and is meant as none (#2164).
+func nonNil[T comparable](list []T) []T {
+	var none T
+	return slices.DeleteFunc(slices.Clone(list), func(o T) bool { return o == none })
 }
 
 // Horizontal reports whether the panels are side by side, and not one above the
@@ -102,6 +109,7 @@ func (p *Paned) Panels() []core.CanvasObject {
 // Since: 2.0
 func (p *Paned) SetPanels(panels ...core.CanvasObject) {
 	own.Check()
+	panels = nonNil(panels)
 	if slices.Equal(p.panels, panels) {
 		return
 	}
@@ -112,7 +120,7 @@ func (p *Paned) SetPanels(panels ...core.CanvasObject) {
 			weights[i] = p.weights[at]
 		}
 	}
-	p.panels, p.weights = slices.Clone(panels), weights
+	p.panels, p.weights = panels, weights
 	intWidget.StateChanged(p, tree.Layout)
 }
 
@@ -182,7 +190,7 @@ func (p *Paned) CreateRenderer() core.WidgetRenderer {
 	p.BaseWidget.ExtendBaseWidget(p)
 	p.initWeights()
 
-	dividers := make([]*paneDivider, 0, len(p.panels)-1)
+	dividers := make([]*paneDivider, 0, max(len(p.panels)-1, 0))
 	for i := 0; i < len(p.panels)-1; i++ {
 		dividers = append(dividers, newPaneDivider(p, i))
 	}

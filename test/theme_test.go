@@ -77,3 +77,21 @@ func (s *configurableThemeTestSuite) TestUniqueColorValues() {
 		}
 	}
 }
+
+// A style the test themes have no font for is drawn in the nearest one. It was none at
+// all, which ended the test at its next frame (#2164).
+func TestTheme_FontForEveryStyle(t *testing.T) {
+	NewTempApp(t)
+	for name, th := range map[string]bellui.Theme{"default": Theme(), "ugly": NewTheme()} {
+		for i := range 16 {
+			style := bellui.TextStyle{Bold: i&1 > 0, Italic: i&2 > 0, Monospace: i&4 > 0, Symbol: i&8 > 0}
+			if th.Font(style) == nil {
+				t.Errorf("%s: no font for %+v", name, style)
+			}
+			want := bellui.TextStyle{Symbol: style.Symbol, Monospace: style.Monospace && !style.Symbol}
+			if (style.Symbol || style.Monospace) && th.Font(style) != th.Font(want) {
+				t.Errorf("%s: the font for %+v is %s", name, style, th.Font(style).Name())
+			}
+		}
+	}
+}
