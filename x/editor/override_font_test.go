@@ -64,3 +64,15 @@ func TestThemeOverride_RoomForLineNumbers(t *testing.T) {
 	assert.Equal(t, want, numbers.Width(1, size))
 	assert.NotEqual(t, narrow, numbers.Width(1, size), "the font is no different, so this tests nothing")
 }
+
+// Until the text has been laid out, a line is as high as a letter in the font of the
+// override.
+func TestThemeOverride_LineHeightBeforeLayout(t *testing.T) {
+	test.NewTempApp(t)
+	g := newGutterWidget(NewLineNumberGutter())
+	inWideFont(t, g)
+	style := bellui.TextStyle{Monospace: true}
+	want := theme.MeasureTextForWidget("M", theme.TextSize(), style, g).Height
+	require.NotEqual(t, want, bellui.MeasureText("M", theme.TextSize(), style).Height, "the font is no different, so this tests nothing")
+	assert.Equal(t, want, editorCharHeight(g))
+}
