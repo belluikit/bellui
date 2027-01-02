@@ -23,6 +23,9 @@ var (
 	_ event.Tappable    = (*AuthButton)(nil)
 	_ event.Hoverable   = (*AuthButton)(nil)
 	_ event.Activatable = (*AuthButton)(nil)
+
+	_ core.Accessible         = (*AuthButton)(nil)
+	_ core.AccessibleActioner = (*AuthButton)(nil)
 )
 
 // AuthButton is a branded sign-in button that triggers an OIDC or OAuth 2.0
@@ -293,6 +296,38 @@ func (b *AuthButton) FocusLost() {
 // Since: 2.0
 func (b *AuthButton) TypedKey(ev *event.KeyEvent) {
 	if ev.Name == event.KeySpace {
+		b.activate(nil)
+	}
+}
+
+// AccessibleRole returns [core.RoleButton].
+//
+// Since: 2.0
+func (b *AuthButton) AccessibleRole() core.AccessibleRole { return core.RoleButton }
+
+// AccessibleLabel returns the button's text. One with nothing to read, such as
+// spaces that leave the logo alone, is named by the provider's own text.
+//
+// Since: 2.0
+func (b *AuthButton) AccessibleLabel() string {
+	if text := strings.TrimSpace(b.text); text != "" {
+		return text
+	}
+	return b.preset().ButtonText
+}
+
+// AccessibleActions returns the "press" action.
+//
+// Since: 2.0
+func (b *AuthButton) AccessibleActions() []core.AccessibleAction {
+	return []core.AccessibleAction{{Name: core.ActionPress, Description: "Start the sign-in"}}
+}
+
+// PerformAccessibleAction starts the sign-in, as a tap does.
+//
+// Since: 2.0
+func (b *AuthButton) PerformAccessibleAction(name string) {
+	if name == core.ActionPress {
 		b.activate(nil)
 	}
 }
