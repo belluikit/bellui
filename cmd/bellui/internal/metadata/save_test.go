@@ -3,6 +3,7 @@ package metadata
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -19,14 +20,11 @@ func TestSaveAppMetadata(t *testing.T) {
 
 	data.Details.Build++
 
-	versionPath := "./testdata/Version.pxf"
+	versionPath := filepath.Join(t.TempDir(), "Version.pxf")
 	w, err := os.Create(versionPath)
 	assert.Nil(t, err)
 	err = Save(data, w)
 	assert.Nil(t, err)
-	defer func() {
-		os.Remove(versionPath)
-	}()
 	_ = w.Close()
 
 	r, err = os.Open(versionPath)

@@ -195,7 +195,7 @@ Before committing to either path, **compile today's bare fycoder `Editor` to
 
 This single experiment de-risks the web target more than any further analysis:
 if Bellui-WASM's input layer clears that bar, both paths are mostly host
-plumbing; if it doesn't, the web target waits on upstream Bellui work regardless
+plumbing; if it doesn't, the web target waits on work in Bellui itself regardless
 of how complete the editor core becomes.
 
 ## Spike results — F1–F5 browser-verify (2026-07-01) ✅

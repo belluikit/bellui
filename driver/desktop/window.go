@@ -4,7 +4,7 @@ import "github.com/belluikit/bellui/v2"
 
 // Window describes desktop specific window features.
 //
-// The method set matches the upstream Bellui 2.8 desktop.Window interface so
+// The method set matches the upstream Fyne 2.8 desktop.Window interface so
 // that code written against upstream asserts and works unchanged here.
 //
 // Since: 1.0

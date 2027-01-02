@@ -59,3 +59,7 @@ the change below.
   rounding: both are equally far from a 2× supersampled render. Pixels a path
   does not reach are no longer written, so their colour no longer drifts
   through a premultiplied round trip per path.
+* The tests write the images they draw into `t.TempDir()` (#450). Upstream
+  saved them over files in `testdata/`, which no test compares against, so
+  every test run rewrote tracked files. Those outputs, and the
+  `testdata/readme.txt` that said they go there, are no longer tracked.

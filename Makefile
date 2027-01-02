@@ -43,9 +43,6 @@ XVFB := ./.github/scripts/xvfb-run-safe
 endif
 endif
 
-# Golden images the full test run rewrites when the renderer's output moves.
-GOLDENS := internal/oksvg/testdata internal/rasterx/testdata internal/render/testdata
-
 .PHONY: help
 help: ## List the targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -64,7 +61,7 @@ build: ## Build every package of the main module
 ##@ Test
 
 .PHONY: test
-test: ## Main module, as CI's Linux leg: -race -tags ci (see restore-goldens)
+test: ## Main module, as CI's Linux leg: -race -tags ci
 	$(XVFB) go test -race -tags ci ./...
 
 .PHONY: test-gl
@@ -111,10 +108,6 @@ stress: ## A test under full CPU load: make stress PKG=./internal/driver/embedde
 .PHONY: bench
 bench: ## Benchmarks for benchstat: make bench PKG=./widget/ RUN=BenchmarkRefresh > new.txt
 	go test -tags ci -run '^$$' -bench '$(RUN)' -benchmem -count=$(COUNT) $(PKG)
-
-.PHONY: restore-goldens
-restore-goldens: ## Undo golden images a test run rewrote (discards any change to them)
-	git checkout -- $(GOLDENS)
 
 ##@ Lint (what Static Analysis checks)
 

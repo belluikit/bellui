@@ -25,8 +25,8 @@
   Path to the built probe (go build -tags accessibility -o a11yprobe.exe .).
 
 .PARAMETER UiaTree
-  Path to the fork's uiatree.ps1 (resolve via
-  `go list -m -f '{{.Dir}}' github.com/trendvidia/fyne/v2` + hack/a11yprobe/windows).
+  Path to bellui's uiatree.ps1 (resolve via
+  `go list -m -f '{{.Dir}}' github.com/belluikit/bellui/v2` + hack/a11yprobe/windows).
 
 .PARAMETER SettleSeconds
   Seconds to wait for GPU init + window/UIA registration before dumping.

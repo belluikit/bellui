@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -71,7 +72,7 @@ func TestTransform(t *testing.T) {
 	icon.SetTarget(float64(w), float64(0), float64(w), float64(h)*.5)
 	icon.Draw(raster, 1.0)
 
-	err := SaveToPngFile("testdata/transform.png", img)
+	err := SaveToPngFile(filepath.Join(t.TempDir(), "transform.png"), img)
 	if err != nil {
 		t.Error(err)
 	}
@@ -102,7 +103,7 @@ func SaveIcon(t *testing.T, iconPath string) {
 	img := DrawIcon(t, iconPath)
 	if img != nil {
 		p := strings.Split(iconPath, "/")
-		err := SaveToPngFile(fmt.Sprintf("testdata/%s.png", p[len(p)-1]), img)
+		err := SaveToPngFile(filepath.Join(t.TempDir(), p[len(p)-1]+".png"), img)
 		if err != nil {
 			t.Error(err)
 		}
@@ -159,7 +160,7 @@ func TestSvgPathsStroke(t *testing.T) {
 		icon.SetTarget(0, 0, icon.ViewBox.H, icon.ViewBox.W)
 		icon.Draw(raster, 1)
 
-		err = SaveToPngFile(fmt.Sprintf("testdata/fill_%d.png", i), img)
+		err = SaveToPngFile(filepath.Join(t.TempDir(), fmt.Sprintf("fill_%d.png", i)), img)
 		if err != nil {
 			t.Error(err)
 		}

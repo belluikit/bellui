@@ -53,10 +53,10 @@ with `/it`, or by hand over RDP).
 ```powershell
 cd hack\a11yprobe
 go build -tags accessibility -o a11yprobe.exe .          # activates the UIA backend
-$fyne = go list -m -f '{{.Dir}}' github.com/trendvidia/fyne/v2
+$bellui = go list -m -f '{{.Dir}}' github.com/belluikit/bellui/v2
 powershell -ExecutionPolicy Bypass -File windows\uia_assert.ps1 `
   -ProbeExe .\a11yprobe.exe `
-  -UiaTree (Join-Path $fyne 'hack\a11yprobe\windows\uiatree.ps1')
+  -UiaTree (Join-Path $bellui 'hack\a11yprobe\windows\uiatree.ps1')
 ```
 
 The probe's default mode groups by `region`; `-masterdetail` swaps in expandable
@@ -74,11 +74,11 @@ build once and run the extra scripts against the same probe (each passes its own
 ```powershell
 powershell -ExecutionPolicy Bypass -File windows\uia_assert_31.ps1 `
   -ProbeExe .\a11yprobe.exe `
-  -UiaTree (Join-Path $fyne 'hack\a11yprobe\windows\uiatree.ps1')
+  -UiaTree (Join-Path $bellui 'hack\a11yprobe\windows\uiatree.ps1')
 
 powershell -ExecutionPolicy Bypass -File windows\uia_assert_45.ps1 `
   -ProbeExe .\a11yprobe.exe `
-  -UiaTree (Join-Path $fyne 'hack\a11yprobe\windows\uiatree.ps1')
+  -UiaTree (Join-Path $bellui 'hack\a11yprobe\windows\uiatree.ps1')
 ```
 
 These steps need an interactive Windows desktop session, so they are run by
@@ -169,15 +169,15 @@ merges NVDA's spoken utterances into a transcript:
 ```powershell
 # one-time: portable NVDA (any recent build)
 nvda_2026.1.1.exe --create-portable-silent --portable-path C:\nvda_portable --minimal
-$fyne = go list -m -f '{{.Dir}}' github.com/trendvidia/fyne/v2
+$bellui = go list -m -f '{{.Dir}}' github.com/belluikit/bellui/v2
 powershell -ExecutionPolicy Bypass -File windows\nvda_capture.ps1 `
   -NvdaExe C:\nvda_portable\nvda.exe -ProbeExe .\a11yprobe.exe `
-  -PluginSrc (Join-Path $fyne 'hack\a11yprobe\windows\speechcapture')
+  -PluginSrc (Join-Path $bellui 'hack\a11yprobe\windows\speechcapture')
 
 # add -Checkbox for the pre-rebrand tracker #36 checkbox-cell + group-toggle steps
 powershell -ExecutionPolicy Bypass -File windows\nvda_capture.ps1 -Checkbox `
   -NvdaExe C:\nvda_portable\nvda.exe -ProbeExe .\a11yprobe.exe `
-  -PluginSrc (Join-Path $fyne 'hack\a11yprobe\windows\speechcapture')
+  -PluginSrc (Join-Path $bellui 'hack\a11yprobe\windows\speechcapture')
 ```
 
 Captured on the real screen reader (NVDA 2026.1.1, interactive session):

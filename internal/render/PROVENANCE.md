@@ -29,3 +29,8 @@ is frozen unless another consumer appears.
 
 ### Local modifications
 * `github.com/srwiley/{oksvg,rasterx}` retargeted to `internal/{oksvg,rasterx}`.
+* `Test_Render` and `TestRenderHindi` write the images they draw into
+  `t.TempDir()`, not `testdata/out.png` and `testdata/out_hindi.png` (#450).
+  No test compared against those files, so every test run rewrote them; they
+  are no longer tracked. The two images tests do compare against,
+  `bitmap_emoji.png` and `mixed_ltr_rtl.png`, stay in `testdata/`.

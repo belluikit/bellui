@@ -39,9 +39,12 @@ machine.
 
 ## Golden images
 
-A test run can rewrite tracked PNGs under `internal/{oksvg,rasterx,render}/testdata`.
-Run `make restore-goldens` before committing. Commit an image only when the
-change is about that image, and say why in the PR.
+A test run leaves tracked images alone: tests write what they draw into
+`t.TempDir()` or an ignored file, and a failed comparison into the ignored
+`testdata/failed`. Tracked images change only when a run is asked to regenerate
+them (`UPDATE_TESTDATA=1`, or a test's own switch such as
+`BELLUI_COLORSYNC_REGEN=1`). Commit a changed image only when the change is
+about that image, and say why in the PR.
 
 ## Changelog
 

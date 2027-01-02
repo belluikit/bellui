@@ -12,7 +12,7 @@
 // platform API, which is the seam that keeps backends swappable.
 //
 // The walker is only compiled under the `accessibility` build tag, mirroring
-// upstream Bellui's opt-in mechanism; without the tag this package contributes
+// upstream Fyne's opt-in mechanism; without the tag this package contributes
 // only the [Enabled] constant (false) so untagged builds carry no extra code.
 //
 // The walker descends both containers and widget renderers, so accessible

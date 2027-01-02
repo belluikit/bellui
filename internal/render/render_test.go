@@ -7,6 +7,7 @@ import (
 	"image/draw"
 	"image/png"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/belluikit/bellui/v2/internal/render"
@@ -83,7 +84,7 @@ func Test_Render(t *testing.T) {
 		x = r.DrawShapedRunAt(run, img, x, 232)
 	}
 
-	w, _ := os.Create("testdata/out.png")
+	w, _ := os.Create(filepath.Join(t.TempDir(), "out.png"))
 	png.Encode(w, img)
 	w.Close()
 }
@@ -128,7 +129,7 @@ func TestRenderHindi(t *testing.T) {
 
 	r.DrawString(text, img, face)
 
-	w, _ := os.Create("testdata/out_hindi.png")
+	w, _ := os.Create(filepath.Join(t.TempDir(), "out_hindi.png"))
 	png.Encode(w, img)
 	w.Close()
 }
