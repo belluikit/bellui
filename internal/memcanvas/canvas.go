@@ -237,7 +237,8 @@ func (c *Canvas) Padded() bool {
 }
 
 func (c *Canvas) PixelCoordinateForPosition(pos geo.Position) (int, int) {
-	return int(pos.X * c.scale), int(pos.Y * c.scale)
+	factor := c.Scale()
+	return int(pos.X * factor), int(pos.Y * factor)
 }
 
 func (c *Canvas) Refresh(core.CanvasObject) {
@@ -393,7 +394,7 @@ func (c *Canvas) SetContent(content core.CanvasObject) {
 	}
 
 	minSize := content.MinSize()
-	if c.padded {
+	if c.Padded() {
 		minSize = minSize.Add(geo.NewSquareSize(theme.Padding() * 2))
 	}
 
@@ -470,10 +471,10 @@ func (c *Canvas) FocusManager() *intapp.FocusManager {
 // ObjectTrees returns the canvas content followed by every overlay, the roots
 // a driver walks to resolve absolute positions.
 func (c *Canvas) ObjectTrees() []core.CanvasObject {
-	overlays := c.Overlays().List()
+	content, overlays := c.Content(), c.Overlays().List()
 	trees := make([]core.CanvasObject, 0, len(overlays)+1)
-	if c.content != nil {
-		trees = append(trees, c.content)
+	if content != nil {
+		trees = append(trees, content)
 	}
 	trees = append(trees, overlays...)
 	return trees
