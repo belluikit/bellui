@@ -1,6 +1,6 @@
 # Moving an app from Bellui v1 to v2
 
-This page covers what breaks in an app that moves from v1 to v2.0.0-rc.1
+This page covers what breaks in an app that moves from v1 to v2
 ([#2164](https://github.com/belluikit/bellui/issues/2164)). No widget and no
 canvas shape has exported fields any more.
 
@@ -13,6 +13,20 @@ after the name of the module, as in `github.com/belluikit/bellui/x/charts/v2/cha
 **Before you change the paths, let [`hack/accessors`](../hack/accessors/README.md#convert-an-app)
 turn the fields into methods.** It needs the app as it is on v1. In Bellui's gallery it
 changed about 950 places, and the compiler then found 35 more on 28 lines.
+
+**A module of your own that shares widgets with the app moves too**, as a v1 widget
+doesn't fit. Generated code that uses Bellui has to be generated again.
+
+## The `bellui` command
+
+v1's `bellui` command can't package a v2 app. Install v2's:
+
+```bash
+go install github.com/belluikit/bellui/cmd/bellui/v2@latest
+```
+
+Look through your scripts and CI for the old path, for a check of the command's version,
+and for `go list -m github.com/belluikit/bellui`.
 
 ## Fields are methods now
 
@@ -79,7 +93,11 @@ And `container.Scroll`, `layout.Spacer` and `dialog.ColorPickerDialog`. See
 - **Call setters on the main goroutine.** From another one, wrap them in
   `bellui.Do`. `Button.SetText`, `Button.SetIcon` and `Label.SetText` used to
   switch by themselves and don't any more. A build with `-race` or
-  `-tags debug` panics on a call from the wrong goroutine and names it.
+  `-tags debug` panics on a call from the wrong goroutine and names it. A release
+  build says nothing, so run the app once in one of those.
+- **Read and make widgets there too.** A getter such as `entry.Text()` and a
+  constructor followed by setters count as well. To read from another goroutine, use
+  `bellui.DoAndWait(func() { text = entry.Text() })`.
 - **`bellui.Do` and `bellui.DoAndWait` still run while the app quits.** Work that
   was waiting when the event loop ended used to be dropped, also a `DoAndWait`,
   which returned as if it had run. `OnStopped` runs on the main goroutine now on
@@ -273,6 +291,14 @@ The answer changes nothing about the objects, and can't depend on the last size.
 - **A widget whose `MinSize` changed calls `Refresh()`**, so that what holds it is laid
   out again. If it looks the same as before, `Remeasure()` does that without redrawing
   it.
+- **A `HeightForWidth` is asked for once and kept**, until the object or something in it
+  is refreshed, shown, hidden, added or removed. So a custom widget or layout whose
+  height changes has to be refreshed.
+- **A renderer lives while its widget is in a window.** It is destroyed with the first
+  frame after the widget left, and a widget that is put back gets a new one. So keep what
+  has to last in the widget. A web view that is taken out of its window is closed.
+- **`CanvasForObject` is nil for an object in no window**, also on phones and in tests,
+  where it used to name the current or last canvas. Call it on the main goroutine only.
 - **`Refresh` and `Layout` run in the direction the widget sits in.** To lay something
   out at another time, wrap that in `bellui.InDirectionOf(widget, func() { ... })`.
 - **A test that looks at the renderer after a change draws a frame first**, with
@@ -337,6 +363,11 @@ a struct.
   after that. A handler that moves the window too would move it twice.
 - **The listeners of `OnMinimized`, `OnMaximized` and `OnTappedIcon` don't enable
   the button.** Only a handler does.
+- **`AppTabs` and `DocTabs` list the pages that aren't selected as hidden children**, and
+  `AppTabs` the tab buttons that don't fit. Code that walks the tree has to skip what
+  isn't visible.
+- **A `ThemeOverride` applies only while it is in the window itself.** Its content put
+  somewhere else doesn't take the theme along.
 - **`Paned` keeps the weights it is given.** Before, laying it out changed them.
 - **`Navigation` keeps its pages** when it leaves the window and comes back, and
   those pushed before it was first drawn. Code that pushed them again has to stop.
@@ -510,6 +541,9 @@ now. Every widget has a `Show()`, so the one that takes a canvas is `ShowOn`.
 | `path.Reset()`, `path.LineTo(…)`, then `path.Refresh()` | the same without the `Refresh` |
 
 - **Several setters in a row draw once**, before the next frame.
+- **Shapes have no locks any more.** `Transform`, `SetTransform` and `Image.Aspect` were
+  safe to call from any goroutine. Call them on the main one. `Raster.StreamMu` is gone:
+  call `SetPixels` and `SetYCbCr` inside `bellui.Do`.
 - **A list is copied**, by the setter and by the getter: `Stops`, `Runs`,
   `DashPattern`, `Meshes` and `Lights`. Changing the one you passed changes nothing.
 - **An `Image` has one source.** `SetFile`, `SetResource` and `SetImage` each take the
@@ -684,6 +718,8 @@ and `AudioPlayback` work as before.
   has none of its own. One that looks at something a layout does, such as a widget
   that gets the focus when it is first laid out, or a `NativeViewHost` whose container
   is shown again, calls `test.Frame(window.Canvas())` first.
+- **`test.WidgetRenderer` of a widget in no window lasts until the next frame** of any
+  window. `test.TempWidgetRenderer` keeps it for the test.
 - **A test that hides what holds a `NativeViewHost`** refreshes the host itself. In a
   window it hears of that in the next frame. The test driver doesn't tell it, not even
   with `test.Frame`.
