@@ -103,9 +103,15 @@ make tools                      # install the lint tools at the versions CI uses
 ```
 
 `make stress` runs a test with every CPU core busy, which is how a timing
-flake that only shows on loaded CI runners is reproduced locally. A full test
-run can rewrite golden images under `internal/{oksvg,rasterx,render}/testdata`;
-`make restore-goldens` puts them back, and discards any change to them.
+flake that only shows on loaded CI runners is reproduced locally. A test run
+leaves `git status` clean. Tests write the images they draw into
+`t.TempDir()`, and a failed image comparison into `testdata/failed`, which is
+ignored. The `hack/repro*` probes keep their image beside the test for a
+person to compare, in a file their own `.gitignore` names. Tracked images
+change only when a run is asked to regenerate them: `UPDATE_TESTDATA=1`
+rewrites the masters that `test.AssertImageMatches` compares against, and a
+few tests have a switch of their own, such as `BELLUI_COLORSYNC_REGEN=1` in
+`internal/colorprofile`.
 
 ## Style
 
