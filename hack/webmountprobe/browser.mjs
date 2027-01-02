@@ -69,7 +69,10 @@ export async function open(wasm, use, {page = 'page.html', software = false, rat
   } finally {
     chrome.kill()
     server.close()
+    // A page with a file dialog open can keep Chrome from ending.
+    const insist = setTimeout(() => chrome.kill('SIGKILL'), 5000)
     await gone
+    clearTimeout(insist)
     // Chrome's helpers write to the profile for a moment after it exits.
     for (let i = 0; fs.existsSync(profile); i++) {
       try { fs.rmSync(profile, {recursive: true, force: true}) } catch (e) {

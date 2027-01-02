@@ -59,3 +59,4 @@ await open(wasm, async p => {
   console.log(ok ? 'PASS' : 'FAIL', `${checks} checks, ${wrong} mismatches`)
   process.exitCode = ok ? 0 : 1
 }, options)
+process.exit()
