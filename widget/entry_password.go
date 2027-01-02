@@ -1,6 +1,8 @@
 package widget
 
 import (
+	"image/color"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -21,6 +23,7 @@ var (
 type passwordRevealer struct {
 	BaseWidget
 	pressTarget
+	spaceKey
 
 	icon  *canvas.Image
 	entry *Entry
@@ -41,8 +44,12 @@ func newPasswordRevealer(e *Entry) *passwordRevealer {
 
 func (r *passwordRevealer) CreateRenderer() core.WidgetRenderer {
 	ripple := internalwidget.AttachPress(&r.pressTarget, r.pressShape)
+	focus := canvas.NewRectangle(color.Transparent)
+	focus.Hide()
 	return &passwordRevealerRenderer{
-		BaseRenderer: internalwidget.NewBaseRenderer([]core.CanvasObject{ripple, r.icon}),
+		BaseRenderer: internalwidget.NewBaseRenderer([]core.CanvasObject{focus, ripple, r.icon}),
+		button:       r,
+		focus:        focus,
 		icon:         r.icon,
 		entry:        r.entry,
 	}
@@ -88,15 +95,54 @@ func (r *passwordRevealer) Tapped(ev *event.PointEvent) {
 	if r.entry.Disabled() {
 		return
 	}
+	r.toggle(ev)
+	if c := bellui.CurrentApp().Driver().CanvasForObject(r); c != nil {
+		c.Focus(r.entry.super().(event.Focusable))
+	}
+}
+
+// toggle shows or hides the password. ev is nil for a press that is not a tap.
+func (r *passwordRevealer) toggle(ev *event.PointEvent) {
 	internalwidget.TapPress(&r.pressTarget, ev)
 
 	r.entry.setFieldsAndRefresh(func() {
 		r.entry.password = !r.entry.password
 	})
 	r.setShown(!r.entry.password)
-	if c := bellui.CurrentApp().Driver().CanvasForObject(r); c != nil {
-		c.Focus(r.entry.super().(event.Focusable))
+}
+
+// FocusGained shows the focus layer.
+func (r *passwordRevealer) FocusGained() {
+	r.focused = true
+	r.Refresh()
+}
+
+// FocusLost hides the focus layer, and the password too unless the focus goes to the
+// field.
+func (r *passwordRevealer) FocusLost() {
+	r.focused = false
+	if !focusIsOn(r, r.entry.super()) {
+		r.entry.setFieldsAndRefresh(r.entry.hidePassword)
 	}
+	r.Refresh()
+}
+
+// TypedKey shows or hides the password on Space. The button keeps the focus.
+func (r *passwordRevealer) TypedKey(ev *event.KeyEvent) {
+	if ev.Name == event.KeySpace && !r.entry.Disabled() {
+		r.toggle(nil)
+	}
+}
+
+// focusIsOn reports whether to has the focus on the canvas that from is on. In a
+// FocusLost it tells where the focus goes.
+func focusIsOn(from, to core.CanvasObject) bool {
+	c := bellui.CurrentApp().Driver().CanvasForObject(from)
+	if c == nil {
+		return false
+	}
+	o, ok := c.Focused().(core.CanvasObject)
+	return ok && o == to
 }
 
 // RetainsFocus keeps a press on the button from unfocusing the field, which
@@ -155,14 +201,21 @@ var _ core.WidgetRenderer = (*passwordRevealerRenderer)(nil)
 
 type passwordRevealerRenderer struct {
 	internalwidget.BaseRenderer
-	entry *Entry
-	icon  *canvas.Image
+	button *passwordRevealer
+	entry  *Entry
+	icon   *canvas.Image
+	focus  *canvas.Rectangle
 }
 
 func (r *passwordRevealerRenderer) Layout(size geo.Size) {
 	iconSize := r.entry.Theme().Size(theme.SizeNameInlineIcon)
 	r.icon.Resize(geo.NewSquareSize(iconSize))
 	r.icon.Move(geo.NewPos((size.Width-iconSize)/2, (size.Height-iconSize)/2))
+
+	d := geo.Min(size.Width, size.Height)
+	r.focus.Resize(geo.NewSquareSize(d))
+	r.focus.Move(geo.NewPos((size.Width-d)/2, (size.Height-d)/2))
+	r.focus.SetCornerRadius(d / 2)
 }
 
 func (r *passwordRevealerRenderer) MinSize() geo.Size {
@@ -182,4 +235,8 @@ func (r *passwordRevealerRenderer) Refresh() {
 		r.icon.SetResource(theme.NewDisabledResource(r.icon.Resource()))
 	}
 	r.icon.Refresh()
+
+	v := bellui.CurrentApp().Settings().ThemeVariant()
+	r.focus.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNameOnSurfaceVariant, v)))
+	internalwidget.ShowIf(r.focus, r.button.focused && !r.entry.Disabled())
 }

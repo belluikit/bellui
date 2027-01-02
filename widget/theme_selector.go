@@ -2,6 +2,7 @@ package widget
 
 import (
 	"image/color"
+	"slices"
 
 	"github.com/belluikit/bellui/v2/internal/listen"
 	"github.com/belluikit/bellui/v2/internal/own"
@@ -153,6 +154,8 @@ type ThemeSelector struct {
 
 	onChanged        func(ThemeSelection)
 	changedListeners listen.List[func(ThemeSelection)]
+
+	row focusRow[*themeSwatch]
 }
 
 // NewThemeSelector creates a theme selector. The initial selection is the
@@ -271,9 +274,14 @@ func (t *ThemeSelector) CreateRenderer() core.WidgetRenderer {
 
 	names := theme.PrimaryColorNames()
 	swatches := make([]*themeSwatch, len(names))
+	t.row.Shown = func() []*themeSwatch { return swatches }
+	t.row.Chosen = func() (*themeSwatch, bool) {
+		return itemAt(swatches, slices.Index(names, t.selection.Primary))
+	}
 	objects := make([]core.CanvasObject, len(names))
 	for i, name := range names {
 		s := &themeSwatch{name: name, owner: t}
+		s.RowFocus = navFocus(&t.row, s, func() { s.pick(nil) })
 		s.ExtendBaseWidget(s)
 		swatches[i] = s
 		objects[i] = s
@@ -341,6 +349,7 @@ func (r *themeSelectorRenderer) Destroy() {
 type themeSwatch struct {
 	BaseWidget
 	pressTarget
+	widget.RowFocus[*themeSwatch]
 	name  string
 	owner *ThemeSelector
 }
@@ -351,24 +360,36 @@ var (
 	_ core.AccessibleStateful = (*themeSwatch)(nil)
 )
 
-// AccessibleRole returns [core.RoleButton].
-func (s *themeSwatch) AccessibleRole() core.AccessibleRole { return core.RoleButton }
+// AccessibleRole returns [core.RoleRadioButton]: one of the colors is the chosen one.
+func (s *themeSwatch) AccessibleRole() core.AccessibleRole { return core.RoleRadioButton }
 
 // AccessibleLabel returns the primary color name this swatch selects.
 func (s *themeSwatch) AccessibleLabel() string { return s.name }
 
-// AccessibleState reports the swatch disabled while its selector is: the
-// swatch is not itself Disableable (#1212).
-func (s *themeSwatch) AccessibleState() core.AccessibleState {
-	if s.owner.Disabled() {
-		return core.StateDisabled
+// AccessibleState reports whether the color is the chosen one, and the swatch
+// disabled while its selector is: the swatch is not itself Disableable (#1212).
+func (s *themeSwatch) AccessibleState() (state core.AccessibleState) {
+	if s.chosen() {
+		state |= core.StateChecked
 	}
-	return 0
+	if s.owner.Disabled() {
+		state |= core.StateDisabled
+	}
+	return state
 }
+
+// chosen reports whether the swatch's color is the selected primary color.
+func (s *themeSwatch) chosen() bool { return s.owner.selection.Primary == s.name }
 
 // Tapped makes this swatch's color the selected primary color, unless the
 // selector is disabled.
 func (s *themeSwatch) Tapped(ev *event.PointEvent) {
+	dropFocus(s)
+	s.pick(ev)
+}
+
+// pick does what a tap does. ev is nil for a press that is not a tap.
+func (s *themeSwatch) pick(ev *event.PointEvent) {
 	if s.owner.Disabled() {
 		return
 	}
@@ -449,10 +470,16 @@ func (r *themeSwatchRenderer) Refresh() {
 		c = disabledSwatchColor(c)
 	}
 	r.dot.SetFillColor(c)
-	if r.swatch.owner.selection.Primary == r.swatch.name {
+	if r.swatch.chosen() {
 		r.ring.SetStrokeColor(c)
 	} else {
 		r.ring.SetStrokeColor(color.Transparent)
+	}
+	if r.swatch.HasFocus {
+		th, v := r.swatch.Theme(), bellui.CurrentApp().Settings().ThemeVariant()
+		r.ring.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNameOnSurface, v)))
+	} else {
+		r.ring.SetFillColor(color.Transparent)
 	}
 	r.dot.Refresh()
 	r.ring.Refresh()

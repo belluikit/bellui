@@ -1044,7 +1044,9 @@ func (e *Entry) FocusLost() {
 	e.undoStack.EndRun()
 	e.focused = false
 	e.selectKeyDown = false
-	e.hidePassword()
+	if r, ok := e.actionItem.(*passwordRevealer); !ok || !focusIsOn(e.super(), r) {
+		e.hidePassword()
+	}
 	e.hideNativeEditMenu()
 	// Now, not at the next frame: an entry taken off the canvas gets none, and its
 	// handles are drawn above the page.
