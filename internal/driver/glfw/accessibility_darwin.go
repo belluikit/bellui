@@ -511,6 +511,9 @@ func (w *window) applyA11yProps(ref C.AccessibilityElementRef, n *accessibility.
 		axIndex:      C.int(-1),
 		selected:     C.int(a11ySelected(n)),
 	}
+	if c := chipState(n); c >= 0 {
+		props.checked, props.selected, props.subrole = C.int(c), -1, C.int(C.BelluiAXSubroleToggle)
+	}
 	if n.HasCellPosition {
 		props.cellRow = C.int(n.CellRow)
 		props.cellCol = C.int(n.CellCol)

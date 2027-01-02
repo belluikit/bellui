@@ -117,3 +117,14 @@ func a11yTextEditDiff(prev, cur string) (deleted, inserted string) {
 	}
 	return prev[p : len(prev)-s], cur[p : len(cur)-s]
 }
+
+// chipState is a throwaway: 0 or 1 for the probe's chips, as toggle buttons, else -1.
+func chipState(n *accessibility.Node) int {
+	if n.Role != core.RoleButton || (n.Label != "Rock" && n.Label != "Jazz" && n.Label != "Pop") {
+		return -1
+	}
+	if n.State.Has(core.StateSelected) {
+		return 1
+	}
+	return 0
+}

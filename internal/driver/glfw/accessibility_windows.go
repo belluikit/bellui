@@ -506,6 +506,9 @@ func a11yControlType(r core.AccessibleRole) int {
 // UIA convention), unlike the darwin bridge where they are AXRadioButtons
 // with a checked value.
 func a11yToggleState(n *accessibility.Node) int {
+	if c := chipState(n); c >= 0 {
+		return c
+	}
 	switch n.Role {
 	case core.RoleCheckbox, core.RoleSwitch:
 		if n.State.Has(core.StatePartial) {
@@ -527,6 +530,9 @@ func a11yToggleState(n *accessibility.Node) int {
 // day and year buttons and a filter chip declare a press action, not select,
 // and a screen reader still says they are selected (#1993).
 func a11ySelectable(n *accessibility.Node) int {
+	if chipState(n) >= 0 {
+		return -1
+	}
 	switch n.Role {
 	case core.RoleRadioButton, core.RoleTab, core.RoleListItem, core.RoleTreeItem:
 	default:
