@@ -66,7 +66,8 @@ type FFmpegSource struct {
 
 	// open opens the source again, for a source opened by URL; nil for a
 	// reader or a device. Interrupt leaves the decoder good only for closing,
-	// so only a source that can be reopened can be interrupted (#884).
+	// so only a source that can be reopened can be interrupted (#884). A seek
+	// can replace it while Interrupt reads it, so both hold decMu.
 	open func() (goffmpeg.IDecoder, error)
 	// decMu orders Interrupt, which runs on whichever goroutine is stopping
 	// the pipeline, against the decode goroutine replacing dec. It guards
@@ -1023,11 +1024,11 @@ func (s *FFmpegSource) HasEnded() bool { return s.ended && len(s.seeked) == 0 }
 // A source opened from a reader or a device cannot be reopened, so for one
 // this does nothing.
 func (s *FFmpegSource) Interrupt() {
+	s.decMu.Lock()
+	defer s.decMu.Unlock()
 	if s.open == nil || s.live {
 		return
 	}
-	s.decMu.Lock()
-	defer s.decMu.Unlock()
 	s.interrupts++
 	s.interrupted.Store(true)
 	if s.stopSniff != nil {

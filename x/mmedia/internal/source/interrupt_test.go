@@ -112,3 +112,27 @@ func TestInterruptReopenFails(t *testing.T) {
 	}
 	t.Logf("err: %v", s.Err())
 }
+
+// Interrupt comes from the goroutine that stops the pipeline, while a seek may be
+// replacing open with the one for fast seeks. It can only fail under -race
+// (#2362).
+func TestInterruptWhileTheSeekReplacesOpen(t *testing.T) {
+	s := newFFmpegSource(&fakeDecoder{duration: 300})
+	open := func() (goffmpeg.IDecoder, error) { return &fakeDecoder{duration: 300}, nil }
+	s.url, s.kind = "http://example.com/a.mp3", &seekKind{cbr: true}
+	s.open, s.fastOpen = open, open
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		s.chooseSeek()
+	}()
+	// Long enough for the seek to have replaced it. A sleep orders nothing, so
+	// only the lock can order the two.
+	time.Sleep(50 * time.Millisecond)
+	s.Interrupt()
+	<-done
+	if !s.seekChecked || s.dec.(*fakeDecoder).closed != 0 {
+		t.Fatal("the seek did not replace the decoder")
+	}
+}
