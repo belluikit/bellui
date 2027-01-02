@@ -19,6 +19,337 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v2.0.0-rc.2 — 2027-01-02
+
+The second release candidate. What is in it since rc.1:
+
+- **The keyboard reaches every control.** Tabs, navigation, chips, icon buttons, color
+  pickers, sortable headers, wheels and selectable text were passed over by Tab. Now each
+  is a stop, and Space and the arrow keys use it.
+- **Screen readers say more**: that a checkbox or chip was selected, and what a field in a
+  `Form` or a window button is called. Orca can look inside an app again.
+- **Android apps start on phones without Vulkan**, and an app says so when it has no
+  graphics driver at all.
+- **Khmer text no longer crashes an app** on macOS, iOS and iPadOS.
+- **Text in a `ThemeOverride` with another font is measured in that font**, and
+  `theme.MeasureTextForWidget` does that for a widget of your own.
+- **In the browser only what changed is redrawn.** Refreshing a `TextGrid` takes half the
+  time, which was the slowdown named in rc.1.
+- **[The guide for moving from v1](docs/MIGRATING-V2.md) has numbered steps**, after an app
+  was moved with nothing else.
+
+Two options of `x/tables` that did nothing are gone. An Android app has to be packaged
+again with this release's `bellui` command. What needs attention in an app that is on rc.1:
+Tab stops in more places, and a test window grows to fit its content.
+
+### Added
+
+* **A widget can measure text in the font it is drawn in**
+  ([#2319](https://github.com/belluikit/bellui/issues/2319)).
+  `theme.MeasureTextForWidget` measures in the font of the `ThemeOverride` the
+  widget is in. `bellui.MeasureText` knows no widget and always measures in the
+  app's font, so a widget of your own that used it could cut its text short or
+  let it run over in an override with another font.
+* **An app says so when there is no graphics driver to draw it with**
+  ([#2144](https://github.com/belluikit/bellui/issues/2144)). Its window stayed
+  blank, with the reason only in the log. The system shows a message now, on
+  Android, Windows, macOS and Linux. The web page already had one.
+
+### Changed
+
+* **`x/charts`: a live chart makes half as much garbage**
+  ([#2234](https://github.com/belluikit/bellui/issues/2234)). Candles, boxes, pictorial
+  and effect scatter symbols, dashed lines, gauges, radar, parallel, graph, sankey and geo
+  lines, and the axes reuse their objects from one redraw to the next, as bars and lines
+  did.
+* **A refresh of an object that holds thousands of others is cheaper**
+  ([#2179](https://github.com/belluikit/bellui/issues/2179)). It looked at each of them
+  twice, and now at none when nothing moved. A `TextGrid` in a window refreshes in half
+  the time.
+* **In the browser, only what changed is redrawn**
+  ([#648](https://github.com/belluikit/bellui/issues/648)), as on the desktop and on phones.
+  Build with `-tags nopartialrepaint` to have every frame drawn whole.
+
+### Removed
+
+* **`x/tables`: `ColumnDef.OpenByDefault` and `FilterModel` are gone**
+  ([#1737](https://github.com/belluikit/bellui/issues/1737)). The grid never read
+  either, so deleting them from an app changes nothing. A group of columns starts
+  open and `ToggleColumnGroup` closes it. `GridState.TextFilters` holds the text
+  each column is filtered by. `RowSpan` and `HeaderComponent` stay, and are still
+  not implemented.
+
+### Fixed
+
+* **A `ThemeOverride`'s font no longer becomes the font of the whole app**
+  ([#2376](https://github.com/belluikit/bellui/issues/2376)). When a widget inside an override
+  was the first to measure text in a style, all other text in that style was drawn in the
+  override's font too.
+* **Khmer text no longer crashes the app on macOS, iOS and iPadOS**
+  ([#2368](https://github.com/belluikit/bellui/pull/2368)). An ordinary Khmer
+  sentence was enough. Some Tibetan, malformed Devanagari, and a lone Arabic
+  mark could do the same. Fixed in `belluikit/typesetting` v0.5.1.
+* **Phones: the clock and battery can be read when the app's theme and the
+  system's differ** ([#2366](https://github.com/belluikit/bellui/issues/2366)).
+  A light app on an Android phone in dark mode had white icons on a light
+  background. The icons in the status bar, and in Android's navigation bar, now
+  follow the brightness of the theme's background. An Android app has to be
+  packaged again with this release's `bellui` command.
+* **A long word-wrapped paragraph no longer freezes the app**
+  ([#2364](https://github.com/belluikit/bellui/issues/2364)) while it is laid out. The time
+  grows with the length of the text now, where twice the text took four times as long.
+* **Media player: stopping during the first seek of an MP3 from the web is no
+  longer a data race** ([#2362](https://github.com/belluikit/bellui/issues/2362)).
+  The stop read a field that the seek could be replacing at that moment.
+* **A horizontal `WheelPicker` is mirrored right to left**
+  ([#2357](https://github.com/belluikit/bellui/issues/2357)). Its first item is at the right and
+  the next one to its left, as everything else in such an app runs. Dragging, flinging, tapping
+  and the Left and Right arrow keys follow what is drawn. To keep a wheel left to right, put it
+  in a `DirectionScope` with `DirectionLTR`.
+* **The test canvas no longer causes a data race report of its own**
+  ([#2356](https://github.com/belluikit/bellui/issues/2356)). A test run with
+  `-race` could fail when one goroutine set a canvas's content, scale or padding
+  while another looked up a position on it.
+* **A screen reader reads an `AuthButton`**
+  ([#2353](https://github.com/belluikit/bellui/issues/2353)). It had no role,
+  label or action, so a person could reach it with Tab and hear nothing. Now it
+  is a button with its text, and it can be pressed.
+* **Tabs and navigation can be used with the keyboard**
+  ([#2352](https://github.com/belluikit/bellui/issues/2352)). Tab passed over the tabs of
+  `AppTabs` and `DocTabs` and the destinations of `NavigationBar`, `NavigationRail` and
+  `NavigationDrawer`, and no key could press them. Each of these is now one stop, which starts
+  at the selected tab or destination. The arrow keys, Home and End move the focus and select
+  nothing, and Space selects. In `DocTabs`, Delete and Backspace close the tab with the focus,
+  which shows its X, and a screen reader can close a tab too.
+* **Colors, sort headers and the password button can be used with the keyboard**
+  ([#2352](https://github.com/belluikit/bellui/issues/2352)). Each sortable header that
+  `BindTableSort` makes is a Tab stop, and Space sorts by it. So is the button that shows a
+  password. The password stays visible while the focus is on the field or its button, and
+  hides when it leaves both. The colors of a `ThemeSelector`, and each row of colors in the
+  simple color picker, are one stop: the arrow keys move and Space picks. A screen reader now
+  finds sort headers and the picker's colors, and says which theme color is chosen. The header
+  of a column with no `Less` function no longer reacts to a tap.
+* **Selectable text and `Interactive` can be used with the keyboard**
+  ([#2352](https://github.com/belluikit/bellui/issues/2352)). The text of a selectable `Label`
+  or `RichText` is a Tab stop now, and its background shows when Tab has come to it. The
+  shortcuts for select all and copy work there, as they did after a click, and a
+  screen reader says which text has the focus. A `widget.Interactive`
+  is a Tab stop while something hears a tap on it. It then shows a ring, Space taps it in the
+  middle, and a screen reader takes it for a button, named by the texts in it. A click on it now takes the focus off the
+  widget that had it, as a click on a button does.
+* **Pressing the mouse could hang an app in the browser**
+  ([#2349](https://github.com/belluikit/bellui/issues/2349)). Bellui has to answer some
+  events of the browser at once: a press, a turn of the wheel or Tab over a mounted widget, and
+  the start of a drag out of the page. Looking up the widget laid out what had just changed,
+  outside the main goroutine. That logged "Error in GUI call thread" or hung the page. In a
+  `-tags debug` build it crashed the app at the first press. Now nothing is laid out there.
+  `DragOutData` may change widgets, and a web view's callbacks in the browser run on the main
+  goroutine, as documented.
+* **An object can be dragged out of a web page**
+  ([#2349](https://github.com/belluikit/bellui/issues/2349)). The browser started no drag from
+  an object with `DragOutData`, as the press was cancelled.
+* **A test and a goroutine's `bellui.Do` no longer run at once when the test wakes up**
+  ([#2348](https://github.com/belluikit/bellui/issues/2348)). A test that had just stopped
+  waiting could go on beside the call, which `-race` reported now and then.
+* **More widgets can be used with the keyboard**
+  ([#2335](https://github.com/belluikit/bellui/issues/2335)). Tab passed over them and no key
+  could press them. `FAB`, `Chip` and `AuthButton` now take the focus and show it, and Space
+  presses them. So the folders of the path in Bellui's own file dialog are reached too.
+  Delete and Backspace press the X of an input chip. `SplitButton` is one stop:
+  Space presses the main action and Down opens the menu, which a screen reader can now open
+  too. `ChipGroup` is one stop: the arrow keys, Home and End move between its chips, and Space
+  selects. `WheelPicker` is one stop: the arrow keys, Home and End spin it. The `FAB` of a
+  `BottomAppBar` is a stop after the bar's actions. A chip or `FAB` that does nothing for a tap
+  is passed over.
+* **A `Button` keeps the keyboard focus when Space presses it**
+  ([#2329](https://github.com/belluikit/bellui/issues/2329)). It used to lose the focus, so a
+  second Space did nothing and the next Tab started again at the top of the window. A click
+  still takes the focus away. A phone shows no on-screen keyboard for a focused button.
+* **Typing in a right-to-left row of a long multi-line `Entry` is no longer slow**
+  ([#2323](https://github.com/belluikit/bellui/issues/2323)). Each letter measured the whole
+  text: with 20,000 lines it took about 0.3 s. Only the lines that changed are measured now.
+  The caret is as tall as before.
+* **Tables, charts, graphs and the editor make the right room for text in a
+  `ThemeOverride` with another font**
+  ([#2319](https://github.com/belluikit/bellui/issues/2319)). They measured in
+  the app's font. With a wider one, the text of a `DataGrid` ran out of its
+  cells, and the axis names and heat map labels of a chart, the notes and link
+  labels of a graph and the editor's line numbers had too little room. A cell
+  renderer of your own calls the new `cell.TruncateTextForWidget` instead of
+  `cell.TruncateText`.
+* **iOS: a field in a web page keeps the keyboard**
+  ([#2302](https://github.com/belluikit/bellui/issues/2302)). A tap on a field of a page in
+  a `webview` gave it the keyboard and the app took it back at once, so nothing could be
+  typed there. This was so since v1.18.0.
+  An `Entry` that takes the focus back from a page also keeps it now. On a real iPad it lost it
+  at once about one time in five.
+* **`x/tables`: a cell's own text no longer shows at the edge of its open editor**
+  ([#2290](https://github.com/belluikit/bellui/issues/2290)). The cell draws nothing
+  while it is edited. A screen reader still finds its value.
+* Screen readers get names for more controls: a field in a `Form` is called by its row's
+  text unless the app named it, and `InnerWindow`'s title bar buttons say what they do.
+  `Select` and `SearchSelect` report the selected option as their value and no longer as
+  their name, so analytics' auto-capture, which records names, no longer sends it (#2286).
+* **Android: an `Entry` gets the focus and the keyboard back from a web view**
+  ([#2280](https://github.com/belluikit/bellui/issues/2280)). After the page had the
+  focus, a tap on an `Entry` closed the keyboard, and now and then the `Entry` lost
+  the focus again at once. An app needs a new package from the `bellui` command of
+  this version.
+* **Android: a web view reports a page that quickly replaces another**
+  ([#2279](https://github.com/belluikit/bellui/issues/2279)). `LoadHTML` right after
+  `about:blank` or another `LoadHTML` could show its page without a load event, and
+  no bridge message from it arrived. A view attached again after `Destroy` always ran
+  into this. An app needs a new package from the `bellui` command of this version.
+* **`x/editor`: nothing of a redacted text shows beside its box**
+  ([#2276](https://github.com/belluikit/bellui/issues/2276)). With the GPU painters, the
+  right edge of the last letter and the bottom of a `_` could show. The box is a little
+  larger now. `Editor.RangeRects`, and with it every underline and box in the text, was
+  half a border's width too far left, and is where the text is now.
+* **Adding items to a bound tree one by one no longer gets slower and slower**
+  ([#2270](https://github.com/belluikit/bellui/issues/2270)). `Append` on a
+  `binding.StringTree`, or one of another type, compared every item with every
+  other: 2,000 of them took 13 seconds on a fast Mac, and take a quarter of one now.
+* **What is added to a container gets its room at once**
+  ([#2260](https://github.com/belluikit/bellui/issues/2260)). After `Container.Add` or
+  `Remove`, a scroll container around it kept the old height until the next resize or
+  `Refresh`, so the new rows could not be scrolled to.
+* **The embedded driver lays out content that grew**
+  ([#2260](https://github.com/belluikit/bellui/issues/2260)). A label that got more lines in a
+  scroll container stayed as tall as it was.
+* **`test.Frame` lays out as a window does**
+  ([#2260](https://github.com/belluikit/bellui/issues/2260)). It gives content that grew its
+  room, and a test window grows to fit its content. A test that needs the window to keep its
+  size calls `SetFixedSize(true)`.
+* **A quick tap in a busy web app is a tap on slow devices too**
+  ([#2251](https://github.com/belluikit/bellui/issues/2251)). A tap made while the app was
+  busy could count as a long press when the browser took more than 16 ms to hand over the
+  release. After a busy spell the app now gives the browser 48 ms. Without one nothing
+  changes.
+* **`x/dag`: overlapping nodes and groups no longer swap places at random**
+  ([#2244](https://github.com/belluikit/bellui/issues/2244)). Any change to the graph
+  could put a node behind its neighbour, or select another edge where two cross. Of two
+  elements of a kind, the one with the greater ID is now in front, and is the one a click
+  finds. That stays the same after an undo or a reload.
+* **A `SideSheet` that is not modal slides in from the edge**
+  ([#2224](https://github.com/belluikit/bellui/issues/2224)). It used to appear in place.
+  Its surface now runs to the edges of the screen, modal or not, and its content keeps
+  clear of a phone's status bar, gesture bar, keyboard and notch.
+* **A tall button no longer changes its shape under the pointer**
+  ([#2199](https://github.com/belluikit/bellui/issues/2199)). A button taller than its
+  smallest height was first drawn with corners for that smallest height, and got rounder
+  ones at its first refresh, as when the pointer came over it. It has the round ones from
+  the start, and keeps them when it is resized.
+* Text in a `ThemeOverride` whose theme has another font is measured in that font. It was
+  drawn in it but measured in the app's font, so it wrapped at the wrong place, was cut off,
+  or had its caret and highlights beside the letters. `canvas.StyledText` and
+  `canvas.TextOnPath` are now drawn in the override's font too (#2174).
+* **`x/mmedia`: paused audio on Android no longer keeps a thread busy**
+  ([#2167](https://github.com/belluikit/bellui/issues/2167)). While nothing played, the
+  audio thread kept checking its full queue, which used 0.2 to 0.4% of a core on a
+  Pixel 9a. `x/mmedia` now uses oto v3.6.0-bellui.2, which has the fix.
+* **`SetObjects(nil)`, `SetPanels(nil)` and `SetWindows(nil)` empty the container**
+  ([#2164](https://github.com/belluikit/bellui/issues/2164)). They gave a `Container`,
+  a `Paned` or a `MultipleWindows` one child that was nil, and the app crashed at the
+  next frame. So did a `Paned` without panels.
+* **A test no longer crashes on bold or italic monospace text**
+  ([#2164](https://github.com/belluikit/bellui/issues/2164)). The test themes had no font
+  for it.
+* **The advanced color picker no longer logs a warning for each of its fields**
+  ([#2164](https://github.com/belluikit/bellui/issues/2164)).
+* **An Android app starts on a phone without Vulkan**
+  ([#2144](https://github.com/belluikit/bellui/issues/2144)). It crashed at its
+  start. The renderer uses OpenGL ES there now, in the default build. The Android
+  package still doesn't list Vulkan as required, so Google Play offers the app to
+  such phones.
+* **An `IconButton` can be used with the keyboard**
+  ([#2136](https://github.com/belluikit/bellui/issues/2136)). Tab passed over it and Space
+  could not press it. It now takes the focus and shows it, so the arrows of a `Carousel` and
+  the buttons at the top of the file dialog are reached too. Tab stops once at the buttons of a
+  `TopAppBar` or `BottomAppBar`, and the arrow keys move between them. A calendar's "Previous
+  month" and "Next month" are passed over, as Page Up and Page Down do the same.
+* **Orca and other Linux screen readers can look inside an app**
+  ([#2023](https://github.com/belluikit/bellui/issues/2023)). In a build with
+  `-tags accessibility`, a client of libatspi, the library Orca uses, found the app but read
+  no name and no children. It asks an app for the address of a private bus, and got the
+  address of the shared one.
+* **A screen reader says it when a control under it is checked or selected**
+  ([#2022](https://github.com/belluikit/bellui/issues/2022)). On Linux, Orca said nothing when
+  a checkbox, radio button or filter chip changed. On Windows, NVDA said nothing when a filter
+  chip was selected.
+* **A filter chip is a checkbox to a screen reader**, or a radio button in a `ChipGroup` where
+  only one option can be selected ([#2022](https://github.com/belluikit/bellui/issues/2022)). It
+  was a button, and VoiceOver on a Mac said nothing when it was selected or deselected.
+  `analytics` also reports it now when a radio button is chosen with auto-capture on.
+* **`BELLUI_PARTIAL_VERIFY` sees what a frame left out**
+  ([#648](https://github.com/belluikit/bellui/issues/648)), also when the next frame would
+  have drawn it. It used to report such a frame as right.
+* **Windows: a single-instance app no longer hangs when it quits**
+  ([#19](https://github.com/belluikit/bellui/issues/19)). It could, if it was started again
+  at that moment.
+
+## v1.20.1 — 2027-01-01
+
+This release fixes a crash on ordinary Khmer text on macOS, iOS and iPadOS, and
+other ways an app could stop. `Canvas.Capture` no longer ends the app on a
+Pixel 10, an app draws again after the graphics device was lost, a web app no
+longer freezes when the system switches between light and dark, and a
+single-instance app on Windows no longer hangs when it quits. In `x/tables`,
+undo, edits and pastes in a `DataGrid` go to the cell they were meant for after
+a sort or a filter. On Android, a screen reader finds the app again after Back.
+There are no API changes (checked with gorelease against v1.20.0).
+
+### Fixed
+
+* **Khmer text no longer crashes the app on macOS, iOS and iPadOS**
+  ([#2367](https://github.com/belluikit/bellui/pull/2367)) An ordinary Khmer
+  sentence was enough. Some Tibetan, malformed Devanagari, and a lone Arabic
+  mark could do the same. Fixed in `belluikit/typesetting` v0.5.1.
+* **Android: a screen reader finds the app again after Back**
+  ([#2293](https://github.com/belluikit/bellui/issues/2293)). Back closes an
+  app's activity, but its process often lives on. When the app was opened again,
+  it looked as before and a screen reader found nothing in it.
+* **Undo in a `DataGrid` changes the cell that was edited**
+  ([#2282](https://github.com/belluikit/bellui/issues/2282)). After a sort, a filter or a
+  moved column it wrote the old value into the cell that was shown in that place, and so
+  did redo. While the edited cell isn't shown, as its row is filtered out or on another
+  page, both do nothing and keep the edit until it is shown again.
+* **What is typed or pasted in a `DataGrid` goes to the cell it was meant for**
+  ([#2282](https://github.com/belluikit/bellui/issues/2282)). When a sort, new data or a
+  moved column put another cell in the place of an open editor or of the selected cell,
+  the edit or paste changed that one. The editor and the cursor now go along with their
+  cell, and an editor whose cell is no longer shown closes without a change.
+* **`Canvas.Capture` no longer ends the app on a Pixel 10**
+  ([#2271](https://github.com/belluikit/bellui/issues/2271)). Waiting for the GPU
+  failed at once on that phone, and the WebGPU library turned the error into a
+  crash. A capture that the GPU doesn't finish within 5 seconds now returns nil.
+* **A screen reader that presses a `Hyperlink` runs its `OnTapped`**
+  ([#2221](https://github.com/belluikit/bellui/pull/2221)). It opened the URL
+  instead, even when the app had set a handler of its own.
+* **An app no longer crashes when a frame starts after the graphics device was
+  lost**, as after a driver reset
+  ([#2177](https://github.com/belluikit/bellui/issues/2177)). It makes a new
+  device and draws again.
+* **A web app no longer freezes when the browser loses the graphics device**
+  ([#2177](https://github.com/belluikit/bellui/issues/2177)). The app went on
+  running, but its picture never changed again until the page was reloaded. Now
+  it makes a new device and draws again.
+* **Text wraps again after a change of theme**
+  ([#2173](https://github.com/belluikit/bellui/issues/2173)). Wrapped text that
+  kept its width kept its old lines when a new theme had another text size or
+  font.
+* **A web app no longer freezes when the system switches between light and
+  dark** ([#2149](https://github.com/belluikit/bellui/issues/2149)). The page
+  stopped answering, usually at the second switch. The app now takes the new
+  setting on its own main loop, as it does on the other platforms.
+* **The README no longer says widgets are safe to use from any goroutine**
+  ([#2118](https://github.com/belluikit/bellui/issues/2118)). Most widget
+  methods never were. From a goroutine other than the main one, change or read
+  widgets inside `bellui.Do` or `bellui.DoAndWait`. The few methods that move
+  themselves to the main goroutine still do, and their documentation says so.
+* **Windows: a single-instance app no longer hangs when it quits**
+  ([#19](https://github.com/belluikit/bellui/issues/19)). It could, if it was started again
+  at that moment.
+
 ## v2.0.0-rc.1 — 2026-12-31
 
 The first release candidate of Bellui v2. It is a new major version, so an app

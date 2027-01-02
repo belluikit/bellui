@@ -17,6 +17,16 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v2.0.0-rc.2 — 2027-01-02
+
+Cut with toolkit v2.0.0-rc.2, and built against it. The Android code that the command
+puts into an app is this release's, so package an Android app again with it. It has the
+fixes for the status bar's icons
+([#2366](https://github.com/belluikit/bellui/issues/2366)), for web views
+([#2279](https://github.com/belluikit/bellui/issues/2279),
+[#2280](https://github.com/belluikit/bellui/issues/2280)) and for phones without a
+graphics driver ([#2144](https://github.com/belluikit/bellui/issues/2144)).
+
 ## v2.0.0-rc.1 — 2026-12-31
 
 Cut with toolkit v2.0.0-rc.1, and built against it. The command has its own v2
