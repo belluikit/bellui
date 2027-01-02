@@ -33,6 +33,7 @@ import (
 // with the reason.
 var notTabStops = map[string]string{
 	"container.draggableLabel": "the title of an inner window: a tap only raises the window",
+	"container.tabCloseButton": "Delete on the tab does the same",
 
 	"dialog.colorWheel":     "the dialog's color channels take every color",
 	"dialog.fileDialogItem": "the dialog's list or grid has the focus",
@@ -65,13 +66,8 @@ var notTabStops = map[string]string{
 // should use them is not decided (#2335).
 var withoutKeys = []string{
 	"container.borderButton",
-	"container.tabButton",
-	"container.tabCloseButton",
 	"dialog.colorButton",
 	"widget.Interactive",
-	"widget.drawerItemWidget",
-	"widget.navBarItemWidget",
-	"widget.navRailItemWidget",
 	"widget.passwordRevealer",
 	"widget.selectable",
 	"widget.tableSortHeader",

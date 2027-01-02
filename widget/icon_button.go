@@ -291,7 +291,7 @@ func (b *IconButton) activate(ev *event.PointEvent) {
 // Since: 2.0
 func (b *IconButton) FocusGained() {
 	if b.row != nil {
-		b.row.last = b
+		b.row.Gained(b)
 	}
 	b.focused = true
 	b.Refresh()
@@ -301,6 +301,9 @@ func (b *IconButton) FocusGained() {
 //
 // Since: 2.0
 func (b *IconButton) FocusLost() {
+	if b.row != nil {
+		b.row.Lost(b)
+	}
 	b.focused = false
 	b.Refresh()
 }
@@ -319,7 +322,7 @@ func (b *IconButton) TypedKey(ev *event.KeyEvent) {
 	if ev.Name == event.KeySpace {
 		b.activate(nil)
 	} else if b.row != nil {
-		b.row.typedKey(b, ev.Name)
+		b.row.TypedKey(b, ev.Name)
 	}
 }
 
@@ -347,7 +350,7 @@ func (b *IconButton) NotFocusable() bool { return b.notFocusable }
 // other buttons.
 //
 // Since: 2.0
-func (b *IconButton) SkippedByTab() bool { return b.row != nil && b.row.stop() != b }
+func (b *IconButton) SkippedByTab() bool { return b.row != nil && b.row.Skips(b) }
 
 func (b *IconButton) HoverIn(*event.HoverEvent)    { b.hovered = true; b.Refresh() }
 func (b *IconButton) HoverMoved(*event.HoverEvent) {}

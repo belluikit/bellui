@@ -59,8 +59,10 @@ func TestWindow_HeaderAboveDrawerTakesFocus(t *testing.T) {
 	assert.Equal(t, "x", inDrawer.Text())
 	assert.Equal(t, "hi", header.Text(), "the header field kept the keys")
 
+	w.press(event.KeyTab, 0) // the drawer's destination (#2352)
 	w.press(event.KeyTab, 0)
 	assert.Equal(t, event.Focusable(header), w.canvas.Focused(), "Tab did not come back to the header")
+	w.press(event.KeyTab, event.KeyModifierShift)
 	w.press(event.KeyTab, event.KeyModifierShift)
 	assert.Equal(t, event.Focusable(inDrawer), w.canvas.Focused(), "Shift+Tab did not go back to the drawer")
 

@@ -89,7 +89,7 @@ type ChipGroup struct {
 // Since: 1.3
 func NewChipGroup(options []string, multiple bool, changed func([]string)) *ChipGroup {
 	g := &ChipGroup{options: removeDuplicates(options), multiple: multiple, onChanged: changed}
-	g.row.shown = func() []*Chip { return g.chips }
+	g.row.Shown = func() []*Chip { return g.chips }
 	g.ExtendBaseWidget(g)
 	return g
 }

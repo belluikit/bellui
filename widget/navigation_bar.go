@@ -169,6 +169,8 @@ func (n *NavigationBar) CreateRenderer() core.WidgetRenderer {
 		bg:           bg,
 		bar:          n,
 	}
+	r.row.Shown = func() []*navBarItemWidget { return r.items }
+	r.row.Chosen = func() (*navBarItemWidget, bool) { return itemAt(r.items, n.selected) }
 	r.Refresh() // populates the item widgets from Items
 	return r
 }
@@ -178,6 +180,7 @@ func (n *NavigationBar) CreateRenderer() core.WidgetRenderer {
 type navBarItemWidget struct {
 	DisableableWidget
 	pressTarget
+	internalWidget.RowFocus[*navBarItemWidget]
 	item     *NavigationBarItem
 	selected bool
 	onTap    func()
@@ -190,6 +193,12 @@ func newNavBarItem(item *NavigationBarItem, selected bool, onTap func()) *navBar
 }
 
 func (w *navBarItemWidget) Tapped(ev *event.PointEvent) {
+	dropFocus(w)
+	w.pick(ev)
+}
+
+// pick selects the destination. ev is nil for a press that is not a tap.
+func (w *navBarItemWidget) pick(ev *event.PointEvent) {
 	if w.onTap != nil && !w.Disabled() {
 		internalWidget.TapPress(&w.pressTarget, ev)
 		w.onTap()
@@ -239,7 +248,7 @@ func (w *navBarItemWidget) AccessibleActions() []core.AccessibleAction {
 // PerformAccessibleAction selects the destination like a tap would.
 func (w *navBarItemWidget) PerformAccessibleAction(name string) {
 	if name == core.ActionSelect {
-		w.Tapped(nil)
+		w.pick(nil)
 	}
 }
 
@@ -332,6 +341,10 @@ func (r *navBarItemRenderer) Refresh() {
 		r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	}
 
+	if r.item.HasFocus {
+		r.indicator.SetFillColor(blendColor(r.indicator.FillColor(), theme.StateLayerFocus(th.Color(iconColor, v))))
+	}
+
 	r.indicator.Refresh()
 	setColoredIcon(r.icon, r.item.item.Icon, iconColor)
 	r.label.Refresh()
@@ -345,6 +358,7 @@ type navBarRenderer struct {
 	internalWidget.BaseRenderer
 	bg    *canvas.Rectangle
 	items []*navBarItemWidget
+	row   focusRow[*navBarItemWidget]
 	bar   *NavigationBar
 }
 
@@ -411,6 +425,7 @@ func (r *navBarRenderer) updateItems() {
 				bar.fireChanged()
 				bar.Refresh()
 			})
+			w.RowFocus = navFocus(&r.row, w, func() { w.pick(nil) })
 			r.items = append(r.items, w)
 			continue
 		}
@@ -423,4 +438,19 @@ func (r *navBarRenderer) updateItems() {
 		objects = append(objects, item)
 	}
 	r.SetObjects(objects)
+	r.row.ItemsChanged(r.bar.super())
+}
+
+// itemAt returns the item at index, and whether there is one.
+func itemAt[T any](items []T, index int) (item T, ok bool) {
+	if index < 0 || index >= len(items) {
+		return item, false
+	}
+	return items[index], true
+}
+
+// navFocus is the part of a destination of row that takes the keyboard focus: one
+// Tab stop for the row, where Space does what pick does (#2352).
+func navFocus[T internalWidget.RowItem](row *focusRow[T], item T, pick func()) internalWidget.RowFocus[T] {
+	return internalWidget.RowFocus[T]{Row: row, Item: item, Press: pick}
 }

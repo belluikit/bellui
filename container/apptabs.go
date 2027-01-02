@@ -62,6 +62,7 @@ type AppTabs struct {
 
 	popUpMenu *widget.PopUpMenu
 	cascade   intWidget.DisableCascade
+	row       intWidget.FocusRow[*tabButton] // the tabs in the bar
 }
 
 // NewAppTabs creates a new tab container that allows the user to choose between different areas of an app.
@@ -198,6 +199,7 @@ func (t *AppTabs) CreateRenderer() core.WidgetRenderer {
 	tree.Keep(r.action, t) // neither is always listed
 	tree.Keep(r.dragSurface, t)
 	r.tabs = t
+	setUpTabRow(t, &t.row)
 
 	// Initially setup the tab bar to only show one tab, all others will be in overflow.
 	// When the widget is laid out, and we know the size, the tab bar will be updated to show as many as can fit.
@@ -439,6 +441,7 @@ type tabBarState struct {
 }
 
 func (r *appTabsRenderer) Layout(size geo.Size) {
+	defer r.appTabs.row.ItemsChanged(r.appTabs)
 	if r.appTabs.hideTabBar {
 		r.layoutBarless(size)
 		return
@@ -615,11 +618,7 @@ func (r *appTabsRenderer) updateTabButtons(mobile bool) {
 	for i, item := range r.appTabs.items {
 		changed := false
 		if !item.button.belongsTo(r.tabs) {
-			item.button = &tabButton{
-				onTapped: func() { r.appTabs.Select(item) },
-				tabs:     r.tabs,
-			}
-			item.button.ExtendBaseWidget(item.button)
+			item.button = newTabButton(r.tabs, &r.appTabs.row, func() { r.appTabs.Select(item) }, nil)
 			if item.disabled {
 				item.button.Disable()
 			}

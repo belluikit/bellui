@@ -58,6 +58,7 @@ type DocTabs struct {
 
 	popUpMenu *widget.PopUpMenu
 	cascade   intWidget.DisableCascade
+	row       intWidget.FocusRow[*tabButton] // the tabs in the bar
 }
 
 // NewDocTabs creates a new tab container that allows the user to choose between various pieces of content.
@@ -218,6 +219,8 @@ func (t *DocTabs) CreateRenderer() core.WidgetRenderer {
 	r.action = r.buildAllTabsButton()
 	r.create = r.buildCreateTabsButton()
 	r.tabs = t
+	setUpTabRow(t, &t.row)
+	t.row.Reveal = func(b *tabButton) { intWidget.ScrollToShow(r.scroller, b) }
 
 	r.box = NewHBox(r.create, r.action)
 	r.scroller.SetOnScrolled(func(offset geo.Position) {
@@ -469,6 +472,7 @@ type docTabsRenderer struct {
 }
 
 func (r *docTabsRenderer) Layout(size geo.Size) {
+	defer r.docTabs.row.ItemsChanged(r.docTabs)
 	r.updateAllTabs()
 	r.updateCreateTab()
 	r.updateTabs()
@@ -592,12 +596,7 @@ func (r *docTabsRenderer) buildTabButtons(count int, buttons *bellui.Container) 
 		item := r.docTabs.items[i]
 		changed := false
 		if !item.button.belongsTo(r.tabs) {
-			item.button = &tabButton{
-				onTapped: func() { r.docTabs.Select(item) },
-				onClosed: func() { r.docTabs.close(item) },
-				tabs:     r.tabs,
-			}
-			item.button.ExtendBaseWidget(item.button)
+			item.button = newTabButton(r.tabs, &r.docTabs.row, func() { r.docTabs.Select(item) }, func() { r.docTabs.close(item) })
 			if item.disabled {
 				item.button.Disable()
 			}
