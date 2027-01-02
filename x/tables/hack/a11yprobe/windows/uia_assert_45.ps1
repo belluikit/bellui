@@ -17,7 +17,7 @@
   session-0 service the window is invisible to UIA and this fails.
 
 .PARAMETER ProbeExe   Path to the built probe.
-.PARAMETER UiaTree    Path to the fork's uiatree.ps1.
+.PARAMETER UiaTree    Path to bellui's uiatree.ps1.
 .PARAMETER SettleSeconds  Seconds to wait for window/UIA registration.
 #>
 param(

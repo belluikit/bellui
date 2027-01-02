@@ -6,7 +6,7 @@
 
 .DESCRIPTION
   Launches the a11yprobe with -checkbox (leading checkbox-selection column,
-  two rows pre-selected), dumps the live UIA tree with the fork's uiatree.ps1,
+  two rows pre-selected), dumps the live UIA tree with bellui's uiatree.ps1,
   and asserts two things the Go unit tests can't reach:
 
     Checkbox cell (#29) - the Grid pattern now reports 6 columns (pinned-left +
@@ -29,7 +29,7 @@
   Path to the built probe (go build -tags accessibility -o a11yprobe.exe .).
 
 .PARAMETER UiaTree
-  Path to the fork's uiatree.ps1.
+  Path to bellui's uiatree.ps1.
 
 .PARAMETER SettleSeconds
   Seconds to wait for GPU init + window/UIA registration before dumping.
