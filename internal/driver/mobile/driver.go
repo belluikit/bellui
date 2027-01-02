@@ -192,6 +192,10 @@ type driver struct {
 	// surfaceVisible it is false before the platform first shows the app.
 	background bool
 	wasShown   *canvas // what checkSight last saw
+
+	// barIconsDark is what syncSystemBars last asked the system for, once
+	// barIconsSet.
+	barIconsSet, barIconsDark bool
 }
 
 // Declare conformity with Driver
@@ -1104,6 +1108,7 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 		d.paintWindow(w, newSize)
 		d.presentPainter(c)
 		d.app.Publish()
+		d.syncSystemBars()
 		// Sync the screen-reader tree with what was just presented (pre-rebrand tracker #488);
 		// a no-op stub without the accessibility tag.
 		w.updateAccessibility()

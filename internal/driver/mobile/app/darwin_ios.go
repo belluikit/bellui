@@ -29,6 +29,7 @@ void localTimeZone(void **data, int *len, char **abbr, int *offset);
 void showKeyboard(int keyboardType);
 void hideKeyboard();
 void setKeyboardState(char* text, int selStart, int selEnd);
+void setSystemBarIcons(bool dark);
 void setKeyboardUndoState(int canUndo, int canRedo);
 int belluiEditMenuAvailable(void);
 void belluiShowEditMenu(int menu, char *labels, double x, double y, double w, double h);
@@ -380,6 +381,10 @@ func cStringsForFilter(filter *FileFilter) (*C.char, *C.char) {
 func driverShowVirtualKeyboard(keyboard KeyboardType) {
 	C.showKeyboard(C.int(int32(keyboard)))
 }
+
+// SetSystemBarIcons has the status bar's icons drawn dark, for a light background, or
+// light. iOS picks the home indicator's shade by what is under it.
+func SetSystemBarIcons(dark bool) { C.setSystemBarIcons(C.bool(dark)) }
 
 // SetKeyboardState mirrors the focused editor's real text and selection (rune
 // offsets) into the iOS input view's document (pre-rebrand tracker #771), so the IME composes marked

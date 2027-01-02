@@ -31,6 +31,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -760,6 +761,50 @@ public class GoNativeActivity extends NativeActivity {
     // previous field must not judge it, and it must restartInput even when the
     // text coincidentally matches (two empty fields) so the IME session — and
     // any word it was composing in the previous field — ends at the boundary.
+    // systemBarIconsDark is the last setSystemBarIcons, or null before the first. It
+    // is static for the activity that replaces this one while the process lives on.
+    private static volatile Boolean systemBarIconsDark;
+
+    static void setSystemBarIcons(boolean dark) {
+        systemBarIconsDark = dark;
+        final GoNativeActivity activity = goNativeActivity;
+        if (activity == null) {
+            return;
+        }
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.applySystemBarIcons();
+            }
+        });
+    }
+
+    // applySystemBarIcons has the system draw its status and navigation bar icons
+    // dark or light, as Go asked for the theme's background (#2366). The status
+    // bar has had the choice since API 23 and the navigation bar since 26.
+    private void applySystemBarIcons() {
+        Boolean dark = systemBarIconsDark;
+        if (dark == null || Build.VERSION.SDK_INT < 23) {
+            return;
+        }
+        View decor = getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = decor.getWindowInsetsController();
+            if (bars != null) {
+                int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                bars.setSystemBarsAppearance(dark ? light : 0, light);
+            }
+            return;
+        }
+        int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= 26) {
+            light |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        int flags = decor.getSystemUiVisibility();
+        decor.setSystemUiVisibility(dark ? flags | light : flags & ~light);
+    }
+
     static void setKeyboardState(String text, int selStart, int selEnd) {
         if (goNativeActivity == null) {
             return;
@@ -1181,6 +1226,7 @@ public class GoNativeActivity extends NativeActivity {
 			doSetupAccessibility();
 		}
 		updateTheme(getResources().getConfiguration());
+		applySystemBarIcons();
 
 		View view = findViewById(android.R.id.content).getRootView();
 		view.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {

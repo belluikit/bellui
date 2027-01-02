@@ -642,6 +642,10 @@ continueUserActivity:(NSUserActivity *)userActivity
 static void belluiClaimKeys(void);
 static void belluiSendPress(NSInteger code, UTF32Char r, UIKeyModifierFlags flags, BOOL down);
 
+// statusBarStyle is the last setSystemBarIcons. Until it is called, iOS follows its
+// own dark mode.
+static UIStatusBarStyle statusBarStyle = UIStatusBarStyleDefault;
+
 @implementation GoAppAppController
 - (void)viewWillAppear:(BOOL)animated
 {
@@ -885,6 +889,11 @@ static void sendPan(UIPanGestureRecognizer *g, BOOL touchpad, int phase) {
 
 - (void)touchesCanceled:(NSSet*)touches withEvent:(UIEvent*)event {
     sendTouches(TOUCH_TYPE_CANCEL, touches, event);
+}
+
+// The icons follow the theme, as it is drawn under them (#2366).
+- (UIStatusBarStyle)preferredStatusBarStyle {
+    return statusBarStyle;
 }
 
 - (void) traitCollectionDidChange: (UITraitCollection *) previousTraitCollection {
@@ -2568,6 +2577,14 @@ UIEdgeInsets getDevicePadding() {
         inset.bottom = keyboardHeight;
     }
     return inset;
+}
+
+void setSystemBarIcons(bool dark) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        statusBarStyle = dark ? UIStatusBarStyleDarkContent : UIStatusBarStyleLightContent;
+        UIViewController *rootVC = [[[[UIApplication sharedApplication] delegate] window] rootViewController];
+        [rootVC setNeedsStatusBarAppearanceUpdate];
+    });
 }
 
 bool isDark() {
