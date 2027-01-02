@@ -80,10 +80,14 @@ func runOnMainAsync(fn func()) {
 	runOnMainWithWait(fn, false)
 }
 
-// inputWait is how long the browser gets to hand over the input that waited out
-// a busy spell. Chromium does it within a millisecond, but lets a few timers
-// set for no delay at all run before a touch.
-const inputWait = 16 * time.Millisecond
+// inputWait is how long the browser gets to hand over waiting input when the app
+// was not busy, and busyInputWait how long once it was. Chromium hands over a
+// mouse release within a few milliseconds of a busy spell. A touch's took up to
+// 11 ms, and up to 22 ms on a page slowed 20 times (#2251).
+const (
+	inputWait     = 16 * time.Millisecond
+	busyInputWait = 3 * inputWait
+)
 
 // afterQueuedInput runs f on the main goroutine once the input that is already
 // waiting has been handled. Once the loop has ended f is dropped.
@@ -91,7 +95,7 @@ const inputWait = 16 * time.Millisecond
 // The browser hands over input only while no Go code runs, and after a busy
 // spell Go runs the timers that are due before it lets the browser go on. So a
 // timer's work came before a release that had been waiting all along (#2081).
-// This leaves the browser inputWait first. The listeners post the input to the
+// This leaves the browser some time first. The listeners post the input to the
 // queue, so f, posted behind it, runs after it.
 func (d *gLDriver) afterQueuedInput(f func()) {
 	afterBrowserTurn(5, func() {
@@ -105,20 +109,25 @@ func (d *gLDriver) afterQueuedInput(f func()) {
 
 // afterBrowserTurn runs f, in a timer of the browser's, once the browser has had
 // inputWait to itself. If the app was busy meanwhile, as when it repaints after
-// a busy spell, it had no such time, so this waits again, up to tries times.
+// a busy spell, it had no such time, so this waits again, for busyInputWait and up
+// to tries times in all.
 func afterBrowserTurn(tries int, f func()) {
+	browserTurn(tries, inputWait, f)
+}
+
+func browserTurn(tries int, wait time.Duration, f func()) {
 	asked := time.Now()
 	var turn js.Func
 	turn = js.FuncOf(func(js.Value, []js.Value) any {
 		turn.Release()
-		if tries > 1 && time.Since(asked) >= 2*inputWait {
-			afterBrowserTurn(tries-1, f)
+		if tries > 1 && time.Since(asked) >= wait+inputWait {
+			browserTurn(tries-1, busyInputWait, f)
 		} else {
 			f()
 		}
 		return nil
 	})
-	js.Global().Call("setTimeout", turn, inputWait.Milliseconds())
+	js.Global().Call("setTimeout", turn, wait.Milliseconds())
 }
 
 func (d *gLDriver) Terminate() {
