@@ -1,15 +1,18 @@
 package widget
 
 import (
+	"image/color"
 	"strconv"
 
 	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/data/model"
 	"github.com/belluikit/bellui/v2/driver/desktop"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // SortDirection is the order a column is sorted in by a [TableSorter].
@@ -109,7 +112,10 @@ func BindTableSort[T any](t *Table, proxy *model.SortProxy[T], cols []SortableCo
 		}
 		if id.Row < 0 && id.Col >= 0 && id.Col < len(s.cols) {
 			col := id.Col
-			h.onTapped = func() { s.SortByColumn(col) }
+			h.onTapped = nil
+			if s.cols[col].Less != nil {
+				h.onTapped = func() { s.SortByColumn(col) }
+			}
 			h.set(s.cols[col].Title, s.DirectionOf(col))
 			return
 		}
@@ -235,6 +241,7 @@ func nextSortDirection(d SortDirection) SortDirection {
 type tableSortHeader struct {
 	BaseWidget
 	pressTarget
+	spaceKey
 
 	label    *Label
 	onTapped func()
@@ -261,6 +268,14 @@ func (h *tableSortHeader) set(title string, dir SortDirection) {
 
 // Tapped implements event.Tappable, forwarding to the column's sort handler.
 func (h *tableSortHeader) Tapped(ev *event.PointEvent) {
+	if h.onTapped != nil {
+		dropFocus(h)
+	}
+	h.press(ev)
+}
+
+// press sorts by the column. ev is nil for a press that is not a tap.
+func (h *tableSortHeader) press(ev *event.PointEvent) {
 	if h.onTapped != nil {
 		widget.TapPress(&h.pressTarget, ev)
 		h.onTapped()
@@ -297,19 +312,63 @@ func (h *tableSortHeader) Cursor() desktop.Cursor {
 	return desktop.DefaultCursor
 }
 
+// FocusGained shows the focus layer.
+func (h *tableSortHeader) FocusGained() {
+	h.focused = true
+	h.Refresh()
+}
+
+// FocusLost hides the focus layer.
+func (h *tableSortHeader) FocusLost() {
+	h.focused = false
+	h.Refresh()
+}
+
+// TypedKey sorts on Space.
+func (h *tableSortHeader) TypedKey(ev *event.KeyEvent) {
+	if ev.Name == event.KeySpace {
+		h.press(nil)
+	}
+}
+
+// NotFocusable reports whether the header does not sort, as that of a row does not.
+func (h *tableSortHeader) NotFocusable() bool { return h.onTapped == nil }
+
+// AccessibleRole returns [core.RoleButton] for a header that sorts.
+func (h *tableSortHeader) AccessibleRole() core.AccessibleRole {
+	if h.onTapped == nil {
+		return core.RoleNone
+	}
+	return core.RoleButton
+}
+
+// AccessibleLabel returns the title, with the arrow of the direction it is sorted in.
+func (h *tableSortHeader) AccessibleLabel() string { return h.label.Text() }
+
 func (h *tableSortHeader) CreateRenderer() core.WidgetRenderer {
 	h.ExtendBaseWidget(h)
 	ripple := widget.AttachPress(&h.pressTarget, h.pressShape)
-	return &tableSortHeaderRenderer{BaseRenderer: widget.NewBaseRenderer([]core.CanvasObject{ripple, h.label}), h: h}
+	focus := canvas.NewRectangle(color.Transparent)
+	focus.Hide()
+	return &tableSortHeaderRenderer{BaseRenderer: widget.NewBaseRenderer([]core.CanvasObject{focus, ripple, h.label}), h: h, focus: focus}
 }
 
 type tableSortHeaderRenderer struct {
 	widget.BaseRenderer
-	h *tableSortHeader
+	h     *tableSortHeader
+	focus *canvas.Rectangle
 }
 
-func (r *tableSortHeaderRenderer) Layout(size geo.Size) { r.h.label.Resize(size) }
+func (r *tableSortHeaderRenderer) Layout(size geo.Size) {
+	r.focus.Resize(size)
+	r.h.label.Resize(size)
+}
 
 func (r *tableSortHeaderRenderer) MinSize() geo.Size { return r.h.label.MinSize() }
 
-func (r *tableSortHeaderRenderer) Refresh() { r.h.label.Refresh() }
+func (r *tableSortHeaderRenderer) Refresh() {
+	th, v := r.h.Theme(), bellui.CurrentApp().Settings().ThemeVariant()
+	r.focus.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNameOnSurface, v)))
+	widget.ShowIf(r.focus, r.h.focused)
+	r.h.label.Refresh()
+}

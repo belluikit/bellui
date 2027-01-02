@@ -32,6 +32,7 @@ import (
 // notTabStops are the types that take a tap and that Tab leaves out on purpose, each
 // with the reason.
 var notTabStops = map[string]string{
+	"container.borderButton":   "the Button in it has the focus",
 	"container.draggableLabel": "the title of an inner window: a tap only raises the window",
 	"container.tabCloseButton": "Delete on the tab does the same",
 
@@ -65,13 +66,8 @@ var notTabStops = map[string]string{
 // withoutKeys are the types that take a tap and that no key reaches. How the keyboard
 // should use them is not decided (#2335).
 var withoutKeys = []string{
-	"container.borderButton",
-	"dialog.colorButton",
 	"widget.Interactive",
-	"widget.passwordRevealer",
 	"widget.selectable",
-	"widget.tableSortHeader",
-	"widget.themeSwatch",
 }
 
 // tappableTypes returns the types of the packages in dirs that declare a Tapped

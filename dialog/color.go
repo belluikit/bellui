@@ -15,6 +15,7 @@ import (
 	col "github.com/belluikit/bellui/v2/internal/color"
 	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/own"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
@@ -206,13 +207,21 @@ func wrapHue(hue int) int {
 	return hue
 }
 
+// newColorButtonBox returns a row of buttons for colors. It is one stop for Tab: the
+// arrow keys move between the colors, and Space picks one (#2352).
 func newColorButtonBox(colors []color.Color, icon bellui.Resource, callback func(color.Color)) core.CanvasObject {
 	var objects []core.CanvasObject
 	if icon != nil && len(colors) > 0 {
 		objects = append(objects, widget.NewIcon(icon))
 	}
+	row := &internalwidget.FocusRow[*colorButton]{}
+	var buttons []*colorButton
+	row.Shown = func() []*colorButton { return buttons }
 	for _, c := range colors {
-		objects = append(objects, newColorButton(c, callback))
+		b := newColorButton(c, callback)
+		b.Row = row
+		buttons = append(buttons, b)
+		objects = append(objects, b)
 	}
 	return container.NewGridWithColumns(8, objects...)
 }
