@@ -7,7 +7,7 @@ module github.com/belluikit/bellui/x/mmedia/v2/hack/playprobe
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui/v2 v2.0.0-rc.1
+	github.com/belluikit/bellui/v2 v2.0.0-rc.2
 	github.com/belluikit/bellui/x/mmedia/v2 v2.0.0
 )
 
