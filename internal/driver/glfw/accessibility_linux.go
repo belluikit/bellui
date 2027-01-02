@@ -407,7 +407,14 @@ func (p *atspiProvider) applyNodeLocked(rc *atspiReconcile, n *atspiNode, sn *ac
 	in := decodeNodeState(sn)
 	in.focusable = focusableObj || sn.State.Has(core.StateFocused)
 	n.focusable = in.focusable
+	was := n.states
 	n.states = atspiStates(&in, focused)
+	if was != ([2]uint32{}) { // zero for a node that is new
+		for _, c := range changedStates(was, n.states) {
+			path := n.path
+			*rc.events = append(*rc.events, func() { p.emitStateChanged(path, c.detail, c.on) })
+		}
+	}
 
 	sc := rc.w.canvas
 	n.extents = atspiRect{

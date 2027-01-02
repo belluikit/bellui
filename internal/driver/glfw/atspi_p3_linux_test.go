@@ -3,7 +3,10 @@
 package glfw
 
 import (
+	"fmt"
+	"net"
 	"testing"
+	"time"
 
 	"github.com/godbus/dbus/v5"
 
@@ -427,5 +430,66 @@ func TestHasStateBit(t *testing.T) {
 	}
 	if hasStateBit(s, atspiStateChecked) {
 		t.Error("unset bit read back as set")
+	}
+}
+
+// The bus hears of it when a control that is there already is selected or checked, and
+// not of one that is new (#2022). It reads the messages the provider writes.
+func TestApplyNode_TellsTheBusOfAChange(t *testing.T) {
+	ours, theirs := net.Pipe()
+	defer theirs.Close()
+	conn, err := dbus.NewConn(ours)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	got := make(chan string)
+	go func() {
+		defer close(got)
+		for {
+			msg, err := dbus.DecodeMessage(theirs)
+			if err != nil {
+				return
+			}
+			got <- fmt.Sprint(msg.Headers[dbus.FieldPath].Value(), " ", msg.Headers[dbus.FieldMember].Value(), " ", msg.Body[0], " ", msg.Body[1])
+		}
+	}()
+
+	p := newTestAtspiProvider()
+	p.conn = conn
+	frame, chip := addTestNode(p, "/f"), addTestNode(p, "/f/chip")
+	apply := func(role core.AccessibleRole, state core.AccessibleState) (events []func()) {
+		rc := &atspiReconcile{p: p, w: &window{canvas: newCanvas()}, ws: &atspiWinState{frame: frame}, events: &events}
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.applyNodeLocked(rc, chip, semNode(role, state), frame, nil, false)
+		return events
+	}
+	if events := apply(core.RoleButton, 0); len(events) != 0 {
+		t.Errorf("a new node sent %d events", len(events))
+	}
+	for _, step := range []struct {
+		state core.AccessibleState
+		want  string
+	}{
+		{core.StateSelected, "/f/chip StateChanged selected 1"},
+		{0, "/f/chip StateChanged selected 0"},
+	} {
+		events := apply(core.RoleButton, step.state)
+		if len(events) != 1 {
+			t.Fatalf("%d events, want 1: %s", len(events), step.want)
+		}
+		go events[0]()
+		select {
+		case g := <-got:
+			if g != step.want {
+				t.Errorf("got %q, want %q", g, step.want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("nothing was sent: want %s", step.want)
+		}
+	}
+	if events := apply(core.RoleButton, 0); len(events) != 0 {
+		t.Errorf("no change sent %d events", len(events))
 	}
 }

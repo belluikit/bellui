@@ -62,6 +62,8 @@
 #define UIA_AutomationFocusChangedEventId 20005
 #define UIA_Invoke_InvokedEventId 20009
 #define UIA_SelectionItem_ElementSelectedEventId 20012
+#define UIA_SelectionItem_ElementAddedToSelectionEventId 20010
+#define UIA_SelectionItem_ElementRemovedFromSelectionEventId 20011
 #define UIA_Text_TextSelectionChangedEventId 20014
 #define UIA_Text_TextChangedEventId 20015
 
@@ -1834,13 +1836,22 @@ bool WinAccessibilityElementUpdate(WinAccessibilityElementRef ref, WinAccessibil
         changed = TRUE;
     }
     if (e->selectable != p->selectable) {
-        if (raise && e->selectable >= 0 && p->selectable >= 0) {
-            raisePropChangedBool(e, UIA_SelectionItemIsSelectedPropertyId, e->selectable == 1, p->selectable == 1);
-            if (p->selectable == 1) {
+        // A button is selectable only while it is selected (a chip, a navigation
+        // item), so a change to or from -1 tells of a selection too (#2022). The
+        // client asks for the state when the event comes: it is set first.
+        BOOL item = e->selectable >= 0 && p->selectable >= 0;
+        BOOL was = e->selectable == 1;
+        BOOL is = p->selectable == 1;
+        e->selectable = p->selectable;
+        if (raise && was != is) {
+            raisePropChangedBool(e, UIA_SelectionItemIsSelectedPropertyId, was, is);
+            if (!item) {
+                UiaRaiseAutomationEvent(&e->simple, is ? UIA_SelectionItem_ElementAddedToSelectionEventId
+                                                       : UIA_SelectionItem_ElementRemovedFromSelectionEventId);
+            } else if (is) {
                 UiaRaiseAutomationEvent(&e->simple, UIA_SelectionItem_ElementSelectedEventId);
             }
         }
-        e->selectable = p->selectable;
         changed = TRUE;
     }
     if (e->hasRange != (BOOL)p->hasRange || e->rangeMin != p->rangeMin ||
