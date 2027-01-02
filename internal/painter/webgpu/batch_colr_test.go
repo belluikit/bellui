@@ -1,7 +1,4 @@
-//go:build !gl && !wasm
-
-// (!wasm: reads the font from another package's testdata, which the
-// browser test runner cannot reach.)
+//go:build !gl
 
 package webgpu
 

@@ -138,7 +138,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/browser-bin"
           cat > "$RUNNER_TEMP/browser-bin/chromium" <<SHIM
           #!/usr/bin/env bash
-          exec $real --no-sandbox "\$@"
+          exec $real --no-sandbox \$BELLUI_CHROME_FLAGS "\$@"
           SHIM
           chmod +x "$RUNNER_TEMP/browser-bin/chromium"
           echo "$RUNNER_TEMP/browser-bin" >> "$GITHUB_PATH"
@@ -188,10 +188,9 @@ jobs:
       # type-checked. Needs `chromium` on PATH — supplied by the shim above.
       #
       # Scope is the FULL module (#79): every eligible package was triaged —
-      # in-browser failures either got #77-style !wasm splits (behaviour the
-      # browser genuinely lacks: listeners, on-disk stores, fsnotify, -race
-      # busy-loop harnesses) or a filed issue (#168 RTL divergence, #169 wgpu
-      # JS glue). Excluded: internal/gsportal (no wasm build), the mobile
+      # in-browser failures got #77-style !wasm splits (behaviour the browser
+      # genuinely lacks: listeners, on-disk stores, fsnotify, -race busy-loop
+      # harnesses). Excluded: internal/gsportal (no wasm build), the mobile
       # driver, cmd/ and hack/ (not wasm targets), and the vendored
       # oksvg/rasterx/render (their golden tests REWRITE checked-in masters
       # when run under wasm — and the code is not ours, the gocyclo rationale).
@@ -199,6 +198,28 @@ jobs:
       # of browser time locally (arm64 mac); budget more here.
       - name: Install wasmbrowsertest
         run: go install github.com/agnivade/wasmbrowsertest@v0.11.0
+
+      # The WebGPU painter's tests on a real device in the browser: they draw and
+      # read the pixels back (#557). Chrome draws them in software, as the runner
+      # has no GPU. BELLUI_REQUIRE_WEBGPU turns "no adapter" into a failure, and the
+      # named tests are the positive marker.
+      - name: WebGPU painter on a device (headless Chromium)
+        env:
+          GOOS: js
+          GOARCH: wasm
+          CGO_ENABLED: "0"
+          BELLUI_REQUIRE_WEBGPU: "1"
+          BELLUI_CHROME_FLAGS: --enable-unsafe-webgpu --enable-features=Vulkan --use-angle=swiftshader --use-webgpu-adapter=swiftshader
+        run: |
+          set -euo pipefail
+          go test -count=1 -v -tags ci -timeout 240s -exec="$(go env GOPATH)/bin/wasmbrowsertest" ./internal/painter/webgpu/ | tee webgpu-wasm.log
+          for name in TestOffscreenRenderReadback TestCanvasFBORetainAndScissor TestLostDeviceTakesTheCanvasFBO; do
+            awk -v n="$name" '$1 == "---" && $2 == "PASS:" && $3 == n { found = 1 } END { exit !found }' webgpu-wasm.log || {
+              echo "::error::$name did not run and pass in the browser"
+              exit 1
+            }
+          done
+          rm -f webgpu-wasm.log
 
       # The browser's own notifications and URL opening, which the ci tag of the
       # run below leaves out (#1858).

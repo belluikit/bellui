@@ -1,6 +1,4 @@
-//go:build !gl && !wasm
-
-// (!wasm: acquires a real WebGPU device, see arena_readback_test.go.)
+//go:build !gl
 
 package webgpu
 

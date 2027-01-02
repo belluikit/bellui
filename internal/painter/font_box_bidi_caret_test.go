@@ -1,9 +1,3 @@
-// The RTL caret-box math measurably DIVERGES under GOOS=js — a real
-// behavioural difference (caret placement in RTL text on the web target),
-// tracked in #168; this tag keeps the leg green while that is root-caused,
-// it is not the fix. (#79 Phase B.)
-//go:build !wasm
-
 package painter
 
 import (
@@ -43,8 +37,3 @@ func TestStyledLineLayoutBoxCaretXRTLWords(t *testing.T) {
 	assert.InDelta(t, after, l.CaretXAt(5, AffinityDownstream), 0.5,
 		"the downstream text caret is the second word's logical start, its visual right, at the box's left edge")
 }
-
-// TestStyledLineLayoutSelectionSpansBoxes verifies caller-controlled box
-// inclusion: an atom-only selection (empty text range) fills exactly the box,
-// and a text selection with the box excluded leaves a gap where the legacy
-// owner-rune heuristic would have filled it (pre-rebrand tracker #913).

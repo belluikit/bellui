@@ -1,6 +1,7 @@
 //go:build !gl && !wasm
 
-// (!wasm: acquires a real WebGPU device, see arena_readback_test.go.)
+// (!wasm: a browser reports a buffer that is too large later, in an error scope, and
+// returns one all the same. So a regrow does not fail there.)
 
 package webgpu
 

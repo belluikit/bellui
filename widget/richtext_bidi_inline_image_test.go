@@ -1,8 +1,3 @@
-// RTL caret/selection math measurably diverges under GOOS=js (#168 — the
-// same divergence as internal/painter's caret-box test); tagged out to keep
-// the leg green while that is root-caused, not as the fix.
-//go:build !wasm
-
 package widget
 
 import (
@@ -120,6 +115,3 @@ func TestRichEntry_BidiInlineImageSelection(t *testing.T) {
 	}
 	assert.True(t, found, "a selection rectangle of the image's width is drawn")
 }
-
-// TestRichEntry_InlineImageLTRFallback pins that pure-LTR rows keep the
-// existing walk byte-identical: the bidi entry points must decline them.

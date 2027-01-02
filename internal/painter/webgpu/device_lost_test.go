@@ -1,17 +1,28 @@
-//go:build !gl && !wasm
-
-// (!wasm: these acquire a real WebGPU device; see canvas_fbo_test.go.)
+//go:build !gl
 
 package webgpu
 
 import (
 	"errors"
+	"runtime"
 	"testing"
+	"time"
 
 	"github.com/belluikit/webgpu/wgpu"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// loseDevice destroys d's device. A browser reports the loss a moment later, so this
+// waits for it there. wgpu-native reports it on the next call, where the frame has to
+// find it, so it is left to the frame.
+func loseDevice(t *testing.T, d *Device) {
+	t.Helper()
+	d.device.Destroy()
+	if runtime.GOOS == "js" {
+		require.Eventually(t, func() bool { return d.lostError() != nil }, 5*time.Second, time.Millisecond, "the device was not lost")
+	}
+}
 
 // TestBeginFrameOnALiveDeviceAcquires is the control for the lost-device
 // test below: a frame begun on a live device does reach the surface acquire.
@@ -33,7 +44,7 @@ func TestLostDeviceIsDroppedBeforeAcquire(t *testing.T) {
 	o.registerTexture(tex)
 	d := o.dev
 
-	d.device.Destroy()
+	loseDevice(t, d)
 	err = d.BeginFrame(wgpu.Color{})
 	assert.True(t, errors.Is(err, ErrDeviceLost), "BeginFrame on a lost device: %v", err)
 	assert.Equal(t, 0, d.acquires, "the acquire is never reached")
@@ -57,7 +68,7 @@ func TestLostDeviceTakesTheCanvasFBO(t *testing.T) {
 	require.NotNil(t, o.canvasFBO)
 	require.NotNil(t, o.canvasFBO.tex)
 
-	o.dev.device.Destroy()
+	loseDevice(t, o.dev)
 	o.BindCanvasFBO()
 	assert.Nil(t, o.dev, "the lost device is dropped")
 	assert.Nil(t, o.canvasFBO)
