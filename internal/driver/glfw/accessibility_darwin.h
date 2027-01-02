@@ -46,8 +46,7 @@ typedef enum {
     BelluiAXSubroleNone = 0,
     BelluiAXSubroleSecureTextField, // password fields
     BelluiAXSubroleContentList,     // lists (vs. table-backed lists)
-    BelluiAXSubroleOutlineRow,      // tree rows
-    BelluiAXSubroleToggle
+    BelluiAXSubroleOutlineRow       // tree rows
 } BelluiAXSubrole;
 
 // Property snapshot for one element. The bridge diffs against the element's

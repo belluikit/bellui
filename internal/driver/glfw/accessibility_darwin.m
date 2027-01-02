@@ -181,8 +181,6 @@ static IMP originalFocusedIMP = NULL;
             return NSAccessibilityContentListSubrole;
         case BelluiAXSubroleOutlineRow:
             return NSAccessibilityOutlineRowSubrole;
-        case BelluiAXSubroleToggle:
-            return NSAccessibilityToggleSubrole;
         default:
             return [super accessibilitySubrole];
     }
