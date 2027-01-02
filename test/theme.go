@@ -344,11 +344,18 @@ func (t *configurableTheme) Color(n bellui.ThemeColorName, _ bellui.ThemeVariant
 }
 
 func (t *configurableTheme) Font(style bellui.TextStyle) bellui.Resource {
-	if t.fonts[style] == nil {
-		bellui.LogError(fmt.Sprintf("font for style %#v not defined in theme %s", style, t.name), nil)
+	if font := t.fonts[style]; font != nil {
+		return font
 	}
-
-	return t.fonts[style]
+	// No font of its own for the style, such as bold monospace: what shows it best.
+	switch {
+	case style.Symbol:
+		return t.fonts[bellui.TextStyle{Symbol: true}]
+	case style.Monospace:
+		return t.fonts[bellui.TextStyle{Monospace: true}]
+	}
+	bellui.LogError(fmt.Sprintf("font for style %#v not defined in theme %s", style, t.name), nil)
+	return t.fonts[bellui.TextStyle{Bold: style.Bold, Italic: style.Italic}]
 }
 
 func (t *configurableTheme) Icon(n bellui.ThemeIconName) bellui.Resource {

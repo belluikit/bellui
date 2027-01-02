@@ -31,7 +31,7 @@ type MultipleWindows struct {
 //
 // Since: 1.0
 func NewMultipleWindows(wins ...*InnerWindow) *MultipleWindows {
-	m := &MultipleWindows{windows: slices.Clone(wins)}
+	m := &MultipleWindows{windows: nonNil(wins)}
 	m.ExtendBaseWidget(m)
 	return m
 }
@@ -51,6 +51,7 @@ func (m *MultipleWindows) Windows() []*InnerWindow {
 // Since: 2.0
 func (m *MultipleWindows) SetWindows(wins ...*InnerWindow) {
 	own.Check()
+	wins = nonNil(wins)
 	if slices.Equal(m.windows, wins) {
 		return
 	}
@@ -59,7 +60,7 @@ func (m *MultipleWindows) SetWindows(wins ...*InnerWindow) {
 			w.manager = nil
 		}
 	}
-	m.windows = slices.Clone(wins)
+	m.windows = wins
 	m.refreshChildren()
 }
 

@@ -59,7 +59,7 @@ func (r *result) load(env, tags string) {
 		for _, e := range p.Errors {
 			// Without a C compiler for the target its cgo packages have
 			// errors; the types of everything else are still known.
-			if errs++; errs <= 3 {
+			if errs++; r.verbose && errs <= 3 {
 				fmt.Fprintln(os.Stderr, "  ", name, p.ID, e)
 			}
 		}
@@ -71,7 +71,9 @@ func (r *result) load(env, tags string) {
 			}
 		}
 	}
-	fmt.Fprintf(os.Stderr, "%s: %d packages, %d errors\n", name, len(pkgs), errs)
+	if r.verbose {
+		fmt.Fprintf(os.Stderr, "%s: %d packages, %d errors\n", name, len(pkgs), errs)
+	}
 }
 
 func (r *result) put(file string, e edit) {
@@ -237,7 +239,7 @@ func (v *visitor) accessor(id *ast.Ident) (typ string, method, ok bool) {
 			if tn == nil {
 				continue
 			}
-			if st, isStruct := tn.Type().Underlying().(*types.Struct); isStruct && fieldNamed(st, o.Name()) == o && !o.Embedded() {
+			if st, isStruct := tn.Type().Underlying().(*types.Struct); isStruct && fieldNamed(st, o.Name()) == o.Origin() && !o.Embedded() {
 				return name, false, true
 			}
 		}
@@ -341,6 +343,9 @@ func (v *visitor) selector(s *ast.SelectorExpr) {
 			return
 		}
 	case *ast.SelectorExpr, *ast.IndexExpr:
+		if x, ok := p.(*ast.IndexExpr); ok && ast.Unparen(x.Index) == ast.Expr(s) {
+			break // m[label.Text] = x only reads it
+		}
 		if v.written(parent) {
 			v.byHand(s, "part of "+s.Sel.Name+" is written")
 			return
@@ -349,7 +354,24 @@ func (v *visitor) selector(s *ast.SelectorExpr) {
 	if method && !v.mistaken(s, parent) {
 		return
 	}
+	if name := renamed[typ+"."+s.Sel.Name]; name != "" && !method {
+		v.edit(s.Sel.Pos(), s.Sel.End(), name+"()")
+		return
+	}
 	v.edit(s.Sel.End(), s.Sel.End(), "()")
+}
+
+// renamed are the fields whose method has another name. The theme of a ThemeOverride
+// matters most: Theme() compiles, and is the theme around it.
+var renamed = map[string]string{
+	"ThemeOverride.Theme":           "ContentTheme",
+	"StaticSpanDecorator.SpansList": "Spans",
+}
+
+// together are the fields that are set with others, by one method.
+var together = map[string]string{
+	"RangeSlider.LowValue":  "SetValuesSilently(low, high)",
+	"RangeSlider.HighValue": "SetValuesSilently(low, high)",
 }
 
 // written reports whether e, a part of a field such as label.TextStyle.Bold, is
@@ -377,11 +399,18 @@ func (v *visitor) assignment(a *ast.AssignStmt, s *ast.SelectorExpr, typ string)
 		v.byHand(s, "assignment to "+s.Sel.Name+" with "+a.Tok.String())
 		return
 	}
+	if call := together[typ+"."+s.Sel.Name]; call != "" {
+		v.byHand(s, s.Sel.Name+" is set with "+call)
+		return
+	}
 	v.edit(s.Sel.Pos(), a.Rhs[0].Pos(), v.setter(typ, s.Sel.Name)+"(")
 	v.edit(a.Rhs[0].End(), a.Rhs[0].End(), ")")
 }
 
 func (v *visitor) setter(typ, field string) string {
+	if name := renamed[typ+"."+field]; name != "" {
+		field = name
+	}
 	if v.silent[typ+"."+field] {
 		return "Set" + field + "Silently"
 	}

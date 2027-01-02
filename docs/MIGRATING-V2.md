@@ -4,15 +4,50 @@ This page covers what breaks in an app that moves from v1 to v2
 ([#2164](https://github.com/belluikit/bellui/issues/2164)). No widget and no
 canvas shape has exported fields any more.
 
+## The steps
+
+1. **On v1, build and test the app, and commit.** Then there is something to compare with.
+2. **Still on v1, run [`hack/accessors`](../hack/accessors/README.md#convert-an-app)**,
+   which turns the fields into methods. It reads the types from the fields, so it can't run
+   later. The app doesn't build after it. That is expected.
+3. **Change the [import paths](#import-paths)** and `go.mod`.
+4. **Build, also with `go vet ./...` for the tests**, and fix what the compiler finds.
+   The rest of this page says what each thing became. In Bellui's gallery that was 35
+   errors on 28 lines, and 7 more in the tests.
+5. **Run `hack/accessors` with no `-types`.** It finds the accessors without their `()`
+   that the compiler and `go vet` let through.
+6. **Read [What compiles and does nothing](#what-compiles-and-does-nothing)** and look for
+   each of those in the app. Nothing else finds them.
+7. **Run the tests, and the app itself, with `-race`.** That finds a widget used from
+   the wrong goroutine. Open every page, as tests seldom reach them all.
+
 ## Import paths
 
 The module is `github.com/belluikit/bellui/v2`. A v1 widget can't go in a v2
 window, so every `x/` module an app uses has to move with it. Their path gains `/v2`
 after the name of the module, as in `github.com/belluikit/bellui/x/charts/v2/chart`.
 
-**Before you change the paths, let [`hack/accessors`](../hack/accessors/README.md#convert-an-app)
-turn the fields into methods.** It needs the app as it is on v1. In Bellui's gallery it
-changed about 950 places, and the compiler then found 35 more on 28 lines.
+This changes them in every Go file, and does no harm when it runs twice:
+
+```bash
+find . -name '*.go' -exec perl -pi -e '
+  s{"github\.com/belluikit/bellui/x/(\w+)(?=[/"])(?!/v2[/"])}{"github.com/belluikit/bellui/x/$1/v2};
+  s{"github\.com/belluikit/bellui(?=[/"])(?!/(?:x|v2)[/"])}{"github.com/belluikit/bellui/v2}' {} +
+```
+
+Then `go.mod`, with a line for each `x/` module the app uses:
+
+```bash
+go get github.com/belluikit/bellui/v2@latest
+go get github.com/belluikit/bellui/x/charts/v2@latest
+go mod tidy
+```
+
+**Look for the path in other places too**: scripts, and text such as a template, a code
+sample or a prompt. Code in them that uses fields is v1 code, and nothing converts it. A
+cache or an index that was built from Bellui's sources has to be built again.
+
+**Keep `belluiDo: true`** under `migrations` in `manifest.pxf`. v2 reads it as v1 did.
 
 **A module of your own that shares widgets with the app moves too**, as a v1 widget
 doesn't fit. Generated code that uses Bellui has to be generated again.
@@ -88,13 +123,18 @@ And `container.Scroll`, `layout.Spacer` and `dialog.ColorPickerDialog`. See
   Setting the value it has already does nothing.
 - **The compiler misses a read without its `()` where any type is accepted.**
   `assert.Equal(t, "Save", button.Text)` and `fmt.Println(button.Text)` still
-  build, and get the method and not the text. Look for them by hand, also in
-  files behind a build tag.
+  build, and get the method and not the text. `hack/accessors` with no `-types` finds
+  them, also in files behind a build tag, and adds the `()` with `-write`.
 - **Call setters on the main goroutine.** From another one, wrap them in
-  `bellui.Do`. `Button.SetText`, `Button.SetIcon` and `Label.SetText` used to
-  switch by themselves and don't any more. A build with `-race` or
+  `bellui.Do`. These used to switch by themselves and don't any more:
+  `Container.Add`, `Enable` and `Disable` of most widgets, `SetText` of `Button`,
+  `Entry`, `Hyperlink` and `Label`, `SetIcon` of `Button` and `Entry`,
+  `Check.SetChecked`, `ProgressBar.SetValue`, `RadioGroup.SetSelected`,
+  `RangeSlider.SetValues`, `Select.SetOptions`, `SetSelected` and `SetSelectedIndex`,
+  `Slider.SetValue`, and `Hide` of `Snackbar` and `SwipeArea`. A build with `-race` or
   `-tags debug` panics on a call from the wrong goroutine and names it. A release
-  build says nothing, so run the app once in one of those.
+  build says nothing, so run the app once in one of those. That finds only what runs, so
+  look at every `go func` in the app as well.
 - **Read and make widgets there too.** A getter such as `entry.Text()` and a
   constructor followed by setters count as well. To read from another goroutine, use
   `bellui.DoAndWait(func() { text = entry.Text() })`.
@@ -132,7 +172,14 @@ The compiler finds most of what has to change. It doesn't find these:
   That is `button.OnTapped()()`.
 - **An accessor without its `()`** where any type goes, such as
   `t.Errorf("got %q", label.Text)` or `label.Text != nil`. `go vet` finds these two. It
-  doesn't find `assert.Equal(t, "x", label.Text)`.
+  doesn't find `assert.Equal(t, "x", label.Text)`, which `hack/accessors` does.
+- **What an app did in the code `Editor`'s `OnCursorChanged` when it was first shown.** v1
+  called it then too, and v2 only when the caret moves. So a highlight of the current line
+  is missing until then. Set it once yourself. An `Entry` is alike where the app relied on
+  a `Refresh` to call it.
+- **A `Select` or `SearchSelect` with no name for a screen reader.** v1 read the chosen
+  option as its name. Now that is the value. In a `Form` the row's text is the name.
+  Anywhere else call `SetAccessibilityLabel`.
 - **`override.Theme()`** on a `ThemeOverride` is another theme than the field was. See
   [Tabs, splits and the other containers](#tabs-splits-and-the-other-containers).
 - **Items added one at a time to a widget with a selection.** A value is kept in its
@@ -162,13 +209,15 @@ The compiler finds most of what has to change. It doesn't find these:
   have it reported. They are read with `LowValue()` and `HighValue()`.
 - **A screen reader gets a `Select`'s or `SearchSelect`'s option as its value**, and no
   longer as its name. A test that finds one by the name of its option has to look for
-  the value, and outside a `Form` a select needs `SetAccessibilityLabel`.
+  the value.
 - **`SetOnTapped` on a filter chip** no longer stops it from being selected.
   Selecting it was itself the `OnTapped` that `NewFilterChip` had set.
 - **A filter chip is a checkbox to a screen reader**, and a radio button in a
   `ChipGroup` where only one option can be selected. It was a button. A test that
   finds one by its role has to look for that, and for `StateChecked` in place of
   `StateSelected`.
+- **A horizontal `WheelPicker` runs from the right in a right-to-left app.** To keep it
+  left to right, put it in a `container.NewDirectionScope` with `bellui.DirectionLTR`.
 
 ## Text entry
 
@@ -256,6 +305,21 @@ defer stop()
 ```
 
 The handler runs first, then the listeners in the order they were added.
+
+## Keyboard focus
+
+More widgets are reached with Tab, so a form or a page has more stops than in v1. It
+needs no change, but look at two things: a test that presses Tab a fixed number of
+times, and a widget of your own that gave one of these the keyboard itself.
+
+- **New stops:** `FAB`, `Chip`, `ChipGroup`, `AuthButton`, `IconButton`, `SplitButton`,
+  `WheelPicker`, `AppTabs`, `DocTabs`, `NavigationBar`, `NavigationRail`,
+  `NavigationDrawer`, a selectable `Label` or `RichText`, the button that shows a
+  password, sort headers made by `BindTableSort`, and the colors of a `ThemeSelector`.
+- **An `Interactive` is a stop while something listens for its tap.** It shows a ring,
+  Space taps it, and a click on it takes the focus off the widget that had it. In v1 that
+  one kept the focus.
+- **A `Button` keeps the focus when Space presses it.**
 
 ## A widget that embeds one of Bellui's
 
@@ -560,6 +624,11 @@ now. Every widget has a `Show()`, so the one that takes a canvas is `ShowOn`.
   `Image()` is nil right after `SetResource`. `Refresh()` still reads it at once.
 - **For a picture whose own pixels changed**, or a file with new contents, call
   `Refresh()`, as `SetImage` with the same one does nothing.
+- **An `ImageFillContain` without a size of its own is wider in a row.** A horizontal box, a
+  flex row, the sides of a border and a horizontal scroller give it the width that its
+  height asks for. In v1 it got its smallest width. To keep that, put it in a
+  `container.NewCenter` or call `SetMinSize`. The same goes for a box of
+  `layout.NewAspectStackLayout`.
 - **`ImageFillOriginal` sets the minimum size without a `Refresh`**, and takes it back
   when the image gets another fill mode or picture.
 - **`Raster` has no `StreamPix…`, `StreamTex…`, `StreamYCbCr`, `StreamMatrix` and
@@ -660,7 +729,9 @@ after `editor`, as in `github.com/belluikit/bellui/x/editor/v2/highlight/starlar
 - **`SetCursorPos` calls `OnCursorChanged`** at once when the caret moves, once per
   call. In v1 the editor reported it when something next refreshed it.
 - **`OnCursorChanged` is called when the caret moves**, and no longer after every edit
-  or refresh that leaves it in place. Use `OnChanged` to hear of edits.
+  or refresh that leaves it in place. Use `OnChanged` to hear of edits. It isn't called
+  when the editor is first shown, so give a `CurrentLineDecorator` its first row with
+  `SetRow(1)`.
 - **`Editor` has no fields any more.** `ed.Highlighter = h` is `ed.SetHighlighter(h)`,
   `ed.OnChanged = f` is `ed.SetOnChanged(f)`, and `ed.TabWidth` is `ed.TabWidth()`. The
   same goes for the others. `AddChangedListener` and the like watch an event without
@@ -726,6 +797,8 @@ and `AudioPlayback` work as before.
   has none of its own. One that looks at something a layout does, such as a widget
   that gets the focus when it is first laid out, or a `NativeViewHost` whose container
   is shown again, calls `test.Frame(window.Canvas())` first.
+- **`test.Frame` lets a test window grow with its content**, as a real one does. A test
+  that needs the window to keep its size calls `SetFixedSize(true)` on it.
 - **`test.WidgetRenderer` of a widget in no window lasts until the next frame** of any
   window. `test.TempWidgetRenderer` keeps it for the test.
 - **A test that hides what holds a `NativeViewHost`** refreshes the host itself. In a
@@ -742,6 +815,9 @@ and `AudioPlayback` work as before.
   test waits.** The race detector can't see that the test had stopped, so it reports a
   widget changed right before the wait as a race with the call. Either of the two
   tells it. `SetContent` and `Resize` on a window do so too.
+- **After such a wait, use a widget inside `bellui.DoAndWait` the first time**, as in
+  `bellui.DoAndWait(func() { test.Tap(pause) })`. What changed it during the wait ran on
+  another goroutine, and the race detector can't see that it has ended.
 - **A test must not wait in a busy loop.** `for !done.Load() {}` never ends when `done`
   is set inside such a call. Wait for a channel, or use `assert.Eventually`.
 - **A test that waits inside a call to Bellui gets the call after two seconds.** An
