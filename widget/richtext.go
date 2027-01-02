@@ -3689,6 +3689,28 @@ func binarySearch(lessMaxWidth func(int, int) bool, low int, maxHigh int) int {
 	return high
 }
 
+// firstRowProbe is how many characters measureForRow tries first.
+const firstRowProbe = 64
+
+// measureForRow measures text[low:high] to see whether it fits the row being
+// filled, rowWidth wide, or a full row, fullWidth wide. Of a long text it
+// measures only a first part that is clearly wider than both, and returns
+// where that part ends: no row can reach past it. Measuring all that is left
+// for every row took seconds for a long paragraph (#2364).
+//
+// The part has to be a quarter wider than the row, because the characters at
+// its end may take less room with the ones that follow them (a ligature, a
+// joined Arabic letter), and then the text might have fitted after all.
+func measureForRow(text []rune, low, high int, rowWidth, fullWidth float32, measurer func([]rune) geo.Size) (int, geo.Size) {
+	enough := 1.25 * float32(math.Max(float64(rowWidth), float64(fullWidth)))
+	for n := firstRowProbe; n < (high-low)/2; n *= 2 {
+		if size := measurer(text[low : low+n]); size.Width > enough {
+			return low + n, size
+		}
+	}
+	return high, measurer(text[low:high])
+}
+
 // concealed returns true if the segment represents a password, meaning the text should be obscured.
 func concealed(seg RichTextSegment) bool {
 	if text, ok := seg.(*TextSegment); ok {
@@ -3934,7 +3956,7 @@ func (st *lineWrapState) mayLeaveRowEmpty(max geo.Size) bool {
 // returns done=true with the bounds slice and yPos to return.
 func lineBoundsBreak(seg *TextSegment, text []rune, low, high, lineEnd int, trunc bellui.TextTruncation, max geo.Size, measurer func([]rune) geo.Size, widthChecker func(int, int) bool, st *lineWrapState) (bool, []rowBoundary, float32) {
 	for low < high {
-		measured := measurer(text[low:high])
+		probed, measured := measureForRow(text, low, high, st.measureWidth, max.Width, measurer)
 		if st.yPos+measured.Height > max.Height && trunc != bellui.TextTruncateOff {
 			return true, ellipsisPriorBound(st.bounds, trunc, st.measureWidth, measurer), st.yPos
 		}
@@ -3948,7 +3970,7 @@ func lineBoundsBreak(seg *TextSegment, text []rune, low, high, lineEnd int, trun
 
 			st.yPos += measured.Height
 		} else {
-			newHigh := binarySearch(widthChecker, low, high)
+			newHigh := binarySearch(widthChecker, low, probed)
 			if newHigh <= low {
 				if st.mayLeaveRowEmpty(max) {
 					// Wrap to next line at full width instead of 1-char lines.
@@ -4011,7 +4033,7 @@ func (st *lineWrapState) wordCarryRow(seg *TextSegment, text []rune, low, high i
 func lineBoundsWord(seg *TextSegment, text []rune, low, high, lineEnd int, trunc bellui.TextTruncation, max geo.Size, measurer func([]rune) geo.Size, widthChecker func(int, int) bool, st *lineWrapState) (bool, []rowBoundary, float32) {
 	for low < high {
 		sub := text[low:high]
-		measured := measurer(sub)
+		probed, measured := measureForRow(text, low, high, st.measureWidth, max.Width, measurer)
 		if st.yPos+measured.Height > max.Height && trunc != bellui.TextTruncateOff {
 			return true, ellipsisPriorBound(st.bounds, trunc, st.measureWidth, measurer), st.yPos
 		}
@@ -4034,7 +4056,7 @@ func lineBoundsWord(seg *TextSegment, text []rune, low, high, lineEnd int, trunc
 			st.yPos += measured.Height
 		} else {
 			oldHigh := high
-			last := low + len(sub) - 1
+			last := probed - 1
 			fallback := binarySearch(widthChecker, low, last) - low
 
 			noSpace := false
