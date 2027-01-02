@@ -3,6 +3,8 @@
 package webgpu
 
 import (
+	"image"
+
 	"github.com/belluikit/webgpu/wgpu"
 )
 
@@ -167,6 +169,17 @@ var fullScreenTexQuad = []float32{
 // HasCanvasFBO reports whether the persistent canvas FBO is allocated.
 func (p *painter) HasCanvasFBO() bool {
 	return p.canvasFBO != nil && p.canvasFBO.tex != nil
+}
+
+// ReadCanvasFBO implements gpu.CanvasFBOReader.
+func (p *painter) ReadCanvasFBO() image.Image {
+	if !p.HasCanvasFBO() {
+		return nil
+	}
+	if img := p.dev.CaptureTexture(p.canvasFBO.tex.tex, p.canvasFBO.width, p.canvasFBO.height); img != nil {
+		return img
+	}
+	return nil // not a nil *image.RGBA in an image.Image
 }
 
 // CanvasFBONeedsFullClear reports that the FBO must be cleared fully this frame:

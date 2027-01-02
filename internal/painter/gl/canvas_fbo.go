@@ -3,6 +3,8 @@
 package gl
 
 import (
+	"image"
+
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/gpu"
 )
@@ -125,6 +127,23 @@ func (p *painter) UnbindAndBlitCanvasFBO(pixW, pixH int) {
 // HasCanvasFBO returns true if the canvas FBO is allocated.
 func (p *painter) HasCanvasFBO() bool {
 	return p.canvasFBO != nil
+}
+
+// ReadCanvasFBO implements gpu.CanvasFBOReader. The canvas FBO is read between
+// frames, so the default framebuffer is bound before and after.
+func (p *painter) ReadCanvasFBO() image.Image {
+	if p.canvasFBO == nil {
+		return nil
+	}
+	w, h := p.canvasFBO.width, p.canvasFBO.height
+	pixels := make([]uint8, w*h*4)
+	p.contextProvider.RunWithContext(func() {
+		p.ctx.BindFramebuffer(glFramebuffer, p.canvasFBO.fbo)
+		p.ctx.ReadPixels(0, 0, w, h, colorFormatRGBA, unsignedByte, pixels)
+		p.ctx.BindFramebuffer(glFramebuffer, defaultFramebuffer)
+		p.logError()
+	})
+	return &captureImage{pix: pixels, width: w, height: h}
 }
 
 // CanvasFBONeedsFullClear returns true if the FBO was just created/resized

@@ -18,8 +18,9 @@ function findChrome() {
   throw Error('no Chrome or Chromium found; set BELLUI_CHROME')
 }
 
-// open serves page.html with the app in wasm, opens it, and calls use(page).
-export async function open(wasm, use, {page = 'page.html', software = false, ratio = 1} = {}) {
+// open serves page.html with the app in wasm, opens it, with query after its
+// address, and calls use(page).
+export async function open(wasm, use, {page = 'page.html', software = false, ratio = 1, query = ''} = {}) {
   const goroot = execSync('go env GOROOT').toString().trim()
   const files = {
     '/': [path.join(import.meta.dirname, page), 'text/html'],
@@ -29,7 +30,7 @@ export async function open(wasm, use, {page = 'page.html', software = false, rat
     '/wasm_exec.js': [path.join(goroot, 'lib/wasm/wasm_exec.js'), 'text/javascript'],
   }
   const server = http.createServer((q, r) => {
-    const f = files[q.url]
+    const f = files[q.url.split('?')[0]]
     if (!f) { r.writeHead(404); return r.end() }
     r.writeHead(200, {'content-type': f[1]})
     fs.createReadStream(f[0]).pipe(r)
@@ -58,7 +59,7 @@ export async function open(wasm, use, {page = 'page.html', software = false, rat
     await p.send('Runtime.enable')
     await p.send('Page.enable')
     await p.send('Page.bringToFront')
-    await p.send('Page.navigate', {url: `http://127.0.0.1:${server.address().port}/`})
+    await p.send('Page.navigate', {url: `http://127.0.0.1:${server.address().port}/${query}`})
     for (let i = 0; !(await p.js('!!window.ready')); i++) {
       if (i > 400) throw Error('the app did not start: ' + p.logs.join(' ').slice(0, 900))
       await sleep(100)

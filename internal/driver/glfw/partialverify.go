@@ -20,6 +20,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/build"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/gpu"
 )
 
 // partialVerifier checks partial repaint against a full repaint on the real GPU
@@ -27,13 +28,18 @@ import (
 // enabled by BELLUI_PARTIAL_VERIFY=N where partial repaint is on
 // (build.PartialRepaint), and is otherwise inert.
 //
-// Every N painted frames it captures the window as partial repaint left it,
-// makes the next frame a full repaint (Canvas.MarkFullRepaint), captures that,
-// and compares the two. Both captures run in one main-thread call, so only
-// another goroutine can change the scene between them: any other pixel that
-// differs is one partial repaint got wrong. A check also corrects what it
-// found, so a wrong pixel is reported by the first check after the frame that
-// left it.
+// Every N painted frames it reads back the kept canvas as partial repaint left
+// it, which draws nothing, then makes a full repaint (Canvas.MarkFullRepaint),
+// reads the kept canvas again, and compares the two. A capture of the window
+// would not do for the first: it paints a frame, whose own region can put right
+// what the frame before it missed (#648). Both reads run in one main-thread
+// call, so only another goroutine can change the scene between them: any other
+// pixel that differs is one partial repaint got wrong. A check also corrects
+// what it found, so a wrong pixel is reported by the first check after the frame
+// that left it.
+//
+// Overlays and menus are not in the kept canvas. They are drawn whole every
+// frame, and a fault in that is not seen here.
 //
 // A check whose two captures differ counts as unstable, not as a mismatch,
 // when the scene changed during it: a streaming raster's pixels changed, as a
@@ -42,7 +48,8 @@ import (
 //
 // It logs each mismatch with the differing pixel count and their bounding box,
 // and, when BELLUI_PARTIAL_VERIFY_DIR names a directory, saves the first few as
-// PNGs (partial, full and a diff mask). The driver's shutdown prints a summary.
+// PNGs (partial, full and a diff mask). It prints a summary every summaryEvery
+// checks, as a page in a browser has no end, and one at the driver's shutdown.
 type partialVerifier struct {
 	enabled bool
 	every   int
@@ -55,6 +62,9 @@ type partialVerifier struct {
 	// nothing: newFrames of them had a streaming raster's pixels change.
 	unstable, newFrames int
 }
+
+// summaryEvery is how many checks go by between two summaries.
+const summaryEvery = 100
 
 // maxSavedMismatches bounds the PNGs a run writes.
 const maxSavedMismatches = 5
@@ -88,17 +98,19 @@ func (v *partialVerifier) afterFrame(w *window) {
 	if v.frames%v.every != 0 {
 		return
 	}
-	v.busy = true // the captures repaint, which would call this again
+	v.busy = true // a full repaint calls this again
 	defer func() { v.busy = false }()
 
 	streams := streamHashes(w.canvas, nil)
-	partial := w.canvas.Capture()
-	w.canvas.MarkFullRepaint()
-	full := w.canvas.Capture()
+	partial := keptCanvas(w)
+	full := fullRepaint(w)
 	if partial == nil || full == nil || partial.Bounds().Empty() {
 		return
 	}
 	v.checks++
+	if v.checks%summaryEvery == 0 {
+		defer v.Flush()
+	}
 	n, box, maxDelta := diffImages(partial, full)
 	if n == 0 {
 		return
@@ -111,8 +123,11 @@ func (v *partialVerifier) afterFrame(w *window) {
 	// Something drawing from another goroutine (a video, a streaming raster)
 	// can change the scene between the captures. A second full repaint tells
 	// that apart from a partial repaint error: it should match the first.
-	w.canvas.MarkFullRepaint()
-	again := w.canvas.Capture()
+	again := fullRepaint(w)
+	if again == nil {
+		v.unstable++
+		return
+	}
 	if m, _, _ := diffImages(full, again); m != 0 {
 		v.unstable++
 		return
@@ -131,9 +146,30 @@ func (v *partialVerifier) afterFrame(w *window) {
 	bellui.LogError(msg, nil)
 }
 
+// keptCanvas reads back w's kept canvas as its last frame left it.
+func keptCanvas(w *window) (img image.Image) {
+	if r, ok := w.canvas.Painter().(gpu.CanvasFBOReader); ok {
+		w.RunWithContext(func() { img = r.ReadCanvasFBO() })
+	}
+	return img
+}
+
+// fullRepaint repaints w in full and reads back its kept canvas. It is nil if
+// the frame could not begin.
+func fullRepaint(w *window) image.Image {
+	w.canvas.MarkFullRepaint()
+	// Reading the kept canvas gave the GL context back, and without one the
+	// repaint would draw nothing and the check compare a picture with itself.
+	w.RunWithContext(func() { w.driver.repaintWindow(w) })
+	if !w.paintRetryAt.IsZero() {
+		return nil
+	}
+	return keptCanvas(w)
+}
+
 // streamHashes appends to buf a hash of the pixels each streaming raster shown
 // on c draws, RGBA or Y'CbCr. A video decoder writes them from its own goroutine, often more
-// than once during a check, which takes three full captures: swapping between
+// than once during a check, which repaints twice in full: swapping between
 // two buffers can leave the same one in place with a new frame in it (#613).
 func streamHashes(c *glCanvas, buf []uint64) []uint64 {
 	h := fnv.New64a()
