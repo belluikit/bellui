@@ -82,16 +82,19 @@ func TestInputChip_BodyTap(t *testing.T) {
 	assert.False(t, deleted)
 }
 
-// A selected filter chip reports itself selected; another style, or an
-// unselected one, reports nothing (#1348).
+// A selected filter chip reports itself checked; another style, or an
+// unselected one, reports nothing (#1348). It is a checkbox, which screen readers
+// speak of when it changes under them, and not a button (#2022).
 func TestChip_AccessibleState(t *testing.T) {
 	test.NewTempApp(t)
 	c := widget.NewFilterChip("Jazz", nil)
+	assert.Equal(t, core.RoleCheckbox, c.AccessibleRole())
 	assert.Equal(t, core.AccessibleState(0), c.AccessibleState())
 	test.Tap(c)
-	assert.True(t, c.AccessibleState().Has(core.StateSelected))
+	assert.Equal(t, core.StateChecked, c.AccessibleState())
 
 	assist := widget.NewChip("Help", nil)
 	assist.SetSelectedSilently(true)
 	assert.Equal(t, core.AccessibleState(0), assist.AccessibleState())
+	assert.Equal(t, core.RoleButton, assist.AccessibleRole())
 }

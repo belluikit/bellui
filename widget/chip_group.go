@@ -560,6 +560,7 @@ func (r *chipGroupRenderer) sync() {
 		c.text = g.options[i]
 		c.selected = slices.Contains(g.selected, c.text)
 		c.excluded = g.excludes() && slices.Contains(g.excluded, c.text)
+		c.oneOf = !g.multiple
 		switch {
 		case g.Disabled() && !c.Disabled():
 			c.Disable() // also drops a press or hover under way

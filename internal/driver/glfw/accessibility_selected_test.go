@@ -8,7 +8,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/accessibility"
@@ -31,8 +30,8 @@ func a11yNodeNamed(t *testing.T, c core.Canvas, role core.AccessibleRole, label 
 
 // TestA11ySelected_AnyRole: the desktop bridges report a selected node as
 // selected whatever its role, as the mobile bridge does, so a screen reader
-// says the calendar's selected day and year, a selected filter chip and the
-// drawer's current destination are selected. A node of such a role that is
+// says the calendar's selected day and year and the drawer's current destination
+// are selected. A node of such a role that is
 // not selected reports nothing, so an ordinary button does not become
 // selectable (#1993).
 func TestA11ySelected_AnyRole(t *testing.T) {
@@ -73,19 +72,6 @@ func TestA11ySelected_AnyRole(t *testing.T) {
 		year := a11yNodeNamed(t, w.Canvas(), core.RoleButton, "2026")
 		assert.Equal(t, 1, a11ySelected(year), "the shown year")
 		assert.Equal(t, -1, a11ySelected(a11yNodeNamed(t, w.Canvas(), core.RoleButton, "2025")))
-	})
-
-	t.Run("filter chip", func(t *testing.T) {
-		test.NewTempApp(t)
-		on := widget.NewChip("Rock", nil)
-		on.SetStyle(widget.ChipStyleFilter)
-		on.SetSelectedSilently(true)
-		off := widget.NewChip("Jazz", nil)
-		off.SetStyle(widget.ChipStyleFilter)
-		w := test.NewTempWindow(t, container.NewVBox(on, off))
-
-		assert.Equal(t, 1, a11ySelected(a11yNodeNamed(t, w.Canvas(), core.RoleButton, "Rock")))
-		assert.Equal(t, -1, a11ySelected(a11yNodeNamed(t, w.Canvas(), core.RoleButton, "Jazz")))
 	})
 
 	t.Run("drawer destination", func(t *testing.T) {

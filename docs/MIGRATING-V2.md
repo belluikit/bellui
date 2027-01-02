@@ -165,6 +165,10 @@ The compiler finds most of what has to change. It doesn't find these:
   the value, and outside a `Form` a select needs `SetAccessibilityLabel`.
 - **`SetOnTapped` on a filter chip** no longer stops it from being selected.
   Selecting it was itself the `OnTapped` that `NewFilterChip` had set.
+- **A filter chip is a checkbox to a screen reader**, and a radio button in a
+  `ChipGroup` where only one option can be selected. It was a button. A test that
+  finds one by its role has to look for that, and for `StateChecked` in place of
+  `StateSelected`.
 
 ## Text entry
 
