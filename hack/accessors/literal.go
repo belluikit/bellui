@@ -69,6 +69,10 @@ func (v *visitor) literal(lit *ast.CompositeLit) {
 			return
 		}
 		name := kv.Key.(*ast.Ident).Name
+		if call := together[typ+"."+name]; call != "" {
+			v.byHand(lit, "literal of "+typ+": "+name+" is set with "+call)
+			return
+		}
 		values[name] = text(kv.Value)
 		order = append(order, name)
 	}

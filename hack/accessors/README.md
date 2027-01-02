@@ -55,7 +55,7 @@ Then the rest, with the same `-types` and `-silent`:
 
 [The guide for moving an app to v2](../../docs/MIGRATING-V2.md) says what has to change.
 This does the larger part of it: in Bellui's gallery about 950 places, and the compiler
-then found 35 more on 28 lines.
+then found 35 more on 28 lines, and 7 in the tests.
 
 Commit first. Then run this at the top of the app, **while it is still on v1**, as the
 types are read from the fields. `/tmp/accessors` is the tool, built as above.
@@ -65,19 +65,23 @@ v1=github.com/belluikit/bellui
 convert() { /tmp/accessors -pkg "$v1$1" -types "$2" -silent "$3" -write; }
 
 convert "" Container
-convert /widget Accordion,AuthButton,Badge,BottomAppBar,BottomSheet,Button,ButtonGroup,Card,Carousel,Check,CheckGroup,Chip,ChipGroup,CompletionPopup,ContextMenu,DateEntry,DatePicker,DateTimeEntry,DateTimePicker,Entry,FAB,FABMenu,FileIcon,FileTree,FontPicker,Form,GridWrap,Hyperlink,Icon,IconButton,Interactive,Label,List,LoadingIndicator,Menu,NavigationBar,NavigationDrawer,NavigationRail,NumericEntry,PopUp,ProgressBar,RadioGroup,RangeSlider,RichEntry,RichText,ScrollIndicator,SearchField,SearchSelect,SegmentedButton,Select,SelectEntry,SideSheet,Slider,Snackbar,SpinBox,SplitButton,StatusBar,StatusBarLabel,SwipeArea,Switch,Table,TextGrid,ThemeSelector,TimePicker,Toast,Toolbar,ToolbarAction,Tooltip,TopAppBar,Tree,TreeView,TwoStateToolbarAction,WheelPicker Carousel.CurrentItem,Check.Checked,CheckGroup.Selected,Chip.Selected,ChipGroup.Excluded,ChipGroup.Selected,DateEntry.Selected,DatePicker.Selected,DateTimeEntry.Selected,DateTimePicker.Selected,Entry.Text,FontPicker.Config,NavigationBar.Selected,NavigationDrawer.Selected,NavigationRail.Selected,RadioGroup.Selected,SearchSelect.Selected,SegmentedButton.Selected,Select.Selected,Slider.Value,SpinBox.Value,Switch.On,ThemeSelector.Selection,WheelPicker.Selected
+convert /widget Accordion,AuthButton,Badge,BottomAppBar,BottomSheet,Button,ButtonGroup,Card,Carousel,Check,CheckGroup,Chip,ChipGroup,CompletionPopup,ContextMenu,DateEntry,DatePicker,DateTimeEntry,DateTimePicker,Entry,FAB,FABMenu,FileIcon,FileTree,FontPicker,Form,GridWrap,Hyperlink,Icon,IconButton,Interactive,Label,List,ListEditor,LoadingIndicator,Menu,NavigationBar,NavigationDrawer,NavigationRail,NumericEntry,PopUp,ProgressBar,RadioGroup,RangeSlider,RichEntry,RichText,ScrollIndicator,SearchField,SearchSelect,SegmentedButton,Select,SelectEntry,SideSheet,Slider,Snackbar,SpinBox,SplitButton,StatusBar,StatusBarLabel,SwipeArea,Switch,Table,TableEditor,TextGrid,ThemeSelector,TimePicker,Toast,Toolbar,ToolbarAction,Tooltip,TopAppBar,Tree,TreeView,TwoStateToolbarAction,WheelPicker Carousel.CurrentItem,Check.Checked,CheckGroup.Selected,Chip.Selected,ChipGroup.Excluded,ChipGroup.Selected,DateEntry.Selected,DatePicker.Selected,DateTimeEntry.Selected,DateTimePicker.Selected,Entry.Text,FontPicker.Config,NavigationBar.Selected,NavigationDrawer.Selected,NavigationRail.Selected,RadioGroup.Selected,SearchSelect.Selected,SegmentedButton.Selected,Select.Selected,Slider.Value,SpinBox.Value,Switch.On,ThemeSelector.Selection,WheelPicker.Selected
 convert /container AppTabs,Clip,DirectionScope,DocTabs,InnerWindow,MultipleWindows,Navigation,Opacity,Paned,PathClip,RepaintBoundary,Split,ThemeOverride
 convert /canvas Arc,BackdropBlur,BoxShadow,Circle,Image,Line,LinearGradient,Path,Polygon,RadialGradient,Raster,Rectangle,Ripple,Scene3D,StyledText,Text,TextOnPath
 convert /layout Spacer
 convert /dialog ColorPickerDialog
 convert /x/mmedia CaptureSelect,TransportControls
+convert /webview WebView
 convert /x/charts/chart Chart
+convert /x/charts/component TimelineControls,TimelineState
 convert /x/tables DataGrid
-convert /x/editor BreakpointGutter,CurrentLineDecorator,DiagnosticGutter,Editor,FoldGutter,LineNumberGutter,SearchHighlightDecorator,SearchMatchSpanDecorator
+convert /x/tables/sparkline Sparkline
+convert /x/editor BreakpointGutter,CurrentLineDecorator,DiagnosticGutter,Editor,FoldGutter,LineNumberGutter,SearchHighlightDecorator,SearchMatchSpanDecorator,StaticSpanDecorator
 convert /x/dag/dagwidget AnnotationWidget,CommandStack,DAGCanvas,EdgeWidget,GroupEdgeWidget,GroupWidget,LinkEdgeWidget,NodeWidget,Palette,PortWidget,PropertiesPanel
 ```
 
-Leave out the packages that the app doesn't use.
+Leave out the packages that the app doesn't use. **The app no longer builds after the
+first of these.** The later ones work all the same.
 
 **Then** the struct literals. For an app they come last, unlike for the toolkit itself:
 they become `bellui.With(...)`, which v1 doesn't have, so a variable made with one has no
@@ -98,6 +102,7 @@ build. What is left is mostly:
 - `SetObjects` and `SetWeights`, which take their values one by one: add `...` to a slice
 - methods that changed their name or their arguments
 - `container.Scroll`, which this doesn't convert
+- the two values of a `RangeSlider`, which one method sets: `SetValuesSilently(low, high)`
 - what the guide lists under "What compiles and does nothing", which no compiler finds
 
 ## What it prints
@@ -105,8 +110,9 @@ build. What is left is mostly:
 - `BY HAND`: what it left alone, such as `x.Value += 1` or the address of a field.
 - `NOT LOADED`: files that use the package and that no configuration builds, such as
   those that need a C compiler for Linux. Look through these yourself.
-- On standard error, the errors of each configuration. Those for another system
-  have some, as its cgo packages don't build here. The types of the rest are known
-  all the same.
+- With `-v`, on standard error: what each configuration loaded, and its first errors.
+  Errors are normal. Those for another system have some, as its cgo packages don't build
+  here, and an app that is half converted has many. The types of the rest are known all
+  the same.
 
 Run `gofumpt` and `goimports` afterwards.

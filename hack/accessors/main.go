@@ -51,6 +51,7 @@ type options struct {
 	silent   map[string]bool        // "Select.Selected": written with SetSelectedSilently
 	ctors    map[string]constructor // by type name, for struct literals
 	literals bool                   // rewrite struct literals, and nothing else
+	verbose  bool                   // print the errors of each configuration
 }
 
 func main() {
@@ -62,6 +63,7 @@ func main() {
 		ctors    = flag.String("ctors", "", "constructors for struct literals: 'Slider=NewSlider(Min,Max);...'")
 		literals = flag.Bool("literals", false, "rewrite only struct literals, which needs a run of its own before the others")
 		write    = flag.Bool("write", false, "write the files, not only report")
+		verbose  = flag.Bool("v", false, "print what each configuration loaded, and its first errors")
 		only     = flag.String("only", "", "semicolon-separated configurations to load, such as 'tags=ci;tags=mobile,ci'; empty loads all of them")
 		jobs     = flag.Int("j", max(1, runtime.NumCPU()/3), "configurations to load at the same time")
 	)
@@ -70,7 +72,7 @@ func main() {
 	if err != nil {
 		fatal(err)
 	}
-	o := options{dir: abs, pkg: *pkg, types: set(*names), silent: set(*silent), literals: *literals}
+	o := options{dir: abs, pkg: *pkg, types: set(*names), silent: set(*silent), literals: *literals, verbose: *verbose}
 	if o.ctors, err = parseConstructors(*ctors); err != nil {
 		fatal(err)
 	}
