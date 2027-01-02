@@ -207,6 +207,17 @@ func resolveRuneFace(m runeFontMap, r rune, family string, aspect font.Aspect) *
 	return face
 }
 
+// appTheme returns the theme of the app, also while that of an override is the current
+// one.
+func appTheme() bellui.Theme {
+	if app := bellui.CurrentApp(); app != nil {
+		if th := app.Settings().Theme(); th != nil {
+			return th
+		}
+	}
+	return theme.Current()
+}
+
 func lookupFaces(theme, fallback, emoji bellui.Resource, family string, style bellui.TextStyle) (faces *dynamicFontMap) {
 	f1 := loadMeasureFont(theme)
 	if theme == fallback {
@@ -253,7 +264,7 @@ func CachedFontFace(style bellui.TextStyle, source bellui.Resource, o core.Canva
 		if !ok {
 			face := loadMeasureFont(source)
 			if face == nil {
-				face = loadMeasureFont(theme.TextFont())
+				face = loadMeasureFont(appTheme().Font(bellui.TextStyle{}))
 			}
 			faces := &dynamicFontMap{family: source.Name(), faces: []*font.Face{face}}
 			// A custom source covers only its own glyphs; keep emoji and the
@@ -291,6 +302,10 @@ func CachedFontFace(style bellui.TextStyle, source bellui.Resource, o core.Canva
 		var faces *dynamicFontMap
 
 		th := theme.CurrentForWidget(o)
+		if scope == "" {
+			// While an override is laid out or drawn, its theme is the current one.
+			th = appTheme()
+		}
 		// Build a clean style for theme font lookup (themes only use Bold/Italic/Monospace/Symbol).
 		fontStyle := bellui.TextStyle{
 			Bold:      style.Bold || resolvedWeight >= bellui.WeightSemiBold,
@@ -314,11 +329,13 @@ func CachedFontFace(style bellui.TextStyle, source bellui.Resource, o core.Canva
 		case style.Italic:
 			faces = lookupFaces(font1, theme.DefaultTextItalicFont(), emoji, fontscan.SansSerif, style)
 		case style.Symbol:
-			th := theme.SymbolFont()
 			fallback := theme.DefaultSymbolFont()
-			f1 := loadMeasureFont(th)
+			if font1 == nil {
+				font1 = fallback
+			}
+			f1 := loadMeasureFont(font1)
 
-			if th == fallback {
+			if font1 == fallback {
 				faces = &dynamicFontMap{family: fontscan.SansSerif, faces: []*font.Face{f1}}
 			} else {
 				f2 := loadMeasureFont(fallback)
