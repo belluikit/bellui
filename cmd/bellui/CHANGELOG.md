@@ -17,6 +17,13 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.20.1 — 2027-01-01
+
+Cut with toolkit v1.20.1. No changes of its own, but an app has to be packaged
+again with it for the Android screen reader fix
+([#2293](https://github.com/belluikit/bellui/issues/2293)): that code comes from
+this command. Built against bellui v1.20.1.
+
 ## v1.20.0 — 2026-12-26
 
 Cut with toolkit v1.20.0. An Android release build shrinks its Java with R8,
