@@ -9,13 +9,13 @@ import (
 
 // TestPartialRepaintDefault pins where partial repaint is on without a tag.
 // It is on where it was validated pixel for pixel against a full repaint:
-// desktop (#496), and Android and iOS with the WebGPU painter (#593). It is
-// off on the web (#648) and with the GL painter on mobile, which are not
+// desktop (#496), the browser (#648), and Android and iOS with the WebGPU
+// painter (#593). It is off with the GL painter on mobile, which is not
 // validated yet.
 func TestPartialRepaintDefault(t *testing.T) {
 	desktop := map[string]bool{"darwin": true, "linux": true, "windows": true, "freebsd": true, "openbsd": true, "netbsd": true}
 	phone := map[string]bool{"android": true, "ios": true}
-	want := desktop[runtime.GOOS] || (phone[runtime.GOOS] && !glPainterBuild)
+	want := desktop[runtime.GOOS] || runtime.GOOS == "js" || (phone[runtime.GOOS] && !glPainterBuild)
 	if partialRepaintDefault != want {
 		t.Errorf("partial repaint default on %s (gl tag %v) = %v, want %v", runtime.GOOS, glPainterBuild, partialRepaintDefault, want)
 	}

@@ -339,8 +339,11 @@ func (d *gLDriver) repaintWindow(w *window) bool {
 		profiler.record(paintEnd.Sub(frameStart), now.Sub(frameStart), gpu)
 	}
 
-	w.noteFrameBegan(!counts || counter.FramesBegun() != before, time.Now())
-	verifier.afterFrame(w)
+	began := !counts || counter.FramesBegun() != before
+	w.noteFrameBegan(began, time.Now())
+	if began {
+		verifier.afterFrame(w)
+	}
 	return freed
 }
 

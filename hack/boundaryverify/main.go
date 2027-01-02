@@ -12,8 +12,7 @@
 //	go run ./hack/boundaryverify -shot /tmp/webgpu.png -shotframe 61
 //	go run -tags gl ./hack/boundaryverify -shot /tmp/gl.png -shotframe 61
 //
-// Built with -tags partialrepaint and run with BELLUI_PARTIAL_VERIFY=1, it is
-// also a partial-repaint check over boundaries (#496).
+// Run with BELLUI_PARTIAL_VERIFY=1, it is also a partial-repaint check over boundaries (#496).
 package main
 
 import (

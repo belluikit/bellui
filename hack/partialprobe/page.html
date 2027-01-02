@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>partialprobe</title>
+<style>html, body { margin: 0; height: 100% }</style>
+<body>
+<script src="wasm_exec.js"></script>
+<script>
+// The query is the app's environment.
+const go = new Go()
+go.env = Object.fromEntries(new URLSearchParams(location.search))
+WebAssembly.instantiateStreaming(fetch('probe.wasm'), go.importObject).then(r => { window.wasm = r; return go.run(r.instance) }).catch(e => console.error(String(e)))
+</script>

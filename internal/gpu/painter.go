@@ -124,3 +124,12 @@ type DirtyRegionPainter interface {
 	// at least once, so subsequent frames can use partial clears.
 	MarkCanvasFBOCleared()
 }
+
+// CanvasFBOReader is an optional capability of a DirtyRegionPainter, for the
+// partial-repaint check.
+type CanvasFBOReader interface {
+	// ReadCanvasFBO reads back what the canvas FBO holds, without drawing
+	// anything: the last frame as it was left, minus the overlays. It is nil if
+	// there is no canvas FBO or it can't be read.
+	ReadCanvasFBO() image.Image
+}

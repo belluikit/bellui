@@ -257,8 +257,8 @@ jobs:
         run: ${{ matrix.runner }} go test -v -run 'TestWindowedSurfaceCapture|TestWindowCloseReleasesGPUDevice' -count=1 -timeout 120s ./internal/driver/glfw/
 
       # The same with partial repaint off (#496). It is on by default on
-      # desktop, so this keeps the full-repaint paint path, which mobile and the
-      # web use, covered too.
+      # desktop, so this keeps the full-repaint paint path, which the GL painter
+      # on mobile uses, covered too.
       - name: WebGPU windowed present + Capture, nopartialrepaint (#496)
         run: ${{ matrix.runner }} go test -v -tags nopartialrepaint -run 'TestWindowedSurfaceCapture|TestWindowCloseReleasesGPUDevice' -count=1 -timeout 120s ./internal/driver/glfw/
 
