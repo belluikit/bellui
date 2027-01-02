@@ -54,6 +54,7 @@ static jmethodID show_keyboard_method;
 static jmethodID show_message_method;
 static jmethodID hide_keyboard_method;
 static jmethodID set_keyboard_state_method;
+static jmethodID set_system_bar_icons_method;
 static jmethodID keyboard_editor_changed_method;
 static jmethodID show_file_open_method;
 static jmethodID show_file_open_multi_method;
@@ -220,6 +221,7 @@ void ANativeActivity_onCreate(ANativeActivity *activity, void* savedState, size_
 		show_keyboard_method = find_static_method(env, current_class, "showKeyboard", "(I)V");
 		hide_keyboard_method = find_static_method(env, current_class, "hideKeyboard", "()V");
 		set_keyboard_state_method = find_static_method(env, current_class, "setKeyboardState", "(Ljava/lang/String;II)V");
+		set_system_bar_icons_method = find_static_method(env, current_class, "setSystemBarIcons", "(Z)V");
 		keyboard_editor_changed_method = find_static_method(env, current_class, "keyboardEditorChanged", "()V");
 		show_edit_menu_method = find_static_method(env, current_class, "showEditMenu", "(ILjava/lang/String;IIII)V");
 		show_message_method = find_static_method(env, current_class, "showMessage", "(Ljava/lang/String;)V");
@@ -441,6 +443,10 @@ void Java_org_golang_app_GoNativeActivity_editMenuAction(JNIEnv *env, jclass cla
 
 void Java_org_golang_app_GoNativeActivity_editMenuDismissed(JNIEnv *env, jclass clazz, jint menu) {
 	editMenuDismissed(menu);
+}
+
+void setSystemBarIcons(JNIEnv* env, bool dark) {
+	(*env)->CallStaticVoidMethod(env, current_class, set_system_bar_icons_method, (jboolean)dark);
 }
 
 void setKeyboardState(JNIEnv* env, char* text, int selStart, int selEnd) {

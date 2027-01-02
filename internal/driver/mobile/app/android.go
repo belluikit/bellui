@@ -50,6 +50,7 @@ extern float scroll_factor_v, scroll_factor_h;
 void showKeyboard(JNIEnv* env, int keyboardType);
 void hideKeyboard(JNIEnv* env);
 void setKeyboardState(JNIEnv* env, char* text, int selStart, int selEnd);
+void setSystemBarIcons(JNIEnv* env, bool dark);
 void keyboardEditorChanged(JNIEnv* env);
 void showEditMenu(JNIEnv* env, int menu, char* labels, int x, int y, int w, int h);
 void hideEditMenu(JNIEnv* env);
@@ -567,6 +568,21 @@ func SetKeyboardState(text string, selStart, selEnd int) {
 			ctext := C.CString(text)
 			C.setKeyboardState(env, ctext, C.int(int32(selStart)), C.int(int32(selEnd)))
 			C.free(unsafe.Pointer(ctext))
+			return nil
+		})
+		if err != nil {
+			log.Fatalf("app: %v", err)
+		}
+	}
+}
+
+// SetSystemBarIcons has the status and navigation bar icons drawn dark, for a light
+// background, or light. The Java side keeps it for an activity made later.
+func SetSystemBarIcons(dark bool) {
+	keyboardOps.In() <- func() { // off the main goroutine, as SetKeyboardState
+		err := mobileinit.RunOnJVM(func(vm, jniEnv, ctx uintptr) error {
+			env := (*C.JNIEnv)(unsafe.Pointer(jniEnv)) // not a Go heap pointer
+			C.setSystemBarIcons(env, C.bool(dark))
 			return nil
 		})
 		if err != nil {

@@ -9,6 +9,10 @@ package app
 // input view's marked text — see darwin_ios.go).
 func SetKeyboardState(text string, selStart, selEnd int) {}
 
+// SetSystemBarIcons is the desktop/host counterpart of Android's and iOS's: there
+// are no bars.
+func SetSystemBarIcons(dark bool) {}
+
 // KeyboardEditorChanged is the desktop/host no-op counterpart of the Android
 // editor-change signal (pre-rebrand tracker #966); only Android holds cross-push IME session state
 // (composing flag, echo filters) that must be reset when the bound editor's
